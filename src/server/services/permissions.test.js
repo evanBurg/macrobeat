@@ -117,3 +117,11 @@ describe(`canSetRole`, () => {
     expect(canSetRole(null, `host`, 2).ok).toBe(false);
   });
 });
+
+describe(`host:claim`, () => {
+  it(`needs a profile but not the host role`, () => {
+    expect(RULES[`host:claim`].access).toBe(`member`);
+    expect(authorize(`host:claim`, null)).toEqual({ ok: false, message: `Set up your profile first` });
+    expect(authorize(`host:claim`, { user_name: `Guest`, account_type: `user` }).ok).toBe(true);
+  });
+});

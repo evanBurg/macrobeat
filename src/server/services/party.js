@@ -41,5 +41,5 @@ export const createParty = ({
     return () => clearInterval(timer);
   };
 
-  return { info, watch };
+  return { info, watch, joinUrl };
 };

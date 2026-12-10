@@ -40,6 +40,7 @@ export const RULES = {
   "chat:delete": { access: MEMBER, action: `delete other people's messages`, ownership: true },
   "chat:read": { access: MEMBER },
   poke: { access: MEMBER },
+  "host:claim": { access: MEMBER },
   "playlist:create": { access: MEMBER },
   "playlist:addTracks": { access: MEMBER },
   "playlist:queue": { access: MEMBER },

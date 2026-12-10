@@ -28,6 +28,15 @@ const get = (url, user) => fetch(base + url, { headers: user ? { "x-macrobeat-us
 const texts = async (user, query = ``) => (await (await get(`/api/chat/room${query}`, user)).json()).items.map(m => m.text);
 
 describe(`GET /api/chat/room`, () => {
+  it(`names the people in the page, offline or not`, async () => {
+    send(User.findUser(`a`), { text: `hello` });
+    send(User.findUser(`b`), { to: `a`, text: `psst` });
+    const body = await (await get(`/api/chat/room`, `a`)).json();
+    expect(body.users.map(u => u.id).sort()).toEqual([`a`, `b`]);
+    expect(body.users[0]).toHaveProperty(`name`);
+    expect(body.users[0]).toHaveProperty(`avatarVersion`);
+  });
+
   it(`returns the room plus only your whispers, interleaved`, async () => {
     send(User.findUser(`a`), { text: `hello` });
     send(User.findUser(`a`), { to: `b`, text: `secret` });

@@ -41,4 +41,6 @@ export * as social from "./social.js";
 export * as chat from "./chat.js";
 export * as playlists from "./playlists.js";
 export { createParty } from "./party.js";
+export { createHostSecret } from "./host-secret.js";
+export { createHostClaim } from "./host-claim.js";
 export { advertise as advertiseMdns } from "./mdns.js";

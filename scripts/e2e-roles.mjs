@@ -1,6 +1,9 @@
 // Roles, kick/ban, speaker standby and profile checks against a running server:
 //   node scripts/e2e-roles.mjs [baseUrl] [query]
 // Needs a FRESH data directory (the first person to identify becomes the host) and network for the search.
+// DATA_DIR must point at the server's data directory too: the host claim scenario reads host-secret.txt from it.
+import fs from "node:fs";
+import path from "node:path";
 import { io } from "socket.io-client";
 
 const base = process.argv[2] || "http://localhost:5088";
@@ -165,6 +168,31 @@ try {
   two.emit(`removeFromQueue`, { queueId: g1 });
   await settle();
   check(!queueIds().includes(g1) && queueIds().length === 3, `a guest can remove their own song`);
+
+  // ---- claim the host role with the secret link ----
+  const claimEvents = [];
+  [`host:claimed`, `host:claimFailed`].forEach(event => two.on(event, () => claimEvents.push(event)));
+  await rejected(ghost, `host:claim`, { secret: `whatever` }, `Set up your profile first`);
+  await rejected(two, `host:claim`, { secret: `definitely-wrong-secret` }, `That host link isn't valid`);
+  await settle();
+  check(claimEvents.join() === `host:claimFailed` && roleOf(ids.two) === `user`, `a wrong secret fails and the guest stays a guest`);
+  check(!JSON.stringify(seen.presence).includes(`host-secret`), `presence has no secret`);
+  const secret = fs.readFileSync(path.join(process.env.DATA_DIR || `data`, `host-secret.txt`), `utf8`).trim();
+  check(!JSON.stringify(await (await fetch(`${base}/api/party`)).json()).includes(secret), `/api/party does not leak the secret`);
+  const claimToast = once(two, `toast`);
+  const claimed = once(two, `host:claimed`);
+  two.emit(`host:claim`, { secret });
+  await claimed;
+  const claimMessage = await claimToast;
+  check(claimMessage.type === `info` && claimMessage.message === `You're now a host`, `the right secret makes a host and says so`);
+  await settle();
+  check(roleOf(ids.two) === `host`, `presence shows the claimed host`);
+  const repeatClaim = once(two, `toast`);
+  two.emit(`host:claim`, { secret });
+  check((await repeatClaim).message === `You're already a host`, `claiming again is harmless`);
+  one.emit(`user:setRole`, { userId: ids.two, role: `user` });
+  await settle();
+  check(roleOf(ids.two) === `user`, `reset the guest for the next scenario`);
 
   // ---- grant the host role ----
   let granted = once(two, `toast`);

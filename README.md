@@ -43,6 +43,16 @@ Spotify is only used for search and artwork. When a Spotify song is queued, Macr
 You should now see a print in the terminal saying it's listening on a specific port.
 If you point any browsers on your local network to the server's IP and port you should be asked for a display name and icon.
 
+### Host link
+
+The first person to join becomes the host. If someone else needs the keys (say you're on the couch and the PC is across the room), the server prints a secret host link when it starts:
+
+```
+host link (keep private): http://192.168.1.20:5173/host/aB3dE5gH7jK9mN2p
+```
+
+Open it on a phone, after setting a name, and you're a host. The secret is saved in `data/host-secret.txt` so the link survives restarts. To pick your own, set `HOST_SECRET` in `.env` (8 characters or more). Anyone with the link can become a host, so only share it with people you trust. It's convenience-level security for a LAN party, not real authentication.
+
 
 ## Built With
 

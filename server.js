@@ -25,6 +25,8 @@ import {
   chat,
   playlists,
   createParty,
+  createHostSecret,
+  createHostClaim,
   advertiseMdns
 } from "./src/server/services/index.js";
 import pkg from "./package.json" with { type: "json" };
@@ -41,6 +43,8 @@ cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
 const history = new HistoryRecorder({ onChange: () => emitHistoryChanged(), onLibraryChange: () => emitLibraryChanged() });
 const Player = new Playback({ engine, cache, history });
 const party = createParty();
+const hostSecret = createHostSecret({ getJoinUrl: party.joinUrl });
+const hostClaim = createHostClaim({ hostSecret });
 
 app.use(express.json({ limit: `5mb` }));
 
@@ -275,6 +279,22 @@ io.on(`connection`, socket => {
     socketsOf(target.unique_id).forEach(s =>
       toast(s, role === permissions.HOST ? `You're now a host` : `You're no longer a host`, `info`)
     );
+  });
+
+  on(`host:claim`, ({ secret } = {}, user) => {
+    if (permissions.isHost(user)) {
+      toast(socket, `You're already a host`, `info`);
+      return socket.emit(`host:claimed`);
+    }
+    const verdict = hostClaim.check({ userId: user.unique_id, address: socket.handshake.address, secret });
+    if (!verdict.ok) {
+      toast(socket, verdict.message);
+      return socket.emit(`host:claimFailed`);
+    }
+    User.setRole(user.unique_id, permissions.HOST);
+    emitPresence();
+    socketsOf(user.unique_id).forEach(s => toast(s, `You're now a host`, `info`));
+    socket.emit(`host:claimed`);
   });
 
   // ---- queue ----
@@ -527,6 +547,7 @@ party.watch(() => io.emit(`party:changed`));
 
 server.listen(port, () => {
   util.log(`listening on port ${port}`);
+  util.log(`host link (keep private): ${hostSecret.claimUrl()}`);
   const stopMdns = advertiseMdns({ port, version: pkg.version });
   const shutdown = () => {
     stopMdns();
