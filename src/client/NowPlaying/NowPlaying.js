@@ -4,62 +4,15 @@ import {
 } from "react-icons/io5";
 import React, { Component } from "react";
 import { AppContext } from "../AppContext";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { avatarUrl } from "../Components/avatar";
-import { DEFAULT_ACCENT, getAccent } from "../Components/accent";
+import DragSheet from "../Components/DragSheet";
 import Equalizer from "../Components/Equalizer";
 import Marquee from "../Components/Marquee";
 import VolumeSlider from "../Components/VolumeSlider";
+import { Backdrop, Stage } from "../Components/Stage";
 import WaveScrubber from "../Components/WaveScrubber";
 import "./NowPlaying.css";
-
-const Cover = ({ image }) => {
-  const [failed, setFailed] = React.useState(false);
-  React.useEffect(() => {
-    setFailed(false);
-    if (!image) return;
-    const img = new Image();
-    img.onerror = () => setFailed(true);
-    img.src = image;
-  }, [image]);
-
-  return (
-    <AnimatePresence initial={false}>
-      <motion.div
-        key={image || "none"}
-        className="np-cover"
-        initial={{ opacity: 0, scale: 0.94 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 1.04 }}
-        transition={{ duration: 0.5 }}
-      >
-        {image && !failed ? (
-          <div className="np-cover-img" style={{ backgroundImage: `url("${image}")` }} />
-        ) : (
-          <div className="np-cover-empty"><IoMusicalNotes /></div>
-        )}
-      </motion.div>
-    </AnimatePresence>
-  );
-};
-
-const Backdrop = ({ image }) => (
-  <div className="np-bg">
-    <AnimatePresence initial={false}>
-      {image && (
-        <motion.div
-          key={image}
-          className="np-bg-img"
-          style={{ backgroundImage: `url("${image}")` }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.9 }}
-        />
-      )}
-    </AnimatePresence>
-  </div>
-);
 
 const Ctl = ({ className = "", ...props }) => (
   <motion.button type="button" className={`np-ctl ${className}`} whileTap={{ scale: 0.88 }} {...props} />
@@ -71,10 +24,7 @@ class NowPlaying extends Component {
   constructor(props) {
     super(props);
 
-    this.state = {
-      accent: DEFAULT_ACCENT,
-      timestamp: this.getTimestamp()
-    };
+    this.state = { timestamp: this.getTimestamp() };
   }
 
   // Server position plus the time since it arrived, so the bar moves between heartbeats
@@ -97,26 +47,11 @@ class NowPlaying extends Component {
     this.timer = null;
   };
 
-  image = null;
-
-  syncAccent = context => {
-    const song = this.getSong(context);
-    const image = song ? song.Image : "";
-    if (image === this.image) return;
-    this.image = image;
-    getAccent(image).then(accent => {
-      if (this.image === image && !this.unmounted) this.setState({ accent });
-    });
-  };
-
-  unmounted = false;
-
   componentDidMount() {
     if (this.props.ticking) this.startTimer();
   }
 
   componentWillUnmount() {
-    this.unmounted = true;
     this.stopTimer();
   }
 
@@ -208,25 +143,16 @@ class NowPlaying extends Component {
     );
   }
 
-  renderBody(context, song) {
+  renderBody(context, song, start) {
     const { duration, playing, ticking } = this.props;
     const spinning = duration > 0 && playing;
     return (
       <div className="np-body">
-        <div className="np-stage-wrap">
-          <div className={`np-stage ${spinning ? "np-spinning" : ""}`}>
-            <div className="np-vinyl">
-              <div className="np-vinyl-disc">
-                <div className="np-vinyl-label" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
-                  <div className="np-vinyl-hole" />
-                </div>
-              </div>
-            </div>
-            <Cover image={song.Image} />
-          </div>
+        <div className="np-stage-wrap np-grab" onPointerDown={start}>
+          <Stage image={song.Image} spinning={spinning} />
         </div>
         <div className="np-details">
-          {this.renderMeta(song, context)}
+          <div className="np-grab" onPointerDown={start}>{this.renderMeta(song, context)}</div>
           <WaveScrubber
             seed={song.queueId || song.ID || song.Name}
             position={this.state.timestamp}
@@ -249,43 +175,47 @@ class NowPlaying extends Component {
       <AppContext.Consumer>
         {context => {
           const song = context.loading ? null : this.getSong(context);
-          this.syncAccent(context);
-          const { accent } = this.state;
-          const style = {
-            "--accent": accent.color,
-            "--accent-rgb": accent.rgb.join(", "),
-            "--on-accent": accent.text
-          };
 
           return (
-            <div className="np" style={style}>
-              <Backdrop image={song ? song.Image : ""} />
-              <div className="np-scroll">
-                <div className="np-header">
-                  <button type="button" className="np-icon-btn" aria-label="Close" onClick={this.props.toggleNowPlaying}>
-                    <IoChevronDown />
-                  </button>
-                  <div className="np-title">
-                    {song && <Equalizer active={this.props.duration > 0 && this.props.playing} size={14} />}
-                    Now Playing
+            <DragSheet
+              className="np"
+              onDismiss={this.props.toggleNowPlaying}
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 32, stiffness: 320 }}
+            >
+              {start => (
+                <>
+                  <Backdrop image={song ? song.Image : ""} />
+                  <div className="np-scroll">
+                    <div className="np-header np-grab" onPointerDown={start}>
+                      <button type="button" className="np-icon-btn" aria-label="Close" onClick={this.props.toggleNowPlaying}>
+                        <IoChevronDown />
+                      </button>
+                      <div className="np-title">
+                        {song && <Equalizer active={this.props.duration > 0 && this.props.playing} size={14} />}
+                        Now Playing
+                      </div>
+                      <button type="button" className="np-icon-btn" aria-label="Open queue" onClick={context.openQueue}>
+                        <IoList />
+                      </button>
+                    </div>
+                    {context.loading ? (
+                      <div className="np-loading"><span className="np-spin" /></div>
+                    ) : song ? (
+                      this.renderBody(context, song, start)
+                    ) : (
+                      <div className="np-empty">
+                        <IoMusicalNotes className="np-empty-icon" />
+                        <div>Nothing playing yet</div>
+                        <div style={{ fontSize: 13, opacity: 0.7 }}>Add a song from Search to get the party started</div>
+                      </div>
+                    )}
                   </div>
-                  <button type="button" className="np-icon-btn" aria-label="Open queue" onClick={context.openQueue}>
-                    <IoList />
-                  </button>
-                </div>
-                {context.loading ? (
-                  <div className="np-loading"><span className="np-spin" /></div>
-                ) : song ? (
-                  this.renderBody(context, song)
-                ) : (
-                  <div className="np-empty">
-                    <IoMusicalNotes className="np-empty-icon" />
-                    <div>Nothing playing yet</div>
-                    <div style={{ fontSize: 13, opacity: 0.7 }}>Add a song from Search to get the party started</div>
-                  </div>
-                )}
-              </div>
-            </div>
+                </>
+              )}
+            </DragSheet>
           );
         }}
       </AppContext.Consumer>

@@ -1,0 +1,66 @@
+import { IoMusicalNotes } from "react-icons/io5";
+import React from "react";
+import { AnimatePresence, motion } from "motion/react";
+import "./stage.css";
+
+export const Backdrop = ({ image }) => (
+  <div className="st-bg">
+    <AnimatePresence initial={false}>
+      {image && (
+        <motion.div
+          key={image}
+          className="st-bg-img"
+          style={{ backgroundImage: `url("${image}")` }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.9 }}
+        />
+      )}
+    </AnimatePresence>
+  </div>
+);
+
+const Cover = ({ image }) => {
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => {
+    setFailed(false);
+    if (!image) return;
+    const img = new Image();
+    img.onerror = () => setFailed(true);
+    img.src = image;
+  }, [image]);
+
+  return (
+    <AnimatePresence initial={false}>
+      <motion.div
+        key={image || "none"}
+        className="st-cover"
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 1.04 }}
+        transition={{ duration: 0.5 }}
+      >
+        {image && !failed ? (
+          <div className="st-cover-img" style={{ backgroundImage: `url("${image}")` }} />
+        ) : (
+          <div className="st-cover-empty"><IoMusicalNotes /></div>
+        )}
+      </motion.div>
+    </AnimatePresence>
+  );
+};
+
+// Rounded cover with a vinyl record peeking out from behind it
+export const Stage = ({ image, spinning }) => (
+  <div className={`st-stage ${spinning ? "st-spinning" : ""}`}>
+    <div className="st-vinyl">
+      <div className="st-vinyl-disc">
+        <div className="st-vinyl-label" style={image ? { backgroundImage: `url("${image}")` } : null}>
+          <div className="st-vinyl-hole" />
+        </div>
+      </div>
+    </div>
+    <Cover image={image} />
+  </div>
+);

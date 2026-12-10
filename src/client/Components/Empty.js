@@ -1,31 +1,23 @@
-import React from 'react';
-import {Header} from "../Components/WrapperComponents"
-import "./Empty.css"
+import React from "react";
+import { IoMusicalNotes } from "react-icons/io5";
 import Loader from "./Loader";
+import "./ui.css";
 
-const styles = {
-    container: {
-        width: '12rem',
-        height: '12rem',
-        margin: '2rem',
-        borderRadius: 20,
-        backgroundColor: '#efefef',
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center"
-    }
-}
-
-export default (props) => {
-    if(props.loading){
-        return <Loader type="ball-scale" color="black" />
-    }
-
+export default ({ loading, icon: Icon = IoMusicalNotes, title = "Nothing here yet", hint, children }) => {
+  if (loading) {
     return (
-        <div style={styles.container} className="empty-container">
-            <i style={{fontSize: '3rem'}} className={`fa fa-${props.icon || "compact-disc"}`}/>
-            <Header>Empty</Header>
-        </div>
-    )
-}
+      <div className="mb-empty" style={{ border: 0, background: "none" }}>
+        <Loader />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-empty">
+      <Icon className="mb-empty-icon" />
+      <div className="mb-empty-title">{title}</div>
+      {hint && <div className="mb-empty-hint">{hint}</div>}
+      {children}
+    </div>
+  );
+};

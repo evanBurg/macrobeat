@@ -1,153 +1,11 @@
-import { IoChevronBack, IoEllipsisHorizontal } from "react-icons/io5";
+import { IoChevronBack, IoEllipsisHorizontal, IoList } from "react-icons/io5";
 import React, { Component } from "react";
 import { AppContext } from "../AppContext";
 import Loader from "./Loader";
 import { motion } from "motion/react";
-import { Header, Text, Mask } from "../Components/WrapperComponents";
-
-const styles = {
-  container: {
-    zIndex: 29,
-    position: "fixed",
-    top: 0,
-    height: "100vh",
-    width: "100vw",
-    display: "flex",
-    flexDirection: "column",
-    backgroundColor: "#fff",
-    justifyContent: "flex-start",
-    alignItems: "flex-start"
-  },
-  headingText: {
-    fontSize: "1.9em",
-    fontWeight: "400",
-    color: "#083072"
-  },
-  previewContainer: {
-    display: "flex",
-    flexDirection: "row",
-    justifyContent: "flex-start",
-    alignItems: "center",
-    marginBottom: "0.5em",
-    marginTop: "0.5em"
-  },
-  previewImage: {
-    minHeight: 150,
-    minWidth: 150,
-    borderRadius: 15,
-    padding: 3,
-    backgroundSize: "cover"
-  },
-  previewTextContainer: {
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: "0.5em",
-    marginTop: "0.5em"
-  },
-  previewTextHeader: {
-    fontSize: "2.3em",
-    padding: 3,
-    fontWeight: "500"
-  },
-  previewTextSub: {
-    fontSize: "1.3em",
-    padding: 3,
-    fontWeight: "100"
-  },
-  songsContainer: {
-    marginBottom: "0.5em",
-    marginTop: "0.5em",
-    height: "100%",
-    overflowY: "auto"
-  },
-  song: {
-    display: "flex",
-    flexDirection: "row",
-    justifyContent: "flex-start",
-    alignItems: "center",
-    marginBottom: "0.2em",
-    marginTop: "0.2em",
-    padding: 5
-  },
-  songImage: {
-    minHeight: 40,
-    minWidth: 40,
-    borderRadius: 15,
-    padding: 3,
-    backgroundSize: "cover"
-  },
-  songInfo: {
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "flex-start",
-    alignItems: "flex-start",
-    wordBreak: "break-all",
-    padding: 10,
-    width: "100%"
-  },
-  songTitle: {
-    fontSize: "1em",
-    wordWrap: "break-word",
-    padding: 1,
-    fontWeight: "500"
-  },
-  songArtist: {
-    fontSize: "0.75em",
-    wordWrap: "break-word",
-    padding: 1,
-    fontWeight: "500",
-    fontColour: "#EEE"
-  },
-  more: {
-    width: "4em",
-    backgroundColor: "#EFEFEF",
-    padding: 10,
-    borderRadius: 8,
-    textAlign: "center"
-  }
-};
-
-const Song = props => {
-  let style = JSON.parse(JSON.stringify(styles.song));
-  if (props.playing === true) {
-    style.background = "#EFEFEF";
-  } else {
-    style.background = props.isDragging ? "#edf6ff" : "#FFF";
-  }
-
-  return (
-    <AppContext.Consumer>
-      {context => (
-        <motion.div
-          style={{ ...props.style, ...style }}
-          className={props.isDragging ? "dragging" : ""}
-          onClick={e => {
-            e.stopPropagation();
-            context.openContextMenu(props.song, props.type || "song");
-          }}
-        >
-          <div
-            style={{
-              ...styles.songImage,
-              backgroundColor: "#EDEDED",
-              backgroundImage: `url(${props.song.Image})`,
-              backgroundPosition: "center",
-              backgroundSize: "cover",
-              backgroundRepeat: "no-repeat"
-            }}
-            key={props.song.Image}
-          />
-          <div style={styles.songInfo}>
-            <Header style={styles.songTitle}>{props.song.Name}</Header>
-            <Text style={styles.songArtist}>{props.song.Artist}</Text>
-          </div>
-        </motion.div>
-      )}
-    </AppContext.Consumer>
-  );
-};
+import { Header } from "../Components/WrapperComponents";
+import SongRow from "./SongRow";
+import "./collection.css";
 
 class CollectionView extends Component {
   constructor(props) {
@@ -163,8 +21,7 @@ class CollectionView extends Component {
       y: 50,
       opacity: 0,
       transition: {
-        y: { stiffness: 1000 },
-        delay: 0.4
+        y: { stiffness: 1000 }
       }
     },
     visible: {
@@ -227,74 +84,57 @@ class CollectionView extends Component {
 
     if (type === "artist") sub = "";
 
+    const image = this.state.image || item.Image;
+
     return (
       <AppContext.Consumer>
         {context =>
           context.loading ? (
-            <div style={styles.loaderContainer}>
-              <Loader type="ball-scale" color="black" />
-            </div>
+            <div className="cv"><Loader /></div>
           ) : (
             <motion.div
-              style={{
-                ...styles.container,
-                zIndex: open ? styles.container.zIndex : -1
-              }}
+              className="cv"
               variants={this.variants}
               initial="hidden"
               animate="visible"
               exit="hidden"
             >
-              <div style={styles.previewContainer}>
-                <div style={{ padding: "0.5em" }}>
-                  <IoChevronBack
-                    fontSize="1.75em"
-                    color="black"
-                    onClick={close}
-                  />
+              <div className="cv-bg" style={{ backgroundImage: `url("${image}")` }} />
+              <div className="cv-scroll">
+                <div className="cv-bar">
+                  <button type="button" className="cv-btn" aria-label="Back" onClick={close}>
+                    <IoChevronBack />
+                  </button>
+                  <button type="button" className="cv-btn" aria-label="More" onClick={() => context.openContextMenu(item, type)}>
+                    <IoEllipsisHorizontal />
+                  </button>
                 </div>
-                <div style={styles.song}>
+                <div className="cv-hero">
                   <div
-                    onClick={
-                      this.fileInput ? () => this.fileInput.click() : undefined
-                    }
-                    style={{
-                      ...styles.previewImage,
-                      backgroundColor: "#EDEDED",
-                      backgroundImage: `url(${this.state.image || item.Image})`,
-                      backgroundPosition: "center",
-                      backgroundSize: "cover",
-                      backgroundRepeat: "no-repeat"
-                    }}
-                    key={this.state.image || item.Image}
+                    className={`cv-cover ${type === "artist" ? "cv-round" : ""}`}
+                    role="button"
+                    aria-label="Change picture"
+                    onClick={this.fileInput ? () => this.fileInput.click() : undefined}
+                    style={{ backgroundImage: `url("${image}")` }}
+                    key={image}
                   />
-                  <div style={styles.songInfo}>
-                    <Header style={styles.previewTextHeader}>
-                      {item.Name}
-                    </Header>
-                    <Header style={styles.previewTextSub}>{sub}</Header>
-                    <div
-                      style={styles.more}
-                      onClick={() => context.openContextMenu(item, type)}
-                    >
-                      <IoEllipsisHorizontal
-                        fontSize="1em"
-                        color="black"
-                        onClick={() => context.openContextMenu(item, type)}
-                      />
-                    </div>
-                  </div>
+                  <Header className="cv-name">{item.Name}</Header>
+                  {sub && <div className="cv-sub">{sub}</div>}
+                  <button type="button" className="mb-button mb-button-primary cv-add" onClick={() => context.Queue && context.Queue.AddSongsToQueue(item.Songs)}>
+                    <IoList /> Add all to queue
+                  </button>
                 </div>
-              </div>
-              <div style={styles.songsContainer}>
-                {item.Songs.map((song, index) => (
-                  <Song key={index} song={song} />
-                ))}
+                <div className="cv-songs">
+                  {item.Songs.map((song, index) => (
+                    <SongRow key={index} song={song} type="song" />
+                  ))}
+                </div>
               </div>
               <input
                 id="image-input"
                 type="file"
-                style={{ visibility: "hidden", width: 0 }}
+                accept="image/*"
+                hidden
               />
             </motion.div>
           )
@@ -304,5 +144,5 @@ class CollectionView extends Component {
   }
 }
 
-export { CollectionView, Song };
+export { CollectionView };
 export default CollectionView;

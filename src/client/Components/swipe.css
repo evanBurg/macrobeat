@@ -1,0 +1,11 @@
+.sw { position: relative; overflow: hidden; border-radius: var(--radius-m); --sw-bg: var(--bg); }
+.sw-front { position: relative; background: var(--sw-bg); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.sw-reveal { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--space-5); color: #fff; opacity: 0; pointer-events: none; }
+.sw-reveal-right { justify-content: flex-start; }
+.sw-reveal-left { justify-content: flex-end; }
+.sw-reveal-icon { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 24px; }
+.sw-reveal-icon span { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; }
+
+/* Lists of swipeable rows */
+.list { width: 100%; box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 0 var(--space-3); }
+.list .sw + .sw { margin-top: 2px; }

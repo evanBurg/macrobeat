@@ -1,15 +1,16 @@
-import { IoAddCircleOutline, IoChevronUp, IoDisc, IoHome, IoList, IoMic, IoMusicalNote, IoRemoveCircleOutline, IoSearch, IoShareSocial } from "react-icons/io5";
+import { IoAddCircleOutline, IoDisc, IoList, IoMic, IoMusicalNote, IoRemoveCircleOutline, IoShareSocial } from "react-icons/io5";
 import React, { Component } from "react";
 import { createRoot } from "react-dom/client";
 import Speaker from "./Speaker/Speaker";
 import { SpeakerClient } from "./Speaker/SpeakerClient";
+import "./theme.css";
 import "./Components/ui.css";
-import "loaders.css/loaders.css";
 import { AppContext } from "./AppContext";
 import { createSilentAudioUrl } from "./silence";
 import Dexie from 'dexie';
-import { SegmentedControl } from "./Components/ui";
-import IconButton from "./Components/IconButton";
+import TabBar from "./Components/TabBar";
+import MiniPlayer from "./Components/MiniPlayer";
+import { applyAccent, getAccent } from "./Components/accent";
 import io from "socket.io-client";
 
 import Home from "./Home/Home";
@@ -17,16 +18,14 @@ import NowPlaying from "./NowPlaying/NowPlaying";
 
 import Library from "./View Models/Library";
 import Queue from "./View Models/Queue";
-import Artists from "./Artists/Artists";
-import Albums from "./Albums/Albums";
-import Songs from "./Songs/Songs";
+import LibraryScreen from "./Library/Library";
+import History from "./History/History";
 import Search from "./Search/Search";
 import NewUser from "./NewUser/NewUser";
 
 import { AnimatePresence, motion } from "motion/react";
 import ContextMenu from "./Components/ContextMenu";
 import CollectionView from "./Components/CollectionView";
-import { Header } from "./Components/WrapperComponents";
 import { YouveBeenKicked } from "./Settings/KickUser";
 import PlayingQueue from "./NowPlaying/PlayingQueueDragnDrop";
 import ScrollToTop from "./Components/ScrollToTop";
@@ -35,50 +34,6 @@ import Settings from "./Settings/Settings";
 //"./View Models/YouTubeSearch.json"
 
 //const Results = require("./View Models/YouTubeSearch.json");
-
-const styles = {
-  tabbar: {
-    position: "fixed",
-    background: "#efefef",
-    zIndex: 21,
-    paddingBottom: 2.5,
-    bottom: 0,
-    left: 0,
-    right: 0
-  },
-  nowPlaying: {
-    display: "flex",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    background: "#FFF",
-    WebkitBoxShadow: "rgba(0, 0, 0, 0.3) 0px -11px 20px 0px",
-    MozBoxShadow: "rgba(0, 0, 0, 0.3) 0px -11px 20px 0px",
-    boxShadow: "rgba(0, 0, 0, 0.3) 0px -11px 20px 0px"
-  },
-  nowPlayingClosed: {
-    display: "flex",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    width: "100%",
-    padding: "10px 10px 62px 10px"
-  },
-  nowPlayingText: { fontSize: "1em", fontWeight: "100" },
-  toast: {
-    position: "fixed",
-    top: 10,
-    left: 10,
-    right: 10,
-    zIndex: 60,
-    background: "#b3261e",
-    color: "white",
-    padding: "12px 16px",
-    borderRadius: 12,
-    fontFamily: "'Raleway', sans-serif",
-    boxShadow: "0 4px 16px rgba(0,0,0,0.35)"
-  }
-};
 
 const uuidv4 = () => {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
@@ -178,7 +133,20 @@ class App extends Component {
     // }, 2000);
   };
 
+  accentImage = null;
+
+  // Every screen follows the artwork of whatever is playing
+  syncAccent = () => {
+    const song = this.state.Queue && this.state.Queue.CurrentSong;
+    const image = song ? song.Image : "";
+    if (image === this.accentImage) return;
+    this.accentImage = image;
+    getAccent(image).then(accent => this.accentImage === image && applyAccent(accent));
+  };
+
   componentDidUpdate(prevProps, prevState) {
+    this.syncAccent();
+
     if (prevState.contextOpen !== this.state.contextOpen || prevState.nowPlayingOpen !== this.state.nowPlayingOpen) {
       if (this.state.contextOpen || this.state.nowPlayingOpen) {
         document.body.style.overflow = "hidden";
@@ -197,6 +165,7 @@ class App extends Component {
       capture: false,
       passive: true
     });
+    window.addEventListener("scroll", this.scrollEvent, { passive: true });
 
     let userID = await window.db.user.toArray();
 
@@ -256,11 +225,8 @@ class App extends Component {
   };
 
   scrollEvent = e => {
-    if (this.htmlNode.scrollTop > 50) {
-      this.setState({ showScrollToTop: true });
-    } else {
-      this.setState({ showScrollToTop: false });
-    }
+    const show = this.htmlNode.scrollTop > 50;
+    if (show !== this.state.showScrollToTop) this.setState({ showScrollToTop: show });
   };
 
   scrollToTop = () => {
@@ -354,6 +320,11 @@ class App extends Component {
     );
   };
 
+  openNowPlaying = () => {
+    this.setState({ nowPlayingOpen: true });
+    this.state.socket.emit("getupdate");
+  };
+
   toggleNowPlaying = () => {
     this.setState(s => ({ nowPlayingOpen: !s.nowPlayingOpen }));
     this.state.socket.emit("getupdate");
@@ -364,73 +335,29 @@ class App extends Component {
       case 0:
         return (
           <AnimateTabChange animating={this.setAnimating} key="home">
-            <Home toggleNowPlaying={this.toggleNowPlaying} />
+            <Home toggleNowPlaying={this.openNowPlaying} goToSearch={() => this.setTab(1)} />
           </AnimateTabChange>
         );
       case 1:
-        return (
-          <AnimateTabChange animating={this.setAnimating} key="artists">
-            <Artists />
-          </AnimateTabChange>
-        );
-      case 2:
-        return (
-          <AnimateTabChange animating={this.setAnimating} key="albums">
-            <Albums />
-          </AnimateTabChange>
-        );
-      case 3:
-        return (
-          <AnimateTabChange animating={this.setAnimating} key="songs">
-            <Songs />
-          </AnimateTabChange>
-        );
-      case 4:
         return (
           <AnimateTabChange animating={this.setAnimating} key="search">
             <Search />
           </AnimateTabChange>
         );
+      case 2:
+        return (
+          <AnimateTabChange animating={this.setAnimating} key="library">
+            <LibraryScreen />
+          </AnimateTabChange>
+        );
+      case 3:
+        return (
+          <AnimateTabChange animating={this.setAnimating} key="history">
+            <History />
+          </AnimateTabChange>
+        );
     }
   };
-
-  navbarItems = () => [
-    <IconButton
-      label="Home"
-      id="home"
-      icon={IoHome}
-      color={this.state.tab === 0 ? "black" : "#7d7d7d"}
-      onClick={() => this.setTab(0)}
-    />,
-    <IconButton
-      label="Artists"
-      id="artists"
-      icon={IoMic}
-      color={this.state.tab === 1 ? "black" : "#7d7d7d"}
-      onClick={() => this.setTab(1)}
-    />,
-    <IconButton
-      label="Albums"
-      id="albums"
-      icon={IoDisc}
-      color={this.state.tab === 2 ? "black" : "#7d7d7d"}
-      onClick={() => this.setTab(2)}
-    />,
-    <IconButton
-      label="Songs"
-      id="songs"
-      icon={IoMusicalNote}
-      color={this.state.tab === 3 ? "black" : "#7d7d7d"}
-      onClick={() => this.setTab(3)}
-    />,
-    <IconButton
-      label="Search"
-      id="search"
-      icon={IoSearch}
-      color={this.state.tab === 4 ? "black" : "#7d7d7d"}
-      onClick={() => this.setTab(4)}
-    />
-  ];
 
   contextItems = type => {
     type = type.toLowerCase();
@@ -795,7 +722,8 @@ class App extends Component {
       users,
       currentDuration,
       repeatState,
-      volume
+      volume,
+      playback: { status, playing, positionMs, receivedAt: positionReceivedAt, duration: currentDuration }
     };
 
     return (
@@ -806,7 +734,7 @@ class App extends Component {
           )}
 
           {toast && (
-            <div style={styles.toast} onClick={() => this.setState({ toast: null })}>
+            <div className="mb-toast" role="status" onClick={() => this.setState({ toast: null })}>
               {toast}
             </div>
           )}
@@ -846,59 +774,36 @@ class App extends Component {
 
           {!collectionOpen && (
             <React.Fragment>
-              {Queue && Queue.Array.length > 0 && (
-                <motion.div
-                  style={{
-                    ...styles.tabbar,
-                    ...styles.nowPlaying
-                  }}
-                  key="nowPlayingContainer"
-                  initial={{
-                    zIndex: 20
-                  }}
-                  animate={{
-                    top: nowPlayingOpen ? 0 : "unset",
-                    zIndex: nowPlayingOpen ? 22 : 20
-                  }}
-                >
-                  {nowPlayingOpen ? (
-                    <NowPlaying
-                      volume={volume}
-                      playing={playing}
-                      ticking={status === "playing"}
-                      positionMs={positionMs}
-                      receivedAt={positionReceivedAt}
-                      duration={currentDuration}
-                      toggleNowPlaying={this.toggleNowPlaying}
-                      key="open"
-                    />
-                  ) : (
-                      <div
-                        onClick={this.toggleNowPlaying}
-                        key="closed"
-                        style={styles.nowPlayingClosed}
-                      >
-                        <Header style={styles.nowPlayingText}>Now Playing</Header>
-                        <IoChevronUp fontSize={"1em"} color={"black"} />
-                      </div>
-                    )}
-                </motion.div>
-              )}
-              <div style={styles.tabbar}>
-                <motion.div
-                  initial={{ scaleY: 0 }}
-                  animate={{
-                    scaleY: nowPlayingOpen ? 0 : 1,
-                    opacity: nowPlayingOpen ? 0 : 1
-                  }}
-                >
-                  <SegmentedControl
-                    items={this.navbarItems()}
-                    selectedItemIndex={tab}
-                    onChange={({ activeIndex }) => this.setTab(activeIndex)}
+              <AnimatePresence>
+                {nowPlayingOpen && (
+                  <NowPlaying
+                    volume={volume}
+                    playing={playing}
+                    ticking={status === "playing"}
+                    positionMs={positionMs}
+                    receivedAt={positionReceivedAt}
+                    duration={currentDuration}
+                    toggleNowPlaying={this.toggleNowPlaying}
+                    key="nowplaying"
                   />
-                </motion.div>
-              </div>
+                )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {Queue && Queue.CurrentSong && !nowPlayingOpen && (
+                  <MiniPlayer
+                    key="miniplayer"
+                    song={Queue.CurrentSong}
+                    playing={playing}
+                    positionMs={positionMs}
+                    receivedAt={positionReceivedAt}
+                    ticking={status === "playing"}
+                    duration={currentDuration}
+                    onOpen={this.openNowPlaying}
+                    onPlayPause={() => Queue.PlayPause()}
+                  />
+                )}
+              </AnimatePresence>
+              <TabBar tab={tab} onChange={this.setTab} hidden={nowPlayingOpen} />
               <AnimatePresence>
                 {this.state.showScrollToTop && (
                   <ScrollToTop key={"scroller"} onClick={this.scrollToTop} />

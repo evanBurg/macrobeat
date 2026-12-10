@@ -1,7 +1,5 @@
-import * as ReactLoaders from "react-loaders";
+import React from "react";
 
-// react-loaders is CJS with a nested default export; unwrap it whichever way the bundler interops it.
-const mod = ReactLoaders.default ?? ReactLoaders;
-const Loader = mod.Loader ?? mod.default ?? mod;
+const Loader = () => <span className="spinner" role="status" aria-label="Loading" />;
 
 export default Loader;

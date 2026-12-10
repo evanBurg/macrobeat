@@ -1,32 +1,18 @@
-import React, { Component } from "react";
-import "./ScrollToTop.css";
-import {motion} from "motion/react";
+import React from "react";
+import { IoArrowUp } from "react-icons/io5";
+import "./chrome.css";
+import { motion } from "motion/react";
 
-const styles = {
-    container: {
-        width: 50,
-        height: 50,
-        borderRadius: 25,
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: 'white',
-        position: "fixed",
-        bottom: "8rem",
-        right: 15
-    }
-}
-
-export default props => {
-    return (
-        <motion.div
-         initial={{scaleX: 0, scaleY: 0}}
-         animate={{scaleX: 1, scaleY: 1}}
-         exit={{scaleX: 0, scaleY: 0}}
-         className="scroll-shadow" 
-         style={styles.container} 
-         onClick={props.onClick}>
-            <i className="fa fa-arrow-up"/>
-        </motion.div>
-    )
-}
+export default props => (
+  <motion.button
+    type="button"
+    aria-label="Scroll to top"
+    initial={{ scale: 0 }}
+    animate={{ scale: 1 }}
+    exit={{ scale: 0 }}
+    className="stt"
+    onClick={props.onClick}
+  >
+    <IoArrowUp />
+  </motion.button>
+);

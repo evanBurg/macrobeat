@@ -1,5 +1,4 @@
 import React from "react";
-import { IoPlay } from "react-icons/io5";
 import "./ui.css";
 
 const unit = n => (n === undefined ? undefined : n * 4);
@@ -19,7 +18,7 @@ export const Box = ({ display, flex, alignItems, justifyContent, padding, paddin
       paddingTop: unit(paddingY),
       paddingBottom: unit(paddingY),
       overflowX: overflow === "scrollX" ? "auto" : undefined,
-      borderRadius: shape === "rounded" ? 8 : undefined,
+      borderRadius: shape === "rounded" ? "var(--radius-s)" : undefined,
       ...style
     }}
   >
@@ -27,9 +26,9 @@ export const Box = ({ display, flex, alignItems, justifyContent, padding, paddin
   </div>
 );
 
-const headingSizes = { xs: "1.1rem", sm: "1.6rem", md: "2rem", lg: "2.6rem" };
-export const Heading = ({ size = "md", children }) => (
-  <h1 className="mb-header" style={{ fontSize: headingSizes[size] }}>
+const headingSizes = { xs: "var(--fs-xl)", sm: "var(--fs-2xl)", md: "var(--fs-display)", lg: "2.6rem" };
+export const Heading = ({ size = "md", className = "", children }) => (
+  <h1 className={`mb-header ${className}`} style={{ fontSize: headingSizes[size] }}>
     {children}
   </h1>
 );
@@ -46,15 +45,17 @@ export const Label = ({ htmlFor, children }) => (
   </label>
 );
 
-const makeInput = type => ({ id, onChange, placeholder, value, style, accessibilityLabel }) => (
+const makeInput = type => ({ id, onChange, onKeyDown, invalid, placeholder, value, style, accessibilityLabel }) => (
   <input
-    className="mb-input"
+    className={`mb-input${invalid ? " mb-input-invalid" : ""}`}
+    aria-invalid={invalid || undefined}
     type={type}
     id={id}
     aria-label={accessibilityLabel}
     placeholder={placeholder}
     value={value ?? ""}
     style={style}
+    onKeyDown={onKeyDown}
     onChange={event => onChange?.({ value: event.target.value, event })}
   />
 );
@@ -83,39 +84,4 @@ export const Masonry = ({ comp: Comp, items }) => (
       <Comp key={itemIdx} data={data} itemIdx={itemIdx} />
     ))}
   </div>
-);
-
-export const Collage = ({ columns = 2, width, height, renderImage }) => {
-  const count = columns * columns;
-  const cellW = width / columns;
-  const cellH = height / columns;
-  return (
-    <div className="mb-collage" style={{ width, height, gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
-      {Array.from({ length: count }, (_, index) => (
-        <div key={index}>{renderImage({ index, width: cellW, height: cellH })}</div>
-      ))}
-    </div>
-  );
-};
-
-export const Mask = ({ width, height, shape, wash, children }) => (
-  <div
-    className="mb-mask"
-    style={{ width, height, borderRadius: shape === "rounded" ? 12 : undefined, position: "relative" }}
-  >
-    {children}
-    {wash && <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.25)", pointerEvents: "none" }} />}
-  </div>
-);
-
-export const Image = ({ src, color, alt, children }) => (
-  <div className="mb-collage-image" role="img" aria-label={alt} style={{ backgroundColor: color, backgroundImage: `url(${src})` }}>
-    {children}
-  </div>
-);
-
-export const IconButton = ({ accessibilityLabel, bgColor = "white", onClick }) => (
-  <button type="button" className="mb-icon-button" aria-label={accessibilityLabel} style={{ background: bgColor }} onClick={onClick}>
-    <IoPlay size={22} color="#555" />
-  </button>
 );

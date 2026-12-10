@@ -1,71 +1,97 @@
 import React, { Component } from "react";
-import { Heading, Avatar, SearchField, Box } from "../Components/ui";
-import SongGroup from "../Components/SongGroup";
-import { Page, Row } from "../Components/Page";
+import { Page } from "../Components/Page";
 import { AppContext } from "../AppContext";
-import ItemGroup from "../Components/ItemGroup";
-import Empty from "../Components/Empty";
+import Hero from "./Hero";
+import UpNext from "./UpNext";
+import Presence from "./Presence";
+import { Shelf, TrackCard, ArtistCard } from "./Shelf";
+import "./Home.css";
+
+const EMPTY = { recentlyPlayed: [], mostPlayed: [], recentlyAdded: [], topArtists: [], topContributors: [] };
+
+// Kept between visits so the shelves don't flash empty when switching tabs
+let lastStats = null;
+
+const useFixture = import.meta.env.DEV && new URLSearchParams(window.location.search).has("fixture");
 
 class Home extends Component {
-  constructor(props) {
-    super(props);
+  static contextType = AppContext;
 
-    this.state = {
-      search: ""
-    };
+  state = { stats: lastStats, status: lastStats ? "ready" : "loading" };
+
+  unmounted = false;
+
+  fetchStats = async () => {
+    try {
+      let stats;
+      if (useFixture) {
+        const { fixtureStats } = await import("./fixture");
+        const { Library, users } = this.context;
+        if (!Library || Library.Songs.length === 0) return;
+        stats = fixtureStats(Library.Songs, users || []);
+      } else {
+        const response = await fetch("/api/stats");
+        if (!response.ok) throw new Error(`Stats ${response.status}`);
+        stats = { ...EMPTY, ...(await response.json()) };
+      }
+      lastStats = stats;
+      if (!this.unmounted) this.setState({ stats, status: "ready" });
+    } catch {
+      // The endpoint may not exist yet; show the empty states
+      if (!this.unmounted && !this.state.stats) this.setState({ status: "unavailable" });
+    }
+  };
+
+  refetch = () => {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(this.fetchStats, 300);
+  };
+
+  componentDidMount() {
+    this.fetchStats();
+    const { socket } = this.context;
+    socket.on("history:changed", this.refetch);
+    socket.on("reloadLibrary", this.refetch);
+  }
+
+  componentDidUpdate() {
+    // The fixture is built from the library, which may arrive after mount
+    if (useFixture && this.state.status === "loading" && this.context.Library) this.fetchStats();
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
+    clearTimeout(this.timer);
+    const { socket } = this.context;
+    socket.off("history:changed", this.refetch);
+    socket.off("reloadLibrary", this.refetch);
   }
 
   render() {
+    const { stats, status } = this.state;
+    const loading = status === "loading";
+    const data = stats || EMPTY;
+
     return (
-      <AppContext.Consumer>
-        {context => (
-          <Page heading="Home">
-            <Row>
-              {context.Queue && !context.Queue.Empty && (
-                <SongGroup
-                  label="Now playing"
-                  key="playing"
-                  onClick={this.props.toggleNowPlaying}
-                  songs={context.Queue.Array.slice(0, 5)}
-                />
-              )}
-            </Row>
-            <Row>
-              {context.Library && context.Library.History.length > 0 && (
-                <SongGroup
-                  label="Recently played"
-                  textRight={150}
-                  onClick={() => console.log("Go to recent...")}
-                  songs={context.Library.History().slice(0, 5)}
-                />
-              )}
-            </Row>
-            <Row style={{justifyContent: 'center', flexDirection: 'column'}}>
-              <Heading size="xs">Artists</Heading>
-              {context.Library && context.Library.Artists && Object.keys(context.Library.Artists).length > 0 ? (
-                <ItemGroup type="artist" items={context.Library ? context.Library.Artists : {}} loading={context.loading} />
-              ) : (
-                <Empty loading={context.loading} />
-              )}
-            </Row>
-            <Row style={{justifyContent: 'center', flexDirection: 'column'}}>
-              <Heading size="xs">Albums</Heading>
-              {context.Library && context.Library.Albums && Object.keys(context.Library.Albums).length > 0 ? (
-                <ItemGroup type="album" wide items={context.Library ? context.Library.Albums : {}} loading={context.loading}/>
-              ) : (
-                <Empty loading={context.loading} /> 
-              )}
-            </Row><Row style={{justifyContent: 'center', flexDirection: 'column'}}>
-              <Heading size="xs">Songs</Heading>
-              {context.Library && context.Library.Songs && context.Library.Songs.length > 0 ? (
-                <ItemGroup type="song" items={context.Library ? context.Library.Songs : []} loading={context.loading}/>
-              ) : (
-                <Empty loading={context.loading} />
-              )}
-            </Row>
-          </Page>
-        )}
-      </AppContext.Consumer>
+      <Page heading="Home">
+        <div className="hm">
+          <Hero onOpen={this.props.toggleNowPlaying} onSearch={this.props.goToSearch} />
+          <UpNext />
+          <Presence contributors={data.topContributors} />
+          <Shelf title="Recently played" loading={loading} empty="Nothing has played yet.">
+            {data.recentlyPlayed.map((track, i) => <TrackCard key={`${track.ID}-${i}`} track={track} />)}
+          </Shelf>
+          <Shelf title="Most played" loading={loading} empty="Play counts show up after a few songs.">
+            {data.mostPlayed.map(({ track, plays }, i) => <TrackCard key={`${track.ID}-${i}`} track={track} plays={plays} />)}
+          </Shelf>
+          <Shelf title="Recently added" loading={loading} empty="Songs added to the library appear here.">
+            {data.recentlyAdded.map((track, i) => <TrackCard key={`${track.ID}-${i}`} track={track} />)}
+          </Shelf>
+          <Shelf title="Top artists" round loading={loading} empty="Top artists appear once there's some history.">
+            {data.topArtists.map(artist => <ArtistCard key={artist.name} artist={artist} />)}
+          </Shelf>
+        </div>
+      </Page>
     );
   }
 }

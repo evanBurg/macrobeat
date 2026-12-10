@@ -95,3 +95,11 @@ export const getAccent = url =>
         })
       ),
       cache.get(url));
+
+// The accent is a root CSS variable so every screen follows the current artwork
+export const applyAccent = accent => {
+  const style = document.documentElement.style;
+  style.setProperty("--accent", accent.color);
+  style.setProperty("--accent-rgb", accent.rgb.join(", "));
+  style.setProperty("--on-accent", accent.text);
+};

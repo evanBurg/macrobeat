@@ -4,8 +4,7 @@ const TextClass = "mb-text";
 const HeaderClass = "mb-header";
 const MaskClass = "mb-mask";
 const ButtonClass = "mb-button";
-const ButtonTextClass = "";
-const IgnoreProps = ["className", "children"];
+const IgnoreProps = ["className", "children", "primary", "textStyle"];
 
 const RemoveProps = props => {
   props = {...props};
@@ -52,10 +51,8 @@ const Button = props => {
   const spreadProps = RemoveProps(props);
 
   return (
-    <button className={`${ButtonClass} ${props.className || ""}`} type="button" style={props.style} {...spreadProps}>
-      <div className={`${ButtonTextClass} ${props.className || ""}`} style={props.textStyle}>
-        {props.children}
-      </div>
+    <button className={`${ButtonClass} ${props.primary ? "mb-button-primary" : ""} ${props.className || ""}`} type="button" {...spreadProps}>
+      <div style={props.textStyle}>{props.children}</div>
     </button>
   )
 }

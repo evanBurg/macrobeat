@@ -1,11 +1,13 @@
 import { IoChevronDown, IoClose, IoMusicalNotes, IoReorderTwo, IoRepeat, IoShuffle } from "react-icons/io5";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
 import { avatarUrl } from "../Components/avatar";
-import { DEFAULT_ACCENT, getAccent } from "../Components/accent";
+import DragSheet from "../Components/DragSheet";
 import Equalizer from "../Components/Equalizer";
+import SwipeRow from "../Components/SwipeRow";
+import { nextAction, removeAction } from "../Components/songActions";
 import "./PlayingQueue.css";
 
 const reorder = (list, startIndex, endIndex) => {
@@ -45,47 +47,60 @@ const Playing = (ctx, song) => {
   return !!curSong && curSong.queueId === song.queueId;
 };
 
+// Only the handle reorders, so the rest of the row is free to swipe
+const Handle = ({ dragHandleProps }) => {
+  const el = useRef(null);
+  useEffect(() => {
+    const node = el.current;
+    const stop = e => e.stopPropagation();
+    node.addEventListener("pointerdown", stop);
+    return () => node.removeEventListener("pointerdown", stop);
+  }, []);
+  return (
+    <div ref={el} className="pq-handle" aria-label="Drag to reorder" {...dragHandleProps}>
+      <IoReorderTwo />
+    </div>
+  );
+};
+
 const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) => {
   const adder = song.addedBy && (ctx.users || []).find(u => u.id === song.addedBy);
+  const open = () => ctx.openContextMenu(song, "queue");
   return (
     <div
-      className={`pq-row ${isPlaying ? "pq-current" : ""} ${snapshot.isDragging ? "pq-dragging" : ""}`}
+      className={`pq-item ${snapshot.isDragging ? "pq-dragging" : ""}`}
       ref={provided.innerRef}
       {...provided.draggableProps}
-      {...provided.dragHandleProps}
-      onClick={e => {
-        e.stopPropagation();
-        ctx.openContextMenu(song, "queue");
-      }}
     >
-      <div className="pq-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
-        {!song.Image && <IoMusicalNotes />}
-        {isPlaying && (
-          <div className="pq-art-eq"><Equalizer active={playing} size={16} /></div>
-        )}
-      </div>
-      <div className="pq-info">
-        <div className="pq-name">{song.Name}</div>
-        <div className="pq-artist">{song.Artist}</div>
-      </div>
-      {adder && (
-        <img className="pq-adder" src={avatarUrl(adder.id, adder.avatarVersion)} alt={`Added by ${adder.name || adder.user || "a guest"}`} title={`Added by ${adder.name || adder.user || "a guest"}`} />
-      )}
-      <button
-        type="button"
-        className="pq-btn"
-        aria-label={`Remove ${song.Name}`}
-        onClick={e => {
-          e.stopPropagation();
-          ctx.Queue.RemoveFromQueue(song);
-        }}
-        onMouseDown={e => e.stopPropagation()}
-        onTouchStart={e => e.stopPropagation()}
-        onKeyDown={e => e.stopPropagation()}
-      >
-        <IoClose />
-      </button>
-      <IoReorderTwo className="pq-handle" aria-hidden="true" />
+      <SwipeRow right={nextAction(ctx, song)} left={removeAction(ctx, song)} onTap={open} onLongPress={open}>
+        <div className={`pq-row ${isPlaying ? "pq-current" : ""}`}>
+          <div className="pq-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
+            {!song.Image && <IoMusicalNotes />}
+            {isPlaying && (
+              <div className="pq-art-eq"><Equalizer active={playing} size={16} /></div>
+            )}
+          </div>
+          <div className="pq-info">
+            <div className="pq-name">{song.Name}</div>
+            <div className="pq-artist">{song.Artist}</div>
+          </div>
+          {adder && (
+            <img className="pq-adder" src={avatarUrl(adder.id, adder.avatarVersion)} alt={`Added by ${adder.name || adder.user || "a guest"}`} title={`Added by ${adder.name || adder.user || "a guest"}`} />
+          )}
+          <button
+            type="button"
+            className="pq-btn"
+            aria-label={`Remove ${song.Name}`}
+            onClick={e => {
+              e.stopPropagation();
+              ctx.Queue.RemoveFromQueue(song);
+            }}
+          >
+            <IoClose />
+          </button>
+          <Handle dragHandleProps={provided.dragHandleProps} />
+        </div>
+      </SwipeRow>
     </div>
   );
 };
@@ -111,18 +126,6 @@ const Row = ({ song, index, playing }) => (
 );
 
 function App(props) {
-  const [accent, setAccent] = useState(DEFAULT_ACCENT);
-  const current = props.queue && props.queue.CurrentSong;
-  const image = current ? current.Image : "";
-
-  useEffect(() => {
-    let live = true;
-    getAccent(image).then(a => live && setAccent(a));
-    return () => {
-      live = false;
-    };
-  }, [image]);
-
   function onDragEnd(result) {
     if (!result.destination) {
       return;
@@ -139,12 +142,6 @@ function App(props) {
     props.reorderQueue(newSongs);
   }
 
-  const style = {
-    "--accent": accent.color,
-    "--accent-rgb": accent.rgb.join(", "),
-    "--on-accent": accent.text
-  };
-
   return (
     <motion.div
       onClick={props.close}
@@ -154,9 +151,9 @@ function App(props) {
       animate="visible"
       exit="hidden"
     >
-      <motion.div
+      <DragSheet
         className="pq-sheet"
-        style={style}
+        onDismiss={props.close}
         variants={inner}
         onClick={e => e.stopPropagation()}
         initial="hidden"
@@ -166,9 +163,11 @@ function App(props) {
           damping: 20
         }}
       >
+        {start => (
+          <>
         <AppContext.Consumer>
           {ctx => (
-            <div className="pq-header" onClick={props.close}>
+            <div className="pq-header" onPointerDown={start}>
               <div className="pq-grabber" />
               <div className="pq-title">Up Next</div>
               <div className="pq-header-icons">
@@ -195,7 +194,7 @@ function App(props) {
                 >
                   <IoShuffle />
                 </button>
-                <button type="button" className="pq-btn" aria-label="Close queue">
+                <button type="button" className="pq-btn" aria-label="Close queue" onClick={props.close}>
                   <IoChevronDown />
                 </button>
               </div>
@@ -239,7 +238,9 @@ function App(props) {
             </Droppable>
           </DragDropContext>
         </div>
-      </motion.div>
+          </>
+        )}
+      </DragSheet>
     </motion.div>
   );
 }

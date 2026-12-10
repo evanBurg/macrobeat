@@ -1,56 +1,12 @@
 import React, { Component } from "react";
-import { TextField } from "../Components/ui";
+import { IoClose } from "react-icons/io5";
 import { Header, Text, Button } from "../Components/WrapperComponents";
-import { motion, AnimatePresence } from "motion/react";
+import { Avatar } from "../Components/ui";
+import { motion } from "motion/react";
 import { AppContext } from "../AppContext";
+import { avatarUrl } from "../Components/avatar";
 import KickUser from './KickUser'
-
-const styles = {
-  container: {
-    position: "fixed",
-    background: "white",
-    bottom: 0,
-    top: 0,
-    left: 1,
-    right: 1,
-    zIndex: 40
-  },
-  bottomRow: {
-    borderTop: "2px solid #EFEFEF",
-    borderBottom: "2px solid #EFEFEF",
-    flex: 1,
-    display: "flex",
-    flexDirection: "row",
-    padding: "1rem",
-    alignItems: "center",
-    justifyContent: "flex-end"
-  },
-  row: {
-    borderTop: "2px solid #EFEFEF",
-    flex: 1,
-    display: "flex",
-    flexDirection: "row",
-    padding: "1rem",
-    alignItems: "center",
-    justifyContent: "flex-end"
-  },
-  header: {
-    fontSize: "3rem",
-    margin: "2rem",
-    textAlign: "center"
-  },
-  text: {
-    marginRight: "1rem"
-  },
-  buttons: {
-    width: "8rem"
-  },
-  close: {
-    position: "absolute",
-    top: 15,
-    right: 15
-  }
-};
+import "./Settings.css";
 
 class Settings extends Component {
   constructor(props) {
@@ -73,30 +29,25 @@ class Settings extends Component {
             initial={{ y: -100, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -100, opacity: 0 }}
-            style={styles.container}
+            className="se"
           >
-            <i
-              className="fas fa-times"
-              style={styles.close}
-              onClick={() => ctx.settingsOpen(false)}
-            />
-            <Header style={styles.header}>Settings</Header>
-            <div style={styles.row}>
-              <Text style={styles.text}>Update User Info</Text>
-              <Button style={styles.buttons} onClick={() => ctx.identify()}>
-                Update
-              </Button>
+            <button type="button" className="se-close" aria-label="Close settings" onClick={() => ctx.settingsOpen(false)}>
+              <IoClose />
+            </button>
+            <div className="se-profile">
+              <Avatar size="lg" name="You" src={avatarUrl(ctx.User.id, ctx.User.avatarVersion)} />
+              <Header className="se-name">{ctx.User.name || ctx.User.user || "Settings"}</Header>
+              <Text>Settings</Text>
             </div>
-            <div style={styles.row}>
-              <Text style={styles.text}>
-                {ctx.sources.spotify.on
-                  ? "Spotify search is on."
-                  : `Spotify search is off. ${ctx.sources.spotify.reason || ""}`}
-              </Text>
-            </div>
-            <div style={styles.bottomRow}>
-              <Text style={styles.text}>Kick User</Text>
-              <Button style={styles.buttons} onClick={this.kickUser}>Choose User</Button>
+            <div className="se-group">
+              <div className="se-row">
+                <Text className="se-label">Update User Info</Text>
+                <Button onClick={() => ctx.identify()}>Update</Button>
+              </div>
+              <div className="se-row">
+                <Text className="se-label">Kick User</Text>
+                <Button onClick={this.kickUser}>Choose User</Button>
+              </div>
             </div>
             <KickUser key="kick" toggleOpen={this.closeKickUser} open={kickUserOpen}/>
           </motion.div>

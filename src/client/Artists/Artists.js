@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import { IoMic } from "react-icons/io5";
 import { Masonry, SearchField, Box } from "../Components/ui";
 import { Page, Row } from "../Components/Page";
 import { AppContext } from "../AppContext";
@@ -6,22 +7,6 @@ import { StandaloneItem } from "../Components/ItemGroup";
 import Loader from "../Components/Loader";
 import Empty from "../Components/Empty";
 const TallItem = props => <StandaloneItem {...props} type="artist" tall skinny />;
-
-const styles = {
-  loaderContainer: {
-    width: "100%",
-    margin: 25,
-    height: "10em",
-    textAlign: "center",
-    display: "flex",
-    flexDirection: "column",
-    verticalAlign: "middle",
-    justifyContent: "center",
-    alignItems: "center"
-  },
-  search: { width: "100%" },
-  row: { justifyContent: "center", alignItems: "center" }
-};
 
 class Artists extends Component {
   constructor(props) {
@@ -33,71 +18,51 @@ class Artists extends Component {
   }
 
   getBody = context => {
-    let {search} = this.state;
-    if(context.Library.Artists && Object.keys(context.Library.Artists).length > 0){
+    const { search } = this.state;
+    const artists = context.Library ? context.Library.Artists : {};
+    const names = Object.keys(artists).filter(name => name.toLowerCase().includes(search.toLowerCase()));
 
-      if(search){
-        return <Masonry
-                flexible
-                comp={TallItem}
-                items={Object.keys(context.Library.Artists).filter(name => name.toLowerCase().includes(search.toLowerCase())).map(
-                  artistName => {
-                    return context.Library.Artists[artistName];
-                  }
-                )}
-                minCols={2}
-              />
-      }
-
-      return <Masonry
-                flexible
-                comp={TallItem}
-                items={Object.keys(context.Library.Artists).map(
-                  artistName => {
-                    return context.Library.Artists[artistName];
-                  }
-                )}
-                minCols={2}
-              />
-    }else{
-      return <Empty/>
+    if (names.length === 0) {
+      return <Empty icon={IoMic} title={search ? "No matching artists" : "No artists yet"} hint={search ? "" : "Songs you add to the library show up here"} />;
     }
+
+    return <Masonry comp={TallItem} items={names.map(name => artists[name])} />;
   }
 
   render() {
+    const { embedded } = this.props;
+
     return (
       <AppContext.Consumer>
-        {context => (
-          <Page heading="Artists">
-            <Row>
-              <Box
-                alignItems="center"
-                justifyContent="center"
-                display="flex"
-                flex="grow"
-                paddingY={5}
-              >
-                <SearchField
-                  accessibilityLabel="Search artists"
-                  id="searchField"
-                  onChange={({ value }) => this.setState({ search: value })}
-                  placeholder="Search artists.."
-                  value={this.state.search}
-                  style={styles.search}
-                />
-              </Box>
-            </Row>
-            <Row style={styles.row}>
-              {context.loading ? (
-                <div style={styles.loaderContainer}>
-                  <Loader type="ball-scale" color="black" />
-                </div>
-              ) : (
-                this.getBody(context)
-              )}
-            </Row>
-          </Page>
-        )}
+        {context => {
+          const body = (
+            <>
+              <Row>
+                <Box
+                  alignItems="center"
+                  justifyContent="center"
+                  display="flex"
+                  flex="grow"
+                  paddingY={3}
+                  paddingX={5}
+                >
+                  <SearchField
+                    accessibilityLabel="Search artists"
+                    id="searchField"
+                    onChange={({ value }) => this.setState({ search: value })}
+                    placeholder="Search artists.."
+                    value={this.state.search}
+                  />
+                </Box>
+              </Row>
+              <Row style={{ justifyContent: "center", alignItems: "center" }}>
+                {context.loading ? <Box padding={6}><Loader /></Box> : this.getBody(context)}
+              </Row>
+            </>
+          );
+
+          return embedded ? body : <Page heading="Artists">{body}</Page>;
+        }}
       </AppContext.Consumer>
     );
   }
