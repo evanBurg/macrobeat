@@ -30,6 +30,8 @@
 .se-switch-on { background: var(--accent); }
 .se-switch-on i { transform: translateX(20px); background: var(--on-accent); }
 .se-toggle:disabled .se-switch { opacity: 0.4; }
+.se-row:has(.se-stepper) { flex-wrap: wrap; }
+.se-row:has(.se-stepper) .se-text { flex: 1 1 150px; }
 .se-slider { flex-direction: column; align-items: stretch; gap: 0; padding-top: var(--space-2); padding-bottom: var(--space-2); }
 .se-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .se-line .se-label { font-weight: 600; color: var(--text); }

@@ -2,7 +2,12 @@
 .sx-field { display: flex; align-items: center; gap: var(--space-2); }
 .sx-custom { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; padding: 0; background: transparent; color: var(--accent); font-size: 34px; cursor: pointer; }
 .sx-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
-.sx-chip { min-width: 0; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; gap: 6px; min-height: 36px; padding: 0 var(--space-1); border: 1px solid var(--fill-3); border-radius: var(--radius-pill); background: transparent; color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
+.sx-chip { container-type: inline-size; min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: 1px solid var(--fill-3); border-radius: var(--radius-pill); background: transparent; color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
+.sx-chip-in { display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; white-space: nowrap; }
+.sx-chip-in i { display: block; flex: none; line-height: 1; }
+@container (max-width: 100px) { .sx-chip-in { gap: 4px; font-size: var(--fs-xs); } }
+@container (max-width: 84px) { .sx-chip-in i { display: none; } }
+@container (max-width: 64px) { .sx-chip-label { display: none; } .sx-chip-in i { display: block; font-size: 16px; } }
 .sx-chip-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .sx { padding-bottom: var(--space-3); }
 .sx-head { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-2); color: var(--text-2); }
@@ -11,7 +16,6 @@
 .sx-wait { margin-left: auto; display: flex; }
 .sx-wait .spinner { width: 18px; height: 18px; border-width: 2px; }
 .sx-empty { padding: var(--space-3) var(--space-2) var(--space-4); font-size: var(--fs-sm); color: var(--text-3); }
-@media (max-width: 400px) { .sx-chip { font-size: var(--fs-xs); gap: 3px; } .sx-chip i { display: none; } }
 
 .sx-link { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); margin: var(--space-3) var(--space-4); padding: var(--space-4); border-left: 3px solid var(--accent); border-radius: var(--radius-m); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line); }
 .sx-link-icon { font-size: 28px; color: var(--accent); }

@@ -13,8 +13,7 @@
 .cv-sub { font-size: var(--fs-lg); color: var(--text-2); }
 .cv-stats { font-size: var(--fs-sm); color: var(--text-3); }
 .cv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); width: 100%; max-width: 420px; margin-top: var(--space-3); }
-.cv-actions .mb-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); padding: 10px 14px; font-size: var(--fs-md); }
-.cv-actions .mb-button svg { font-size: 20px; }
+.cv-actions .mb-button { padding: 10px 14px; }
 .cv-add { grid-column: 1 / -1; }
 .cv-songs { max-width: 640px; margin: 0 auto; }
 .cv-songs .sw + .sw { margin-top: 2px; }
@@ -28,4 +27,9 @@
   .cv-name { font-size: var(--fs-display); }
   .cv-actions { grid-template-columns: auto auto auto; justify-content: start; }
   .cv-add { grid-column: auto; }
+}
+
+@media (max-height: 640px) and (max-width: 719px) {
+  .cv-hero { gap: var(--space-3); }
+  .cv-cover { width: min(52vw, 30dvh); }
 }

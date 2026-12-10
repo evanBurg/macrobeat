@@ -157,9 +157,6 @@ class DrawingPad extends Component {
               onClick={() => this.setState({ color: i, erasing: false })}
             />
           ))}
-          <button type="button" className={`dp-tool dp-eraser ${erasing ? "dp-on" : ""}`} aria-pressed={erasing} onClick={() => this.setState({ erasing: !erasing })}>
-            Eraser
-          </button>
         </div>
 
         <div className="dp-bar">
@@ -170,15 +167,20 @@ class DrawingPad extends Component {
               </button>
             ))}
           </div>
-          <button type="button" className={`dp-icon ${lined ? "dp-on" : ""}`} aria-label="Lined paper" aria-pressed={lined} onClick={() => this.setState({ lined: !lined })}>
-            <IoGrid />
+          <button type="button" className={`dp-tool dp-eraser ${erasing ? "dp-on" : ""}`} aria-pressed={erasing} onClick={() => this.setState({ erasing: !erasing })}>
+            Eraser
           </button>
-          <button type="button" className="dp-icon" aria-label="Undo" disabled={strokes.length === 0} onClick={this.undo}>
-            <IoArrowUndo />
-          </button>
-          <button type="button" className="dp-icon" aria-label="Clear drawing" disabled={strokes.length === 0} onClick={this.clear}>
-            <IoTrash />
-          </button>
+          <div className="dp-actions">
+            <button type="button" className={`dp-icon ${lined ? "dp-on" : ""}`} aria-label="Lined paper" aria-pressed={lined} onClick={() => this.setState({ lined: !lined })}>
+              <IoGrid />
+            </button>
+            <button type="button" className="dp-icon" aria-label="Undo" disabled={strokes.length === 0} onClick={this.undo}>
+              <IoArrowUndo />
+            </button>
+            <button type="button" className="dp-icon" aria-label="Clear drawing" disabled={strokes.length === 0} onClick={this.clear}>
+              <IoTrash />
+            </button>
+          </div>
           <span className={`dp-count ${level}`} role="status" title={`${strokes.length} of ${MAX_STROKES} strokes`}>
             {points} / {MAX_POINTS}
           </span>

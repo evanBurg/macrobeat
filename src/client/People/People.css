@@ -13,7 +13,7 @@
 .pp-sub { font-size: var(--fs-sm); color: var(--text-3); }
 .pp-note { margin-top: var(--space-1); font-size: var(--fs-xs); color: var(--warm); }
 .pp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.pp-actions .mb-button { min-height: 36px; padding: 6px 14px; font-size: var(--fs-sm); }
+.pp-actions .mb-button { padding: 6px 14px; font-size: var(--fs-sm); }
 .pp-ask { font-size: var(--fs-sm); font-weight: 600; }
 .pp-danger.mb-button { background: var(--danger); color: var(--on-accent); }
 .pp-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-pill); background: rgba(var(--accent-rgb), 0.2); color: var(--accent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }

@@ -247,7 +247,7 @@ class Search extends Component {
                     accessibilityLabel="Search services"
                     id="searchField"
                     onChange={e => this.handleSearchChange(e, context)}
-                    placeholder="Search songs, artists, URLs..."
+                    placeholder="Search or paste a link"
                     value={this.state.search}
                   />
                 </div>
@@ -260,11 +260,14 @@ class Search extends Component {
                         type="button"
                         key={srv.value}
                         aria-pressed={selected}
+                        aria-label={srv.label}
                         className={`sx-chip ${selected ? "sx-chip-on" : ""}`}
                         onClick={() => this.selectService(srv.value, context)}
                       >
-                        {srv.label}
-                        <i className={iconFor(srv.value)} />
+                        <span className="sx-chip-in">
+                          <span className="sx-chip-label">{srv.label}</span>
+                          <i className={iconFor(srv.value)} />
+                        </span>
                       </button>
                     );
                   })}

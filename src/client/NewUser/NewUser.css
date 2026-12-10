@@ -8,3 +8,9 @@
 .nu-hint { z-index: 1; margin-top: calc(-1 * var(--space-2)); font-size: var(--fs-sm); color: var(--text-3); }
 .nu-error { margin-top: var(--space-2); text-align: center; font-size: var(--fs-sm); font-weight: 600; color: var(--danger); }
 .nu-credits { position: absolute; left: 0; right: 0; bottom: calc(var(--space-2) + var(--safe-b)); text-align: center; z-index: 1; }
+
+@media (max-height: 640px) {
+  .nu { gap: var(--space-3); padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px)); justify-content: flex-start; }
+  .nu-title { position: static; padding: 0; font-size: clamp(1.6rem, 7vw, 2.2rem); }
+  .nu-picker { max-height: none; overflow: visible; }
+}

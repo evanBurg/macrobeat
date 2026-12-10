@@ -7,7 +7,7 @@ import { AnimatePresence } from "motion/react";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
 import { UserAvatar } from "../Components/avatar";
-import { artistLine, albumLine } from "../Components/songText";
+import { artistLine } from "../Components/songText";
 import DragSheet from "../Components/DragSheet";
 import { ScrollLock, overlay } from "../Components/motion";
 import Marquee from "../Components/Marquee";
@@ -83,7 +83,6 @@ class NowPlaying extends Component {
       <div className="np-meta">
         <Marquee className="np-song">{song.Name || "Unknown track"}</Marquee>
         {artistLine(song) && <Marquee className="np-artist">{artistLine(song)}</Marquee>}
-        {albumLine(song) && <Marquee className="np-album">{albumLine(song)}</Marquee>}
         {!adder && isAutoPick(song) && (
           <div className="np-chip np-chip-auto">
             <AutoPick />
@@ -176,27 +175,21 @@ class NowPlaying extends Component {
     );
   }
 
-  renderTools(context) {
-    const { lyricsOpen, moreOpen } = this.state;
-    const lyrics = context.settings.lyrics;
-    const song = context.Queue.CurrentSong;
-    const votes = context.settings.voteSkip && song ? votesFor(context.skipVotes, song.queueId).votes.length : 0;
+  renderTools(context, song) {
+    const { lyricsOpen } = this.state;
+    const votes = context.settings.voteSkip ? votesFor(context.skipVotes, song.queueId).votes.length : 0;
     return (
-      <div className="np-tools">
-        {lyrics && (
-          <motion.button type="button" className={`np-pill ${lyricsOpen ? "np-pill-on" : ""}`} aria-pressed={lyricsOpen} whileTap={{ scale: 0.96 }} onClick={() => this.setState({ lyricsOpen: !lyricsOpen })}>
+      <>
+        {context.settings.lyrics && (
+          <button type="button" className={`np-icon-btn ${lyricsOpen ? "np-icon-btn-on" : ""}`} aria-label="Lyrics" aria-pressed={lyricsOpen} onClick={() => this.setState({ lyricsOpen: !lyricsOpen })}>
             <IoMic />
-            <span>Lyrics</span>
-          </motion.button>
+          </button>
         )}
-        <motion.button type="button" className="np-pill np-more-pill" aria-label={votes ? `More. ${votes} skip votes` : "More"} whileTap={{ scale: 0.96 }} onClick={() => this.setState({ moreOpen: true })}>
+        <button type="button" className="np-icon-btn" aria-label={votes ? `React. ${votes} skip votes` : "React"} onClick={() => this.setState({ moreOpen: true })}>
           <IoEllipsisHorizontal />
           {votes > 0 && <span className="np-more-badge">{votes}</span>}
-        </motion.button>
-        <AnimatePresence>
-          {moreOpen && <MoreSheet key="more" socket={context.socket} onClose={() => this.setState({ moreOpen: false })} />}
-        </AnimatePresence>
-      </div>
+        </button>
+      </>
     );
   }
 
@@ -226,7 +219,6 @@ class NowPlaying extends Component {
             onSeek={s => context.Queue.Seek(s)}
           />
           {this.renderControls(context)}
-          {this.renderTools(context)}
           {context.isHost && (
             <div className="np-volume">
               <VolumeSlider value={Number(this.props.volume) || 0} onChange={v => this.setVolume(context, v)} />
@@ -264,9 +256,12 @@ class NowPlaying extends Component {
                       <div className="np-title">
                         Now Playing
                       </div>
-                      <button type="button" className="np-icon-btn" aria-label="Open queue" onClick={context.openQueue}>
-                        <IoList />
-                      </button>
+                      <div className="np-actions">
+                        {song && this.renderTools(context, song)}
+                        <button type="button" className="np-icon-btn" aria-label="Open queue" onClick={context.openQueue}>
+                          <IoList />
+                        </button>
+                      </div>
                     </div>
                     {context.loading ? (
                       <div className="np-loading"><span className="np-spin" /></div>
@@ -280,6 +275,9 @@ class NowPlaying extends Component {
                       </div>
                     )}
                   </div>
+                  <AnimatePresence>
+                    {this.state.moreOpen && <MoreSheet key="more" socket={context.socket} onClose={() => this.setState({ moreOpen: false })} />}
+                  </AnimatePresence>
                 </>
               )}
             </DragSheet>

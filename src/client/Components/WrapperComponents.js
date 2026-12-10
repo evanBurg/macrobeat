@@ -52,7 +52,7 @@ const Button = props => {
 
   return (
     <button className={`${ButtonClass} ${props.primary ? "mb-button-primary" : ""} ${props.className || ""}`} type="button" {...spreadProps}>
-      <div style={props.textStyle}>{props.children}</div>
+      {props.textStyle ? <span style={props.textStyle}>{props.children}</span> : props.children}
     </button>
   )
 }

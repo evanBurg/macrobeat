@@ -1,7 +1,7 @@
 .hs-group { padding-bottom: var(--space-4); }
 .hs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-2) var(--space-2); }
 .hs-title { margin: 0; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.01em; }
-.hs-title span { font-size: var(--fs-md); font-weight: 600; color: var(--text-3); text-transform: none; }
+.hs-title span { white-space: nowrap; font-size: var(--fs-md); font-weight: 600; color: var(--text-3); text-transform: none; }
 .hs-date { flex: none; font-size: var(--fs-sm); color: var(--text-3); }
 .hs-meta { display: flex; align-items: center; gap: var(--space-2); flex: none; padding-right: var(--space-2); }
 .hs-adder { flex: none; }
@@ -9,3 +9,4 @@
 .hs-time { min-width: 58px; text-align: right; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .hs-sentinel { height: 1px; }
 .hs-end { padding: var(--space-5); text-align: center; font-size: var(--fs-sm); color: var(--text-4); }
+@media (max-width: 360px) { .hs-title { font-size: var(--fs-lg); } }

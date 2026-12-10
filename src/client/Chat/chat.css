@@ -37,12 +37,12 @@
 .ch-chip-draw { padding-left: 4px; background: var(--fill-2); }
 .ch-chip-thumb { width: 64px; border-radius: var(--radius-s); background: var(--surface-1); }
 .ch-row { display: flex; align-items: flex-end; gap: var(--space-1); }
-.ch-tool, .ch-send { flex: none; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-m); padding: 0; background: var(--fill-2); color: var(--text-2); font-size: 20px; cursor: pointer; }
+.ch-tool, .ch-send { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-m); padding: 0; background: var(--fill-2); color: var(--text-2); font-size: 20px; cursor: pointer; }
 .ch-tool-on { background: rgba(var(--accent-rgb), 0.25); color: var(--accent); }
 .ch-send { background: var(--accent); color: var(--on-accent); }
 .ch-send:disabled { background: var(--fill-2); color: var(--text-4); cursor: default; }
 .ch-field { position: relative; flex: 1; min-width: 0; }
-.ch-field textarea { display: block; box-sizing: border-box; width: 100%; min-height: 42px; max-height: 110px; resize: none; border: 1px solid transparent; border-radius: var(--radius-m); padding: 10px 12px; background: var(--fill-2); color: var(--text); font: inherit; font-size: var(--fs-md); line-height: 1.3; outline: none; }
+.ch-field textarea { display: block; box-sizing: border-box; width: 100%; min-height: 44px; max-height: 110px; resize: none; border: 1px solid transparent; border-radius: var(--radius-m); padding: 10px 12px; background: var(--fill-2); color: var(--text); font: inherit; font-size: var(--fs-md); line-height: 1.3; outline: none; }
 .ch-field textarea:focus { border-color: var(--accent); }
 .ch-field textarea::placeholder { color: var(--text-3); }
 .ch-count { position: absolute; right: 8px; bottom: 3px; font-size: 10px; font-weight: 700; color: var(--text-3); pointer-events: none; }

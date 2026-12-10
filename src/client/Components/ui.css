@@ -1,7 +1,8 @@
 /* Small local replacements for the gestalt components the app used, built on theme.css tokens. */
 .mb-text { font-family: var(--font); font-size: var(--fs-md); line-height: 1.4; color: var(--text-2); margin: 0; word-break: break-word; }
 .mb-header { font-family: var(--font); font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; color: var(--text); margin: 0; }
-.mb-button { cursor: pointer; border: 0; border-radius: var(--radius-pill); background: var(--fill-2); padding: 12px 18px; min-height: 44px; color: var(--text); font-weight: 700; font-size: var(--fs-md); transition: background 0.2s, transform 0.1s; }
+.mb-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); line-height: 1.2; cursor: pointer; border: 0; border-radius: var(--radius-pill); background: var(--fill-2); padding: 12px 18px; min-height: 44px; color: var(--text); font-weight: 700; font-size: var(--fs-md); transition: background 0.2s, transform 0.1s; }
+.mb-button svg { display: block; flex: none; font-size: 1.25em; }
 .mb-button:hover { background: var(--fill-3); }
 .mb-button:active { transform: scale(0.97); }
 .mb-button-primary { background: var(--accent); color: var(--on-accent); }
@@ -21,7 +22,7 @@
 .mb-page { display: flex; flex-direction: column; width: 100%; min-height: 100dvh; box-sizing: border-box; padding-bottom: calc(var(--chrome-h) + var(--space-6)); overflow-x: clip; }
 .mb-page-head { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--space-5) + env(safe-area-inset-top, 0px)) var(--space-5) var(--space-3); }
 .mb-page-title { font-size: var(--fs-display); }
-.mb-page-avatar { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 0 0 2px var(--fill-3); }
+.mb-page-avatar { padding: 2px; border: 0; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 0 0 2px var(--fill-3); }
 .mb-row { display: flex; width: 100%; justify-content: space-between; align-items: center; }
 
 .mb-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); box-sizing: border-box; width: calc(100% - 2 * var(--space-5)); max-width: 420px; margin: var(--space-5) auto; padding: var(--space-6) var(--space-5); border-radius: var(--radius-l); background: var(--fill-1); border: 1px dashed var(--fill-3); text-align: center; color: var(--text-3); }
@@ -31,3 +32,8 @@
 
 .mb-input-invalid { border-color: var(--danger); }
 .mb-button:disabled { opacity: 0.6; cursor: default; }
+
+/* Dense controls keep their look but reach a 44px touch target */
+.mb-segmented-item, .lb-chip, .hm-qr, .hm-head-link, .ua-open, .ch-chip button { position: relative; }
+.mb-segmented-item::after, .lb-chip::after, .hm-qr::after, .hm-head-link::after { content: ""; position: absolute; inset: calc(50% - 22px) 0; }
+.ua-open::after, .ch-chip button::after { content: ""; position: absolute; inset: calc(50% - 22px); }

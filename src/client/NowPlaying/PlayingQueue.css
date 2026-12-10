@@ -3,7 +3,7 @@
 .pq-sheet::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(100% 40% at 50% 0%, rgba(var(--accent-rgb), 0.22), transparent 80%); transition: background 0.6s; }
 .pq-header { touch-action: none; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 26px 8px 6px 20px; flex: none; }
 .pq-grabber { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
-.pq-title { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+.pq-title { white-space: nowrap; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
 .pq-header-icons { display: flex; }
 .pq-btn { position: relative; width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: 50%; background: transparent; color: var(--text-2); font-size: 24px; cursor: pointer; }
 .pq-btn:hover { background: var(--fill-2); }

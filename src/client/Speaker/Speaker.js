@@ -5,10 +5,11 @@ import { DEFAULT_ACCENT, applyAccent, getAccent } from "../Components/accent";
 import { UserAvatar } from "../Components/avatar";
 import { AutoPick, PICKED, isAutoPick } from "../Components/AutoPick";
 import FloatingReactions from "../Reactions/FloatingReactions";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { overlay } from "../Components/motion";
 import TvLyrics, { WithLyrics } from "../Lyrics/TvLyrics";
 import { DEFAULT_SETTINGS, hostVoteLabel, votesFor } from "../Party/partyTools";
-import { artistLine, albumLine } from "../Components/songText";
+import { artistLine } from "../Components/songText";
 import { Backdrop, Stage } from "../Components/Stage";
 import Marquee from "../Components/Marquee";
 import WaveScrubber from "../Components/WaveScrubber";
@@ -16,6 +17,7 @@ import { JoinCard, JoinUrl } from "./JoinCard";
 import { UpNext } from "./UpNext";
 import { Here } from "./Here";
 import { Notices } from "./Notices";
+import { isQueueEnded, tonightRecap } from "./endOfQueue";
 import { keepAwake } from "./wakeLock";
 import { remoteKeyName, FOCUS_BACK, FOCUS_FORWARD } from "./remoteKeys";
 import { IoPlay, IoPause, IoQrCode } from "react-icons/io5";
@@ -27,6 +29,8 @@ const NEXT_COUNT_WITH_URL = 2;
 const SONG_NOTICE_MS = 4000;
 const JOIN_NOTICE_MS = 3000;
 const CONTROLS_MS = 6000;
+const END_DELAY_MS = 4000;
+const SIMILAR_WAIT_MS = 15000;
 const SHIFT_MS = 3 * 60 * 1000;
 // Small offsets in tenths of a vw, so static elements never sit on the same pixels for long
 const SHIFTS = [[0, 0], [6, 4], [-6, 2], [4, -5], [-4, -3]];
@@ -45,7 +49,7 @@ class Speaker extends Component {
       started: false, blocked: false, queue: [], currentSong: -1, playing: false, speaker: null,
       users: [], positionMs: 0, durationMs: 0, receivedAt: performance.now(), status: "idle", tick: 0,
       party: null, notices: [], qrOpen: false, controls: false, focus: 0, shift: 0,
-      settings: DEFAULT_SETTINGS, skipVotes: null
+      settings: DEFAULT_SETTINGS, skipVotes: null, finished: false, gaveUp: false, lastSong: null, recap: ""
     };
   }
 
@@ -79,6 +83,7 @@ class Speaker extends Component {
   }
 
   componentDidUpdate() {
+    this.syncEnd();
     const song = this.state.queue[this.state.currentSong];
     const image = song ? song.Image : "";
     if (image === this.image) return;
@@ -86,7 +91,34 @@ class Speaker extends Component {
     getAccent(image).then(accent => this.image === image && applyAccent(accent));
   }
 
+  // Four seconds after the queue runs dry the TV leaves the finished song; a new song brings it back
+  syncEnd() {
+    if (!this.props.tv) return;
+    const { status, queue, currentSong } = this.state;
+    const ended = isQueueEnded(status, queue, currentSong);
+    if (ended === this.wasEnded) return;
+    this.wasEnded = ended;
+    clearTimeout(this.endTimer);
+    clearTimeout(this.giveUpTimer);
+    if (!ended) return this.setState({ finished: false, gaveUp: false });
+    const lastSong = queue[currentSong];
+    this.endTimer = setTimeout(() => {
+      this.setState({ finished: true, lastSong });
+      this.loadRecap();
+      this.giveUpTimer = setTimeout(() => this.setState({ gaveUp: true }), SIMILAR_WAIT_MS);
+    }, END_DELAY_MS);
+  }
+
+  loadRecap = () => {
+    fetch("/api/history?limit=100")
+      .then(res => res.json())
+      .then(({ items }) => this.setState({ recap: tonightRecap(items) }))
+      .catch(() => {});
+  };
+
   componentWillUnmount() {
+    clearTimeout(this.endTimer);
+    clearTimeout(this.giveUpTimer);
     clearInterval(this.timer);
     clearInterval(this.shiftTimer);
     this.timeouts.forEach(clearTimeout);
@@ -263,7 +295,6 @@ class Speaker extends Component {
           </div>
           <Marquee className="sp-song">{song.Name || "Unknown track"}</Marquee>
           {artistLine(song) && <Marquee className="sp-artist">{artistLine(song)}</Marquee>}
-          {!this.props.tv && albumLine(song) && <Marquee className="sp-album">{albumLine(song)}</Marquee>}
         </motion.div>
         {rows && <TvLyrics rows={rows} seconds={this.position()} />}
         <motion.div layout="position" className="sp-wave">
@@ -310,6 +341,36 @@ class Speaker extends Component {
     );
   }
 
+  renderEnd() {
+    const { party, settings, lastSong, recap, gaveUp, users } = this.state;
+    const similar = settings.autoplaySimilar && !gaveUp;
+    const adder = lastSong && lastSong.addedBy && users.find(u => u.id === lastSong.addedBy);
+    return (
+      <div className="sp-hero sp-end">
+        <h1 className={`sp-hero-name ${similar ? "sp-pick" : ""}`}>{similar ? "Picking something similar…" : "Queue's empty"}</h1>
+        {party && (
+          <>
+            <JoinCard url={party.joinUrl} label={similar ? "Scan to add songs" : "Scan to keep the party going"} large />
+            {settings.showJoinUrl && <JoinUrl url={party.joinUrl} large />}
+          </>
+        )}
+        {lastSong && (
+          <div className="sp-last">
+            <span className="sp-last-label">Last played</span>
+            <div className="sp-last-art" style={lastSong.Image ? { backgroundImage: `url("${lastSong.Image}")` } : null} />
+            <div className="sp-last-text">
+              <div className="sp-last-title">{lastSong.Name || "Unknown track"}</div>
+              <div className="sp-last-artist">{artistLine(lastSong)}</div>
+            </div>
+            {adder && <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size="calc(var(--u) * 2.6)" className="sp-ua" />}
+          </div>
+        )}
+        {recap && <div className="sp-recap">{recap}</div>}
+        <Here users={users} />
+      </div>
+    );
+  }
+
   renderQr() {
     const { party, settings } = this.state;
     return (
@@ -322,8 +383,10 @@ class Speaker extends Component {
 
   render() {
     const { tv } = this.props;
-    const { started, blocked, queue, currentSong, qrOpen, party, notices, shift } = this.state;
+    const { started, blocked, queue, currentSong, qrOpen, party, notices, shift, finished, status } = this.state;
     const song = queue[currentSong];
+    const ended = isQueueEnded(status, queue, currentSong);
+    const showEnd = tv && finished && ended;
 
     if (!tv && !started) {
       return (
@@ -341,14 +404,22 @@ class Speaker extends Component {
     const [dx, dy] = SHIFTS[shift];
     return (
       <div className="sp">
-        <Backdrop image={song ? song.Image : ""} />
-        {!song && <div className="sp-ambient" />}
+        <Backdrop image={song && !showEnd ? song.Image : ""} />
+        {(!song || showEnd) && <div className="sp-ambient" />}
         <div className="sp-content" style={{ "--dx": `${dx / 10}vw`, "--dy": `${dy / 10}vw` }}>
-          {song ? (
-            <div className="sp-layout">
-              {this.renderSong(song)}
-              {this.renderSide()}
-            </div>
+          {!tv && ended ? (
+            <h2 className="sp-idle sp-ended">Queue's empty</h2>
+          ) : song ? (
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={showEnd ? "end" : "play"} className="sp-swap" {...overlay().scrim}>
+                {showEnd ? this.renderEnd() : (
+                  <div className="sp-layout">
+                    {this.renderSong(song)}
+                    {this.renderSide()}
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
           ) : (
             this.renderIdle()
           )}

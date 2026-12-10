@@ -21,7 +21,6 @@
 .hm-hero-bar i { display: block; height: 100%; background: var(--accent); transition: width 0.25s linear; }
 .hm-hero-empty { align-items: center; gap: var(--space-3); padding: var(--space-4); text-align: center; cursor: default; background: radial-gradient(100% 100% at 50% 0%, rgba(var(--accent-rgb), 0.25), transparent 70%), var(--surface-2); }
 .hm-hero-empty .hm-hero-title { margin: 0; }
-.hm-hero-empty .mb-button { display: inline-flex; align-items: center; gap: var(--space-2); }
 .hm-hero-note { font-size: 36px; color: var(--accent); }
 
 .hm-collage { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 6px; width: calc(100% - 2 * var(--space-4)); margin: 0 var(--space-4); aspect-ratio: 2 / 1; padding: 0; border: 0; border-radius: var(--radius-l); overflow: hidden; background: none; color: inherit; cursor: pointer; }
@@ -60,6 +59,12 @@
   .hm { max-width: 1040px; }
   .hm-card, .hm-card-art { width: 156px; }
   .hm-card-art { height: 156px; }
+}
+
+@media (max-width: 380px) {
+  .hm-hero-body { gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-4); }
+  .hm-hero-art { width: 72px; height: 72px; }
+  .hm-hero-play { width: 48px; height: 48px; font-size: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) { .hm-hero-bar i { transition: none; } }

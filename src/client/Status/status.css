@@ -28,10 +28,9 @@
 .st-thumb { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--radius-s); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; cursor: pointer; }
 .st-remove { position: absolute; top: var(--space-2); right: var(--space-2); display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-s); background: rgba(0, 0, 0, 0.55); color: var(--text); font-size: 18px; cursor: pointer; }
 .st-add { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 56px; padding: var(--space-3); border: 1px dashed var(--fill-3); border-radius: var(--radius-s); background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
-.st-save-row .mb-button { flex: 1; justify-content: center; }
+.st-save-row .mb-button { flex: 1; }
 .st-save-row .mb-button-primary { flex: 2; }
 .st-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
-.st-actions .mb-button { display: inline-flex; align-items: center; gap: var(--space-2); }
 .st-note { font-size: var(--fs-sm); color: var(--text-3); }
 .st-pad { padding-bottom: var(--space-2); }
 
@@ -47,7 +46,6 @@
 .pf-status-text { font-size: var(--fs-md); font-weight: 600; overflow-wrap: anywhere; }
 .pf-status-time { margin-top: var(--space-1); font-size: var(--fs-xs); color: var(--text-3); }
 .pf-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); width: 100%; margin-top: var(--space-4); }
-.pf-actions .mb-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .pf-wide { grid-column: 1 / -1; }
 
 /* Poke toast */

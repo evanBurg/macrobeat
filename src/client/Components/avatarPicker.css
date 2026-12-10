@@ -1,5 +1,7 @@
 .ap { width: 100%; }
 .ap-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); padding: var(--space-2); }
+@media (max-width: 400px) { .ap-grid { gap: 6px; padding: 4px; } }
+@media (max-width: 360px) { .ap-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .ap-tile { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; padding: 0; background: var(--surface-3) center / cover; color: var(--text-3); font-size: 24px; cursor: pointer; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
 .ap-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ap-tile:hover { box-shadow: 0 0 0 2px var(--fill-3); }
