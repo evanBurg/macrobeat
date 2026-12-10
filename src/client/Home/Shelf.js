@@ -2,6 +2,7 @@ import { IoMusicalNotes } from "react-icons/io5";
 import React, { useContext } from "react";
 import { AppContext } from "../AppContext";
 import { trackType } from "../Components/songActions";
+import { artistLine } from "../Components/songText";
 
 const SkeletonCards = ({ round }) =>
   Array.from({ length: 4 }, (_, i) => (
@@ -35,7 +36,7 @@ export const TrackCard = ({ track, plays }) => {
         {plays > 0 && <span className="hm-badge">{plays}x</span>}
       </div>
       <div className="hm-card-name">{track.Name}</div>
-      <div className="hm-card-sub">{track.Artist}</div>
+      <div className="hm-card-sub">{artistLine(track)}</div>
     </button>
   );
 };

@@ -50,3 +50,5 @@
   .eq i { animation: none; transform: scaleY(0.6); }
   .ws-lit, .ws-thumb { transition: none; }
 }
+.ws-ro { cursor: default; }
+.ws-ro .ws-thumb { display: none; }

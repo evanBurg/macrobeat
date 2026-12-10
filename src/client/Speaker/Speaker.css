@@ -12,7 +12,6 @@
 .sp-artist { margin-top: 4px; font-size: clamp(20px, 2.2vw, 40px); font-weight: 500; color: var(--text-2); }
 .sp-album { margin-top: 2px; font-size: clamp(14px, 1.5vw, 26px); color: var(--text-3); }
 .sp-chip { display: inline-flex; align-items: center; gap: 10px; margin-top: clamp(10px, 2vh, 24px); padding: 5px 18px 5px 5px; border-radius: var(--radius-pill); background: var(--fill-2); font-size: clamp(14px, 1.3vw, 22px); color: var(--text-2); }
-.sp-chip img { width: clamp(28px, 2.4vw, 44px); height: clamp(28px, 2.4vw, 44px); border-radius: 50%; object-fit: cover; }
 .sp-wave { margin-top: clamp(8px, 2vh, 24px); pointer-events: none; }
 .sp-wave .ws-track { cursor: default; }
 .sp-next { width: 100%; max-width: 1600px; }

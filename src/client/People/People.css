@@ -1,0 +1,22 @@
+.pp { position: fixed; z-index: 45; inset: 0; overflow-y: auto; box-sizing: border-box; padding: calc(var(--space-6) + env(safe-area-inset-top, 0px)) var(--space-4) calc(var(--space-6) + var(--safe-b)); background: radial-gradient(120% 50% at 50% 0%, rgba(var(--accent-rgb), 0.22), transparent 70%), var(--bg); }
+.pp-title { max-width: 640px; margin: 0 auto var(--space-4); padding-right: 56px; font-size: var(--fs-2xl); }
+.pp-list { max-width: 640px; margin: 0 auto; }
+.pp-wait { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6); }
+.pp-section { padding: var(--space-4) var(--space-2) var(--space-2); font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+.pp-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border-bottom: 1px solid var(--line); }
+.pp-banned .pp-name { color: var(--text-3); }
+.pp-avatar { position: relative; flex: none; }
+.pp-dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.pp-info { flex: 1; min-width: 140px; }
+.pp-name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--fs-md); font-weight: 700; }
+.pp-you { font-weight: 500; color: var(--text-3); }
+.pp-sub { font-size: var(--fs-sm); color: var(--text-3); }
+.pp-note { margin-top: var(--space-1); font-size: var(--fs-xs); color: var(--warm); }
+.pp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.pp-actions .mb-button { min-height: 36px; padding: 6px 14px; font-size: var(--fs-sm); }
+.pp-ask { font-size: var(--fs-sm); font-weight: 600; }
+.pp-danger.mb-button { background: var(--danger); color: var(--on-accent); }
+.pp-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-pill); background: rgba(var(--accent-rgb), 0.2); color: var(--accent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.pp-tag { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--fill-2); color: var(--danger); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; }
+.pp-removed { position: fixed; z-index: 100; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-6); text-align: center; background: var(--bg); }
+.pp-removed-icon { font-size: 56px; color: var(--accent); }

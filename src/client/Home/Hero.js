@@ -3,7 +3,8 @@ import React, { useContext } from "react";
 import { AppContext } from "../AppContext";
 import Equalizer from "../Components/Equalizer";
 import { usePosition } from "../Components/usePosition";
-import { avatarUrl } from "../Components/avatar";
+import { UserAvatar } from "../Components/avatar";
+import { artistLine } from "../Components/songText";
 
 // Now playing card: blurred artwork, a live progress bar and a play/pause control. Tapping it opens Now Playing.
 const Hero = ({ onOpen, onSearch }) => {
@@ -54,10 +55,10 @@ const Hero = ({ onOpen, onSearch }) => {
             Now playing
           </div>
           <div className="hm-hero-title">{song.Name}</div>
-          <div className="hm-hero-artist">{song.Artist}</div>
+          <div className="hm-hero-artist">{artistLine(song)}</div>
           {adder && (
             <div className="hm-hero-chip">
-              <img src={avatarUrl(adder.id, adder.avatarVersion)} alt="" />
+              <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size={20} />
               <span>{adder.name || "a guest"}</span>
             </div>
           )}

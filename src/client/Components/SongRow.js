@@ -2,6 +2,7 @@ import { IoAdd, IoCheckmark, IoMusicalNotes } from "react-icons/io5";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { AppContext } from "../AppContext";
 import SwipeRow from "./SwipeRow";
+import { artistLine } from "./songText";
 import { rowActions, trackType } from "./songActions";
 import "./songrow.css";
 
@@ -35,7 +36,7 @@ const SongRow = ({ song, type, subtitle, trailing, swipe = true, quickAdd = true
         <Art image={song.Image} />
         <div className="sr-info">
           <div className="sr-name">{song.Name}</div>
-          <div className="sr-sub">{subtitle ?? song.Artist}</div>
+          <div className="sr-sub">{subtitle ?? artistLine(song)}</div>
         </div>
         {trailing}
         {quickAdd && (

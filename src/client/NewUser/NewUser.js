@@ -1,25 +1,18 @@
 import React, { Component } from "react";
 import { TextField } from "../Components/ui";
 import { Header, Button } from "../Components/WrapperComponents";
-import { IoAddCircle, IoImage } from "react-icons/io5";
+import { IoCamera } from "react-icons/io5";
 import { motion } from "motion/react";
 import { AppContext } from "../AppContext";
+import { UserAvatar, avatarUrl } from "../Components/avatar";
+import AvatarPicker, { AvatarCredits, loadAvatars } from "../Components/AvatarPicker";
 import confetti from "./confetti-dark.svg";
 import "./NewUser.css";
 
 class NewUser extends Component {
   static contextType = AppContext;
 
-  constructor(props) {
-    super(props);
-
-    this.state = {
-      name: "",
-      image: null,
-      touched: false,
-      pending: false
-    };
-  }
+  state = { name: "", avatar: {}, pickerOpen: false, touched: false, pending: false };
 
   // Any toast (an error from the server) ends the pending state so they can try again
   stopPending = () => {
@@ -27,75 +20,51 @@ class NewUser extends Component {
     this.setState({ pending: false });
   };
 
-  fileInput = null;
+  unmounted = false;
 
-  base64encode(file) {
-    return new Promise((res, rej) => {
-      var reader = new FileReader();
-      reader.onloadend = function() {
-        res(reader.result);
-      };
-      reader.readAsDataURL(file);
-    });
-  }
+  // The server already gave this device a random face; find out which one it is
+  findAssigned = async () => {
+    try {
+      const [{ avatars }, response] = await Promise.all([loadAvatars(), fetch(avatarUrl(this.context.userID))]);
+      const found = avatars.find(a => response.url.endsWith(a.file));
+      if (found && !this.unmounted) this.setState(state => (state.avatar.icon || state.avatar.preset ? null : { avatar: { preset: found.id, file: found.file, assigned: true } }));
+    } catch {
+      // the picture just shows as initials
+    }
+  };
 
   componentDidMount() {
     this.context.socket.on("toast", this.stopPending);
-    this.fileInput = document.getElementById("image-input");
-    const reactThis = this;
-    this.fileInput.addEventListener("change", async function() {
-      if (this.files && this.files[0]) {
-        const base64 = await reactThis.base64encode(this.files[0]);
-        reactThis.setState({
-          image: base64
-        });
-      }
-    });
-    this.forceUpdate();
+    this.findAssigned();
   }
 
-  renderImage = () => {
-    const { image } = this.state;
-    return (
-      <button
-        type="button"
-        className="nu-avatar"
-        aria-label="Choose a picture"
-        key={image ? "picked" : "empty"}
-        style={image ? { backgroundImage: `url(${image})` } : null}
-        onClick={this.fileInput ? () => this.fileInput.click() : undefined}
-      >
-        {!image && <IoImage className="nu-avatar-icon" />}
-        <IoAddCircle className="nu-avatar-plus" />
-      </button>
-    );
-  };
-
   componentWillUnmount() {
+    this.unmounted = true;
     clearTimeout(this.pendingTimer);
     this.context.socket.off("toast", this.stopPending);
   }
 
-  handleName = event => {
-    this.setState({
-      name: event.value
-    });
-  };
+  handleName = event => this.setState({ name: event.value });
 
-  // The picture is optional; the server picks one when none is sent
+  pick = avatar => this.setState({ avatar });
+
+  // Sending nothing keeps the face the server picked
   identify = ctx => {
     const name = this.state.name.trim();
+    const { avatar } = this.state;
     if (!name || this.state.pending) return this.setState({ touched: true });
     ctx.socket.emit("identify", {
       username: name,
       id: ctx.userID,
-      ...(this.state.image ? { icon: this.state.image } : {})
+      ...(avatar.icon ? { icon: avatar.icon } : avatar.preset && !avatar.assigned ? { avatarPreset: avatar.preset } : {})
     });
     this.setState({ pending: true });
     this.pendingTimer = setTimeout(this.stopPending, 8000);
   };
 
   render() {
+    const { name, avatar, pickerOpen, touched, pending } = this.state;
+    const ctx = this.context;
     return (
       <motion.div
         initial={{ y: -100, opacity: 0 }}
@@ -106,28 +75,36 @@ class NewUser extends Component {
       >
         <Header className="nu-title">Welcome to Macrobeat!</Header>
 
-        {this.renderImage()}
+        <button type="button" className="nu-avatar" aria-label="Choose your avatar" aria-expanded={pickerOpen} onClick={() => this.setState({ pickerOpen: !pickerOpen })}>
+          <UserAvatar id={ctx.userID} name={name} size={112} src={avatar.icon || avatar.file} />
+          <IoCamera className="nu-avatar-plus" />
+        </button>
+        <div className="nu-hint">{pickerOpen ? "Pick a face or upload your own" : "Tap to change your avatar"}</div>
 
-        <input id="image-input" type="file" accept="image/*" hidden />
-        <div className="nu-hint">Add a photo (optional)</div>
+        {pickerOpen && (
+          <div className="nu-picker">
+            <AvatarPicker value={avatar} onChange={this.pick} />
+          </div>
+        )}
+
         <div className="nu-field">
           <TextField
             id="name"
             onChange={this.handleName}
-            onKeyDown={e => e.key === "Enter" && this.identify(this.context)}
+            onKeyDown={e => e.key === "Enter" && this.identify(ctx)}
             placeholder="Enter a display name..."
-            value={this.state.name}
-            invalid={this.state.touched && !this.state.name.trim()}
+            value={name}
+            invalid={touched && !name.trim()}
           />
-          {this.state.touched && !this.state.name.trim() && (
+          {touched && !name.trim() && (
             <div className="nu-error" role="alert">Enter a name to join</div>
           )}
         </div>
 
-        <Button primary className="nu-submit" disabled={this.state.pending} onClick={() => this.identify(this.context)}>
-          {this.state.pending ? "Joining..." : "Submit"}
+        <Button primary className="nu-submit" disabled={pending} onClick={() => this.identify(ctx)}>
+          {pending ? "Joining..." : "Submit"}
         </Button>
-
+        <AvatarCredits className="nu-credits" />
       </motion.div>
     );
   }

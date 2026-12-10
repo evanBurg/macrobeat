@@ -1,9 +1,8 @@
 .sx-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-3); background: linear-gradient(180deg, var(--bg) 80%, transparent); }
 .sx-field { display: flex; align-items: center; gap: var(--space-2); }
 .sx-custom { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; padding: 0; background: transparent; color: var(--accent); font-size: 34px; cursor: pointer; }
-.sx-chips { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-.sx-chips::-webkit-scrollbar { display: none; }
-.sx-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--space-4); border: 1px solid var(--fill-3); border-radius: var(--radius-pill); background: transparent; color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
+.sx-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+.sx-chip { min-width: 0; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; gap: 6px; min-height: 36px; padding: 0 var(--space-1); border: 1px solid var(--fill-3); border-radius: var(--radius-pill); background: transparent; color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
 .sx-chip-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .sx { padding-bottom: var(--space-3); }
 .sx-head { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-2); color: var(--text-2); }
@@ -12,3 +11,4 @@
 .sx-wait { margin-left: auto; display: flex; }
 .sx-wait .spinner { width: 18px; height: 18px; border-width: 2px; }
 .sx-empty { padding: var(--space-3) var(--space-2) var(--space-4); font-size: var(--fs-sm); color: var(--text-3); }
+@media (max-width: 400px) { .sx-chip { font-size: var(--fs-xs); gap: 3px; } .sx-chip i { display: none; } }

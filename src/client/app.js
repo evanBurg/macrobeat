@@ -26,7 +26,9 @@ import NewUser from "./NewUser/NewUser";
 import { AnimatePresence, motion } from "motion/react";
 import ContextMenu from "./Components/ContextMenu";
 import CollectionView from "./Components/CollectionView";
-import { YouveBeenKicked } from "./Settings/KickUser";
+import People from "./People/People";
+import Removed from "./People/Removed";
+import { canEditSong, isHostRole } from "./Components/permissions";
 import PlayingQueue from "./NowPlaying/PlayingQueueDragnDrop";
 import ScrollToTop from "./Components/ScrollToTop";
 import Settings from "./Settings/Settings";
@@ -103,6 +105,8 @@ class App extends Component {
       firstLoginOpen: false,
       settingsOpen: false,
       users: [],
+      speakers: [],
+      peopleOpen: false,
       userID: null,
       kicked: false,
       status: "idle",
@@ -194,13 +198,8 @@ class App extends Component {
     this.state.socket.io.on("reconnect", () => this.state.socket.emit("init", { id: userID }));
   };
 
-  attemptKick = ({ userKicked, Kicker }) => {
-    if (userKicked === this.state.userID) {
-      this.setState({
-        kicked: true,
-        kickedBy: Kicker
-      });
-    }
+  attemptKick = ({ userKicked }) => {
+    if (userKicked === this.state.userID) this.setState({ kicked: true });
   };
 
   reloadLibrary = songs => {
@@ -242,7 +241,9 @@ class App extends Component {
     setTimeout(() => (document.body.style.overflow = "unset"), 500);
   };
 
-  showToast = ({ message }) => {
+  showToast = ({ message, type }) => {
+    // Info toasts announce role changes; ask for fresh state in case presence was missed
+    if (type === "info") this.state.socket.emit("getupdate");
     clearTimeout(this.toastTimer);
     this.setState({ toast: message });
     this.toastTimer = setTimeout(() => this.setState({ toast: null }), 5000);
@@ -255,17 +256,24 @@ class App extends Component {
     }, this.richMediaNotification);
   };
 
-  presence = ({ users }) => this.setState({ users });
+  // Roles change live: presence carries everyone's current role, including this user's
+  presence = ({ users }) =>
+    this.setState(state => {
+      const me = users.find(u => u.id === state.userID);
+      const User = me && state.User && me.role !== state.User.role ? { ...state.User, role: me.role } : state.User;
+      return { users, User, peopleOpen: state.peopleOpen && isHostRole(User && User.role) };
+    });
 
   // The position is only a snapshot: NowPlaying adds the time since positionReceivedAt while playing
-  playback = ({ status, playing, positionMs, durationMs, volume }) => {
+  playback = ({ status, playing, positionMs, durationMs, volume, speakers }) => {
     this.setState({
       status,
       playing,
       positionMs,
       positionReceivedAt: performance.now(),
       currentDuration: durationMs / 1000,
-      volume
+      volume,
+      speakers: speakers || []
     }, this.richMediaNotification);
   };
 
@@ -299,8 +307,9 @@ class App extends Component {
 
         navigator.mediaSession.playbackState = playing ? "playing" : "paused"
 
-        navigator.mediaSession.setActionHandler('previoustrack', () => this.state.socket.emit("prevTrack"));
-        navigator.mediaSession.setActionHandler('nexttrack', () => this.state.socket.emit("nextTrack"));
+        const hostOnly = action => () => isHostRole(this.state.User && this.state.User.role) && this.state.socket.emit(action);
+        navigator.mediaSession.setActionHandler('previoustrack', hostOnly("prevTrack"));
+        navigator.mediaSession.setActionHandler('nexttrack', hostOnly("nextTrack"));
         navigator.mediaSession.setActionHandler('play', () => { this.audioTag.play().catch(() => {}); this.state.socket.emit("playpause") });
         navigator.mediaSession.setActionHandler('pause', () => { this.audioTag.pause(); this.state.socket.emit("playpause") });
       }
@@ -622,7 +631,10 @@ class App extends Component {
 
     items = this.contextItems(type);
 
-    items.map(item => { });
+    // Guests can only take their own songs out of the queue
+    if (type === "queue" && !canEditSong(isHostRole(this.state.User && this.state.User.role), this.state.userID, item)) {
+      items = items.filter(entry => entry.key !== "queue");
+    }
 
     this.setState({
       contextOpen: true,
@@ -655,9 +667,7 @@ class App extends Component {
     this.setState({ queueOpen: false });
   };
 
-  openWelcomePage = () => {
-    this.setState({ firstLoginOpen: true });
-  };
+  setPeopleOpen = peopleOpen => this.setState({ peopleOpen });
 
   setSettingsState = state => {
     this.setState({ settingsOpen: state });
@@ -696,6 +706,8 @@ class App extends Component {
       sources,
       userID,
       users,
+      speakers,
+      peopleOpen,
       status,
       positionMs,
       positionReceivedAt,
@@ -714,7 +726,9 @@ class App extends Component {
       openContextMenu: this.openContextMenu,
       openCollection: this.openCollection,
       openQueue: this.openQueue,
-      identify: this.openWelcomePage,
+      isHost: isHostRole(User && User.role),
+      openPeople: () => this.setPeopleOpen(true),
+      speakers,
       socket: this.state.socket,
       settingsOpen: this.setSettingsState,
       sources,
@@ -729,9 +743,7 @@ class App extends Component {
     return (
       <div onClick={this.setUpNotification}>
         <AppContext.Provider value={context}>
-          {this.state.kicked && (
-            <YouveBeenKicked kickedBy={this.state.kickedBy} />
-          )}
+          {this.state.kicked && <Removed />}
 
           {toast && (
             <div className="mb-toast" role="status" onClick={() => this.setState({ toast: null })}>
@@ -814,6 +826,7 @@ class App extends Component {
 
           <AnimatePresence>
             {this.state.settingsOpen && <Settings key="settings" />}
+            {peopleOpen && <People key="people" close={() => this.setPeopleOpen(false)} />}
             {this.state.firstLoginOpen && <NewUser key="welcom" />}
           </AnimatePresence>
         </AppContext.Provider>

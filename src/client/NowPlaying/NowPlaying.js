@@ -1,13 +1,13 @@
 import {
   IoChevronDown, IoChevronForward, IoList, IoMusicalNotes, IoPause, IoPlay,
-  IoPlaySkipBack, IoPlaySkipForward, IoRepeat, IoShuffle
+  IoPlaySkipBack, IoPlaySkipForward, IoRepeat, IoShuffle, IoVolumeMedium
 } from "react-icons/io5";
 import React, { Component } from "react";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
-import { avatarUrl } from "../Components/avatar";
+import { UserAvatar } from "../Components/avatar";
+import { artistLine, albumLine } from "../Components/songText";
 import DragSheet from "../Components/DragSheet";
-import Equalizer from "../Components/Equalizer";
 import Marquee from "../Components/Marquee";
 import VolumeSlider from "../Components/VolumeSlider";
 import { Backdrop, Stage } from "../Components/Stage";
@@ -75,14 +75,25 @@ class NowPlaying extends Component {
     return (
       <div className="np-meta">
         <Marquee className="np-song">{song.Name || "Unknown track"}</Marquee>
-        <Marquee className="np-artist">{song.Artist || "Unknown artist"}</Marquee>
-        {song.Album && <Marquee className="np-album">{song.Album}</Marquee>}
+        {artistLine(song) && <Marquee className="np-artist">{artistLine(song)}</Marquee>}
+        {albumLine(song) && <Marquee className="np-album">{albumLine(song)}</Marquee>}
         {adder && (
           <div className="np-chip">
-            <img src={avatarUrl(adder.id, adder.avatarVersion)} alt="" />
+            <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} />
             <span>Added by {adder.name || adder.user || "a guest"}</span>
           </div>
         )}
+      </div>
+    );
+  }
+
+  renderSpeaker(context) {
+    const active = (context.speakers || []).find(s => s.active);
+    if (!active) return null;
+    return (
+      <div className="np-speaker" title="Playing on this speaker">
+        <IoVolumeMedium />
+        <span>{active.name}</span>
       </div>
     );
   }
@@ -98,7 +109,7 @@ class NowPlaying extends Component {
           <div className="np-next-text">
             <div className="np-next-label">{next ? "Up next" : "End of queue"}</div>
             {next && <div className="np-next-title">{next.Name}</div>}
-            {next && <div className="np-next-artist">{next.Artist}</div>}
+            {next && <div className="np-next-artist">{artistLine(next)}</div>}
           </div>
           <IoList className="np-next-icon" />
           <IoChevronForward className="np-next-icon" />
@@ -111,14 +122,19 @@ class NowPlaying extends Component {
     const { duration, playing } = this.props;
     const repeat = context.repeatState;
     const loading = !(duration > 0);
+    const host = context.isHost;
     return (
-      <div className="np-controls">
-        <Ctl className="np-ctl-small" aria-label="Shuffle" onClick={() => context.socket.emit("shuffle")}>
-          <IoShuffle />
-        </Ctl>
-        <Ctl aria-label="Previous track" disabled={!context.Queue.LastSong} onClick={() => context.Queue.LastTrack()}>
-          <IoPlaySkipBack />
-        </Ctl>
+      <div className={`np-controls ${host ? "" : "np-controls-guest"}`}>
+        {host && (
+          <Ctl className="np-ctl-small" aria-label="Shuffle" onClick={() => context.socket.emit("shuffle")}>
+            <IoShuffle />
+          </Ctl>
+        )}
+        {host && (
+          <Ctl aria-label="Previous track" disabled={!context.Queue.LastSong} onClick={() => context.Queue.LastTrack()}>
+            <IoPlaySkipBack />
+          </Ctl>
+        )}
         <Ctl
           className="np-play"
           aria-label={playing ? "Pause" : "Play"}
@@ -127,18 +143,22 @@ class NowPlaying extends Component {
         >
           {loading ? <span className="np-spin" /> : playing ? <IoPause /> : <IoPlay />}
         </Ctl>
-        <Ctl aria-label="Next track" disabled={!context.Queue.NextSong} onClick={() => context.Queue.SkipTrack()}>
-          <IoPlaySkipForward />
-        </Ctl>
-        <Ctl
-          className={`np-ctl-small ${repeat ? "np-ctl-on" : ""}`}
-          aria-label={REPEAT_LABEL[repeat] || "Repeat off"}
-          aria-pressed={!!repeat}
-          onClick={() => context.socket.emit("repeat")}
-        >
-          <IoRepeat />
-          {repeat === "song" && <span className="np-ctl-badge">1</span>}
-        </Ctl>
+        {host && (
+          <Ctl aria-label="Next track" disabled={!context.Queue.NextSong} onClick={() => context.Queue.SkipTrack()}>
+            <IoPlaySkipForward />
+          </Ctl>
+        )}
+        {host && (
+          <Ctl
+            className={`np-ctl-small ${repeat ? "np-ctl-on" : ""}`}
+            aria-label={REPEAT_LABEL[repeat] || "Repeat off"}
+            aria-pressed={!!repeat}
+            onClick={() => context.socket.emit("repeat")}
+          >
+            <IoRepeat />
+            {repeat === "song" && <span className="np-ctl-badge">1</span>}
+          </Ctl>
+        )}
       </div>
     );
   }
@@ -158,12 +178,16 @@ class NowPlaying extends Component {
             position={this.state.timestamp}
             duration={duration}
             ticking={ticking}
+            readOnly={!context.isHost}
             onSeek={s => context.Queue.Seek(s)}
           />
           {this.renderControls(context)}
-          <div className="np-volume">
-            <VolumeSlider value={Number(this.props.volume) || 0} onChange={v => this.setVolume(context, v)} />
-          </div>
+          {context.isHost && (
+            <div className="np-volume">
+              <VolumeSlider value={Number(this.props.volume) || 0} onChange={v => this.setVolume(context, v)} />
+            </div>
+          )}
+          {this.renderSpeaker(context)}
         </div>
         {this.renderNext(context)}
       </div>
@@ -194,7 +218,6 @@ class NowPlaying extends Component {
                         <IoChevronDown />
                       </button>
                       <div className="np-title">
-                        {song && <Equalizer active={this.props.duration > 0 && this.props.playing} size={14} />}
                         Now Playing
                       </div>
                       <button type="button" className="np-icon-btn" aria-label="Open queue" onClick={context.openQueue}>

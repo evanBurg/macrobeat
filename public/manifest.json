@@ -9,6 +9,6 @@
   ],
   "start_url": "./",
   "display": "standalone",
-  "theme_color": "#333333",
-  "background_color": "#ffffff"
+  "theme_color": "#0b0d14",
+  "background_color": "#0b0d14"
 }

@@ -15,7 +15,6 @@
 .mb-segmented-item { flex: 1; display: flex; justify-content: center; align-items: center; min-height: 36px; border: 0; background: transparent; border-radius: var(--radius-pill); padding: 4px 8px; color: var(--text-3); font-size: var(--fs-md); font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s; }
 .mb-segmented-item.selected { background: var(--accent); color: var(--on-accent); }
 .mb-masonry { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11em, 46%), 1fr)); justify-items: center; width: 100%; }
-.mb-avatar { border-radius: 50%; object-fit: cover; display: block; background: var(--surface-3); }
 .mb-label { font-size: var(--fs-xs); color: var(--text-3); }
 
 .mb-toast { position: fixed; top: calc(var(--space-3) + env(safe-area-inset-top, 0px)); left: var(--space-3); right: var(--space-3); z-index: 60; max-width: 520px; margin: 0 auto; padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); background: var(--surface-3); border: 1px solid var(--line); box-shadow: var(--shadow-1), inset 3px 0 0 var(--accent); color: var(--text); font-size: var(--fs-md); font-weight: 600; cursor: pointer; }

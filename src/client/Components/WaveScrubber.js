@@ -148,7 +148,7 @@ class WaveScrubber extends Component {
   };
 
   render() {
-    const { duration } = this.props;
+    const { duration, readOnly } = this.props;
     const { width, dragValue, remaining } = this.state;
     const count = Math.max(8, Math.floor((width + GAP) / (BAR + GAP)));
     const heights = this.getHeights(count);
@@ -160,20 +160,21 @@ class WaveScrubber extends Component {
     return (
       <div className="ws">
         <div
-          className={`ws-track ${dragging ? "ws-drag" : ""} ${duration > 0 ? "" : "ws-off"}`}
+          className={`ws-track ${dragging ? "ws-drag" : ""} ${duration > 0 ? "" : "ws-off"} ${readOnly ? "ws-ro" : ""}`}
           ref={el => { this.track.current = el; this.box.current = el; }}
           role="slider"
-          tabIndex={duration > 0 ? 0 : -1}
+          tabIndex={duration > 0 && !readOnly ? 0 : -1}
+          aria-readonly={readOnly || undefined}
           aria-label="Seek"
           aria-valuemin={0}
           aria-valuemax={Math.floor(duration)}
           aria-valuenow={Math.floor(value)}
           aria-valuetext={`${formatTime(value)} of ${formatTime(duration)}`}
-          onPointerDown={this.onPointerDown}
-          onPointerMove={this.onPointerMove}
-          onPointerUp={this.onPointerUp}
-          onPointerCancel={() => this.setState({ dragValue: null })}
-          onKeyDown={this.onKeyDown}
+          onPointerDown={readOnly ? undefined : this.onPointerDown}
+          onPointerMove={readOnly ? undefined : this.onPointerMove}
+          onPointerUp={readOnly ? undefined : this.onPointerUp}
+          onPointerCancel={readOnly ? undefined : () => this.setState({ dragValue: null })}
+          onKeyDown={readOnly ? undefined : this.onKeyDown}
         >
           <div className="ws-bars ws-dim">{bars}</div>
           <div className="ws-bars ws-lit" style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }}>{bars}</div>

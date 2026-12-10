@@ -68,7 +68,8 @@ describe(`GET /api/user/:id/avatar`, () => {
 describe(`GET /api/avatars`, () => {
   it(`returns the manifest`, async () => {
     const body = await (await get(`/api/avatars`)).json();
-    expect(body.avatars).toHaveLength(24);
+    expect(body.avatars).toHaveLength(avatarPresets.manifest.avatars.length);
+    expect(body.avatars.length).toBeGreaterThan(0);
     expect(body.avatars[0]).toMatchObject({ id: expect.any(String), name: expect.any(String), style: expect.any(String), file: expect.any(String) });
     expect(Array.isArray(body.credits)).toBe(true);
   });

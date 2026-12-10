@@ -2,6 +2,7 @@ import React, { Component } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Text } from "./WrapperComponents";
 import { Art } from "./SongRow";
+import { artistLine } from "./songText";
 import "./overlays.css";
 
 const ItemVariants = {
@@ -32,7 +33,7 @@ const Preview = props => (
     <Art image={props.item.Image} className="cm-art" />
     <div className="cm-preview-text">
       <div className="cm-title">{props.item.Name}</div>
-      {props.type !== "artist" && <div className="cm-subtitle">{props.item.Artist}</div>}
+      {props.type !== "artist" && <div className="cm-subtitle">{artistLine(props.item)}</div>}
     </div>
   </div>
 );

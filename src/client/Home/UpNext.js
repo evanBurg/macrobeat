@@ -1,6 +1,7 @@
 import { IoChevronForward, IoMusicalNotes } from "react-icons/io5";
 import React, { useContext } from "react";
 import { AppContext } from "../AppContext";
+import { artistLine } from "../Components/songText";
 
 const MAX = 5;
 
@@ -31,7 +32,7 @@ const UpNext = () => {
               {index === 0 && (
                 <div className="hm-collage-label">
                   <strong>{song.Name}</strong>
-                  <span>{song.Artist}</span>
+                  <span>{artistLine(song)}</span>
                 </div>
               )}
               {index === shown.length - 1 && extra > 0 && <div className="hm-collage-more">+{extra}</div>}

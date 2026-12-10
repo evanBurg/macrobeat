@@ -33,12 +33,6 @@ export const Heading = ({ size = "md", className = "", children }) => (
   </h1>
 );
 
-const avatarSizes = { sm: 24, md: 40, lg: 72 };
-export const Avatar = ({ size = "md", name, src }) => {
-  const px = avatarSizes[size] || 40;
-  return <img className="mb-avatar" alt={name} src={src} width={px} height={px} />;
-};
-
 export const Label = ({ htmlFor, children }) => (
   <label className="mb-label" htmlFor={htmlFor}>
     {children}

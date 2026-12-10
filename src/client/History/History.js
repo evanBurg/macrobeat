@@ -5,7 +5,7 @@ import { Page } from "../Components/Page";
 import Empty from "../Components/Empty";
 import SongRow from "../Components/SongRow";
 import SkeletonRows from "../Components/SkeletonRows";
-import { avatarUrl } from "../Components/avatar";
+import { UserAvatar } from "../Components/avatar";
 import { groupNights } from "./groupNights";
 import "./History.css";
 
@@ -29,7 +29,7 @@ const Meta = ({ item }) => (
   <div className="hs-meta">
     {item.skipped && <IoPlaySkipForward className="hs-skip" title="Skipped" aria-label="Skipped" />}
     {item.addedBy && (
-      <img className="hs-adder" src={avatarUrl(item.addedBy.id, item.addedBy.avatarVersion)} alt={`Added by ${item.addedBy.name}`} title={`Added by ${item.addedBy.name}`} />
+      <UserAvatar className="hs-adder" id={item.addedBy.id} name={item.addedBy.name} version={item.addedBy.avatarVersion} size={24} title={`Added by ${item.addedBy.name}`} />
     )}
     <span className="hs-time">{time(item.startedAt)}</span>
   </div>

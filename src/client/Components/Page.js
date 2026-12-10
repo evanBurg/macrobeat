@@ -1,8 +1,8 @@
 import React from "react";
-import { Heading, Avatar } from "./ui";
+import { Heading } from "./ui";
 import { AppContext } from "../AppContext";
 import Loader from "./Loader";
-import { avatarUrl } from "./avatar";
+import { UserAvatar } from "./avatar";
 
 const Row = props => {
   return <div className="mb-row" style={props.style}>{props.children}</div>;
@@ -19,11 +19,7 @@ const Page = props => {
               <Loader />
             ) : (
               <button type="button" className="mb-page-avatar" aria-label="Settings" onClick={() => context.settingsOpen(true)}>
-                <Avatar
-                  size="md"
-                  name="User"
-                  src={avatarUrl(context.User.id, context.User.avatarVersion)}
-                />
+                <UserAvatar id={context.User.id} name={context.User.user} version={context.User.avatarVersion} size={40} />
               </button>
             )}
           </div>

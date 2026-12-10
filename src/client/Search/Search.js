@@ -9,6 +9,7 @@ import Song from "../View Models/Song";
 import Empty from "../Components/Empty";
 import Loader from "../Components/Loader";
 import SongRow from "../Components/SongRow";
+import { detailLine } from "../Components/songText";
 import SkeletonRows from "../Components/SkeletonRows";
 import "./Search.css";
 
@@ -206,7 +207,7 @@ class Search extends Component {
             key={`${srv.value}-${idx}`}
             song={result}
             type="searchSong"
-            subtitle={`${result.Artist} • ${result.Album}`}
+            subtitle={detailLine(result)}
           />
         ))}
       </section>

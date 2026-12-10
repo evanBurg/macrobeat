@@ -1,9 +1,12 @@
-import { IoChevronDown, IoClose, IoMusicalNotes, IoReorderTwo, IoRepeat, IoShuffle } from "react-icons/io5";
-import React, { useEffect, useRef } from "react";
+import { IoChevronDown, IoClose, IoMusicalNotes, IoReorderTwo, IoRepeat, IoShuffle, IoTrash } from "react-icons/io5";
+import React, { useEffect, useRef, useState } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
-import { avatarUrl } from "../Components/avatar";
+import { UserAvatar } from "../Components/avatar";
+import { artistLine } from "../Components/songText";
+import { canEditSong } from "../Components/permissions";
+import SpeakerPicker from "./SpeakerPicker";
 import DragSheet from "../Components/DragSheet";
 import Equalizer from "../Components/Equalizer";
 import SwipeRow from "../Components/SwipeRow";
@@ -66,13 +69,14 @@ const Handle = ({ dragHandleProps }) => {
 const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) => {
   const adder = song.addedBy && (ctx.users || []).find(u => u.id === song.addedBy);
   const open = () => ctx.openContextMenu(song, "queue");
+  const editable = canEditSong(ctx.isHost, ctx.userID, song);
   return (
     <div
       className={`pq-item ${snapshot.isDragging ? "pq-dragging" : ""}`}
       ref={provided.innerRef}
       {...provided.draggableProps}
     >
-      <SwipeRow right={nextAction(ctx, song)} left={removeAction(ctx, song)} onTap={open} onLongPress={open}>
+      <SwipeRow right={nextAction(ctx, song)} left={editable ? removeAction(ctx, song) : undefined} onTap={open} onLongPress={open}>
         <div className={`pq-row ${isPlaying ? "pq-current" : ""}`}>
           <div className="pq-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
             {!song.Image && <IoMusicalNotes />}
@@ -82,23 +86,25 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) 
           </div>
           <div className="pq-info">
             <div className="pq-name">{song.Name}</div>
-            <div className="pq-artist">{song.Artist}</div>
+            <div className="pq-artist">{artistLine(song)}</div>
           </div>
           {adder && (
-            <img className="pq-adder" src={avatarUrl(adder.id, adder.avatarVersion)} alt={`Added by ${adder.name || adder.user || "a guest"}`} title={`Added by ${adder.name || adder.user || "a guest"}`} />
+            <UserAvatar className="pq-adder" id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} title={`Added by ${adder.name || "a guest"}`} />
           )}
-          <button
-            type="button"
-            className="pq-btn"
-            aria-label={`Remove ${song.Name}`}
-            onClick={e => {
-              e.stopPropagation();
-              ctx.Queue.RemoveFromQueue(song);
-            }}
-          >
-            <IoClose />
-          </button>
-          <Handle dragHandleProps={provided.dragHandleProps} />
+          {editable && (
+            <button
+              type="button"
+              className="pq-btn"
+              aria-label={`Remove ${song.Name}`}
+              onClick={e => {
+                e.stopPropagation();
+                ctx.Queue.RemoveFromQueue(song);
+              }}
+            >
+              <IoClose />
+            </button>
+          )}
+          {editable && <Handle dragHandleProps={provided.dragHandleProps} />}
         </div>
       </SwipeRow>
     </div>
@@ -108,7 +114,7 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) 
 const Row = ({ song, index, playing }) => (
   <AppContext.Consumer>
     {ctx => (
-      <Draggable draggableId={song.queueId} index={index}>
+      <Draggable draggableId={song.queueId} index={index} isDragDisabled={!canEditSong(ctx.isHost, ctx.userID, song)}>
         {(provided, snapshot) => (
           <QueueRow
             ctx={ctx}
@@ -126,6 +132,8 @@ const Row = ({ song, index, playing }) => (
 );
 
 function App(props) {
+  const [confirmClear, setConfirmClear] = useState(false);
+
   function onDragEnd(result) {
     if (!result.destination) {
       return;
@@ -171,34 +179,73 @@ function App(props) {
               <div className="pq-grabber" />
               <div className="pq-title">Up Next</div>
               <div className="pq-header-icons">
-                <button
-                  type="button"
-                  className={`pq-btn ${ctx.repeatState ? "pq-on" : ""}`}
-                  aria-label="Repeat"
-                  onClick={e => {
-                    e.stopPropagation();
-                    ctx.socket.emit("repeat");
-                  }}
-                >
-                  <IoRepeat />
-                  {ctx.repeatState === "song" && <span className="pq-badge">1</span>}
-                </button>
-                <button
-                  type="button"
-                  className="pq-btn"
-                  aria-label="Shuffle"
-                  onClick={e => {
-                    e.stopPropagation();
-                    ctx.socket.emit("shuffle");
-                  }}
-                >
-                  <IoShuffle />
-                </button>
+                {ctx.isHost && (
+                  <>
+                    <button
+                      type="button"
+                      className={`pq-btn ${ctx.repeatState ? "pq-on" : ""}`}
+                      aria-label="Repeat"
+                      onClick={e => {
+                        e.stopPropagation();
+                        ctx.socket.emit("repeat");
+                      }}
+                    >
+                      <IoRepeat />
+                      {ctx.repeatState === "song" && <span className="pq-badge">1</span>}
+                    </button>
+                    <button
+                      type="button"
+                      className="pq-btn"
+                      aria-label="Shuffle"
+                      onClick={e => {
+                        e.stopPropagation();
+                        ctx.socket.emit("shuffle");
+                      }}
+                    >
+                      <IoShuffle />
+                    </button>
+                    <button
+                      type="button"
+                      className="pq-btn"
+                      aria-label="Clear queue"
+                      disabled={ctx.Queue.Array.length === 0}
+                      onClick={e => {
+                        e.stopPropagation();
+                        setConfirmClear(true);
+                      }}
+                    >
+                      <IoTrash />
+                    </button>
+                  </>
+                )}
                 <button type="button" className="pq-btn" aria-label="Close queue" onClick={props.close}>
                   <IoChevronDown />
                 </button>
               </div>
             </div>
+          )}
+        </AppContext.Consumer>
+        <AppContext.Consumer>
+          {ctx => (
+            <>
+              {ctx.isHost && confirmClear && (
+                <div className="pq-confirm" role="alertdialog" aria-label="Clear the queue?">
+                  <span>Clear the whole queue?</span>
+                  <button type="button" className="mb-button" onClick={() => setConfirmClear(false)}>Cancel</button>
+                  <button
+                    type="button"
+                    className="mb-button pq-danger"
+                    onClick={() => {
+                      ctx.socket.emit("clearQueue");
+                      setConfirmClear(false);
+                    }}
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+              {ctx.isHost && ctx.speakers.length > 1 && <SpeakerPicker speakers={ctx.speakers} socket={ctx.socket} />}
+            </>
           )}
         </AppContext.Consumer>
         <div className="pq-list">

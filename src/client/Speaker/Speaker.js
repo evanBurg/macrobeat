@@ -2,7 +2,8 @@ import React, { Component } from "react";
 import io from "socket.io-client";
 import { SpeakerClient } from "./SpeakerClient";
 import { DEFAULT_ACCENT, applyAccent, getAccent } from "../Components/accent";
-import { avatarUrl } from "../Components/avatar";
+import { UserAvatar } from "../Components/avatar";
+import { artistLine, albumLine } from "../Components/songText";
 import { Backdrop, Stage } from "../Components/Stage";
 import Equalizer from "../Components/Equalizer";
 import Marquee from "../Components/Marquee";
@@ -74,7 +75,7 @@ class Speaker extends Component {
                 <div className="sp-next-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null} />
                 <div className="sp-next-text">
                   <div className="sp-next-title">{song.Name}</div>
-                  <div className="sp-next-artist">{song.Artist}</div>
+                  <div className="sp-next-artist">{artistLine(song)}</div>
                 </div>
               </div>
             ))}
@@ -95,11 +96,11 @@ class Speaker extends Component {
         <div className="sp-details">
           <div className="sp-label"><Equalizer active={playing} size={18} /> Now playing</div>
           <Marquee className="sp-song">{song.Name || "Unknown track"}</Marquee>
-          <Marquee className="sp-artist">{song.Artist || "Unknown artist"}</Marquee>
-          {song.Album && <Marquee className="sp-album">{song.Album}</Marquee>}
+          {artistLine(song) && <Marquee className="sp-artist">{artistLine(song)}</Marquee>}
+          {albumLine(song) && <Marquee className="sp-album">{albumLine(song)}</Marquee>}
           {adder && (
             <div className="sp-chip">
-              <img src={avatarUrl(adder.id, adder.avatarVersion)} alt="" />
+              <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size={36} />
               <span>Added by {adder.name || "a guest"}</span>
             </div>
           )}

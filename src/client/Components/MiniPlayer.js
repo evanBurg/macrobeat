@@ -1,7 +1,7 @@
 import { IoChevronUp, IoMusicalNotes, IoPause, IoPlay } from "react-icons/io5";
 import React, { useRef } from "react";
 import { motion } from "motion/react";
-import Equalizer from "./Equalizer";
+import { artistLine } from "./songText";
 import { usePosition } from "./usePosition";
 import "./chrome.css";
 
@@ -41,10 +41,9 @@ const MiniPlayer = ({ song, playing, positionMs, receivedAt, ticking, duration, 
         </div>
         <div className="mp-info">
           <div className="mp-name">{song.Name}</div>
-          <div className="mp-artist">{song.Artist}</div>
+          <div className="mp-artist">{artistLine(song)}</div>
         </div>
       </button>
-      <span className="mp-eq"><Equalizer active={duration > 0 && playing} size={14} /></span>
       <button type="button" className="mp-play" aria-label={playing ? "Pause" : "Play"} onClick={onPlayPause}>
         {playing ? <IoPause /> : <IoPlay />}
       </button>

@@ -4,7 +4,7 @@
 .hs-title span { font-size: var(--fs-md); font-weight: 600; color: var(--text-3); text-transform: none; }
 .hs-date { flex: none; font-size: var(--fs-sm); color: var(--text-3); }
 .hs-meta { display: flex; align-items: center; gap: var(--space-2); flex: none; padding-right: var(--space-2); }
-.hs-adder { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.hs-adder { flex: none; }
 .hs-skip { font-size: 16px; color: var(--danger); }
 .hs-time { min-width: 58px; text-align: right; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .hs-sentinel { height: 1px; }
