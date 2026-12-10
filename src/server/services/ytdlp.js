@@ -102,8 +102,8 @@ export const updateYtdlpInBackground = () => {
     .catch(err => log(`yt-dlp update failed:`, err.message));
 };
 
-const baseArgs = () => {
-  const args = [`--no-warnings`, `--no-playlist`, `--no-colors`];
+const baseArgs = ({ playlist = false } = {}) => {
+  const args = [`--no-warnings`, playlist ? `--yes-playlist` : `--no-playlist`, `--no-colors`];
   // Recent yt-dlp only enables deno by default; point it at the node running this server.
   if (supportsJsRuntimes) args.push(`--js-runtimes`, `node:${process.execPath}`);
   return args;
@@ -143,5 +143,12 @@ export const searchFlat = async query => {
 export const fetchInfo = async url => {
   await ensureYtdlp();
   const { stdout } = await run(bin, [...baseArgs(), `-J`, `--no-playlist`, url], { timeout: 60000 });
+  return JSON.parse(stdout);
+};
+
+/** Title and up to `limit` entries of a playlist URL, without resolving each video. */
+export const fetchPlaylist = async (url, limit = 100) => {
+  await ensureYtdlp();
+  const { stdout } = await run(bin, [...baseArgs({ playlist: true }), `--flat-playlist`, `-J`, `--playlist-end`, String(limit), url], { timeout: 90000 });
   return JSON.parse(stdout);
 };

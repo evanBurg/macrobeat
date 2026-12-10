@@ -25,6 +25,9 @@ export const RULES = {
   playNextMultiple: { access: MEMBER },
   removeFromQueue: { access: MEMBER, action: `remove songs others added`, ownership: true },
   reorder: { access: MEMBER, action: `reorder songs others added`, ownership: true },
+  queueUrl: { access: MEMBER },
+  "skip:vote": { access: MEMBER },
+  react: { access: MEMBER },
   play: { access: MEMBER },
   playpause: { access: MEMBER },
   addToLibrary: { access: MEMBER },
@@ -61,7 +64,8 @@ export const RULES = {
   kickuser: { access: HOST_ONLY, action: `kick people` },
   "user:unban": { access: HOST_ONLY, action: `unban people` },
   "user:setRole": { access: HOST_ONLY, action: `change roles` },
-  "speaker:select": { access: HOST_ONLY, action: `choose the speaker` }
+  "speaker:select": { access: HOST_ONLY, action: `choose the speaker` },
+  "settings:update": { access: HOST_ONLY, action: `change party settings` }
 };
 
 export const isHost = user => !!user && user.account_type === HOST && !user.banned;

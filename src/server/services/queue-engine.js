@@ -59,6 +59,32 @@ export class QueueEngine extends EventEmitter {
     return made;
   }
 
+  /**
+   * Round-robin add for guests. Each upcoming song gets a round number (the nth song by its adder);
+   * the new song joins its adder's next round, after the last song whose round is not later.
+   * The current song and the one after it never move, so everything lands after them.
+   */
+  addFairMany(tracks, addedBy) {
+    const made = tracks.map(t => this._make(t, addedBy));
+    if (!made.length) return made;
+    if (this.index === -1) {
+      this.items.push(...made);
+      this.index = 0;
+    } else {
+      made.forEach(item => this.items.splice(this._fairIndex(item.addedBy), 0, item));
+    }
+    this._changed(`add`);
+    return made;
+  }
+
+  _fairIndex(addedBy) {
+    const counts = new Map();
+    const rounds = this.items.slice(this.index + 2).map(it => counts.set(it.addedBy, (counts.get(it.addedBy) ?? 0) + 1).get(it.addedBy));
+    const mine = (counts.get(addedBy) ?? 0) + 1;
+    const last = rounds.findLastIndex(round => round <= mine);
+    return this.index + 2 + last + 1;
+  }
+
   playNext(track, addedBy) {
     return this.playNextMany([track], addedBy)[0];
   }

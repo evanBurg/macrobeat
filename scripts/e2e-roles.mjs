@@ -130,7 +130,7 @@ try {
   one.emit(`queue`, track);
   one.emit(`queue`, track);
   one.emit(`queue`, track);
-  two.emit(`queue`, track);
+  two.emit(`queue`, { ...track, ID: `${track.ID}-guest` });
   while (!seen.queue || seen.queue.queue.length < 4) await wait(100);
   check(seen.queue.queue.map(i => i.addedBy).join() === [ids.one, ids.one, ids.one, ids.two].join(), `queue holds three host songs and one guest song`);
   while (seen.playback.status !== `playing`) await wait(200);

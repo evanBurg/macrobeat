@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { Server as SocketServer } from "socket.io";
-import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes } from "./src/server/routes/index.js";
+import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
 import {
   spotifyservice,
@@ -24,6 +24,15 @@ import {
   social,
   chat,
   playlists,
+  settings,
+  lyrics,
+  reactions as reactionsService,
+  linkQueue,
+  createVoteSkip,
+  createIntake,
+  duplicateMessage,
+  createAutoplay,
+  Loudness,
   createParty,
   createHostSecret,
   createHostClaim,
@@ -32,17 +41,25 @@ import {
 import pkg from "./package.json" with { type: "json" };
 import { util, config } from "./src/server/utilities/index.js";
 import { cleanTrack, cleanTracks } from "./src/server/utilities/track.js";
+import { createRateLimiter } from "./src/server/utilities/rate-limit.js";
 
 const app = express();
 const port = config.PORT;
 
 const engine = new QueueEngine();
-const cache = new AudioCache();
+const loudness = new Loudness({ enabled: () => settings.get(`normalizeVolume`) });
+const cache = new AudioCache({ onCached: (key, file) => loudness.schedule(key, file) });
 cache.registerResolver(`spotify`, resolveToYouTube, rematchToYouTube);
 cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
 const history = new HistoryRecorder({ onChange: () => emitHistoryChanged(), onLibraryChange: () => emitLibraryChanged() });
-const Player = new Playback({ engine, cache, history });
+const Player = new Playback({ engine, cache, history, loudness });
 const party = createParty();
+const voteSkip = createVoteSkip();
+const reactions = reactionsService.createReactions();
+const autoplay = createAutoplay();
+const linkLimiter = createRateLimiter({ max: 3, windowMs: 60 * 1000 });
+const nameOf = id => (id ? User.findUser(id)?.user_name || `someone` : `Macrobeat`);
+const intake = createIntake({ engine, settings, nameOf });
 const hostSecret = createHostSecret({ getJoinUrl: party.joinUrl });
 const hostClaim = createHostClaim({ hostSecret });
 
@@ -55,6 +72,8 @@ app.use(`/api`, partyroutes(party));
 app.use(`/api`, statusroutes);
 app.use(`/api`, chatroutes);
 app.use(`/api`, playlistroutes);
+app.use(`/api`, settingsroutes({ capabilities: () => ({ loudness: loudness.available() }) }));
+app.use(`/api`, lyricsroutes({ findTrack: queueId => engine.items.find(it => it.queueId === queueId)?.track }));
 app.use(`/media`, mediaroutes(cache));
 
 const indexHtml = path.join(config.DIST_DIR, `index.html`);
@@ -127,7 +146,41 @@ const getPlayback = () => {
 
 const emitQueue = (to = io) => to.emit(`queue:state`, getQueueState());
 
-const emitPresence = (to = io) => to.emit(`presence`, getPresence());
+const emitPresence = (to = io) => {
+  to.emit(`presence`, getPresence());
+  if (to === io) syncVotes();
+};
+
+const emitSettings = (to = io) => to.emit(`settings:changed`, { settings: settings.all() });
+
+let lastVotesKey = ``;
+
+const emitVotes = (to = io) => {
+  const state = voteSkip.state(onlineIds.size, settings.all());
+  if (to === io) lastVotesKey = JSON.stringify(state);
+  to.emit(`skip:votes`, state);
+};
+
+// Votes follow the current song and the people online; skips once enough agree
+const syncVotes = () => {
+  const options = settings.all();
+  voteSkip.follow(engine.current?.queueId);
+  voteSkip.prune(onlineIds);
+  if (!options.voteSkip) voteSkip.reset();
+  if (JSON.stringify(voteSkip.state(onlineIds.size, options)) !== lastVotesKey) emitVotes();
+  if (options.voteSkip && voteSkip.reached(onlineIds.size, options)) Player.next();
+};
+
+let lyricsTimer = null;
+
+// Wait for track details to settle before warming the lyrics of the current and next song
+const scheduleLyricsPrefetch = () => {
+  clearTimeout(lyricsTimer);
+  lyricsTimer = setTimeout(() => {
+    if (settings.get(`lyrics`)) [engine.current, ...engine.upcoming(1)].filter(Boolean).forEach(item => lyrics.prefetch(item.track));
+  }, 1500);
+  lyricsTimer.unref();
+};
 
 // Everything except the position decides whether a speaker tick is worth broadcasting
 const playbackKey = ({ status, playing, durationMs, volume, speaker, speakerCount, speakers }) =>
@@ -145,6 +198,8 @@ const emitAll = socket => {
   emitQueue(socket);
   emitPresence(socket);
   emitPlayback(socket);
+  emitSettings(socket);
+  emitVotes(socket);
 };
 
 const setOnline = id => {
@@ -174,7 +229,11 @@ const dropBanned = (socket, userId) => {
 };
 
 
-engine.on(`change`, () => emitQueue());
+engine.on(`change`, () => {
+  emitQueue();
+  syncVotes();
+  scheduleLyricsPrefetch();
+});
 
 // The speaker reports its position about once a second; guests only hear about it in the heartbeat
 Player.on(`change`, ({ positionOnly }) => {
@@ -187,6 +246,15 @@ setInterval(() => {
 }, HEARTBEAT_MS);
 
 Player.on(`toast`, toast => io.emit(`toast`, toast));
+
+// Out of songs: with autoplay on, queue a related one unless something else got queued meanwhile
+Player.on(`queueEnded`, async last => {
+  if (!settings.get(`autoplaySimilar`)) return;
+  const track = await autoplay.pick({ last: last.track, queued: engine.items.map(item => item.track) });
+  const stillEnded = Player.status === `ended` && engine.current?.queueId === last.queueId && engine.upcoming(1).length === 0;
+  if (!track || !stillEnded || !settings.get(`autoplaySimilar`)) return;
+  Player.afterAdd(engine.addMany([track], null));
+});
 
 const getLibrary = () => Song.getLibrary();
 
@@ -202,7 +270,9 @@ io.on(`connection`, socket => {
     User: toClientUser(guest),
     loggedIn: true,
     library: getLibrary(),
-    sources: { deezer: true, spotify: spotifyservice.status() }
+    sources: { deezer: true, spotify: spotifyservice.status() },
+    settings: settings.all(),
+    capabilities: { loudness: loudness.available() }
   });
 
   // Every event goes through the permission rules, checked against the user's current role
@@ -298,24 +368,39 @@ io.on(`connection`, socket => {
   });
 
   // ---- queue ----
-  const queueTracks = tracks => {
-    const items = engine.addMany(tracks, socket.userId);
+  const finishAdd = ({ items, duplicates }, requested) => {
+    if (duplicates.length) toast(socket, duplicateMessage(duplicates, requested), items.length ? `info` : `error`);
+    if (!items.length) return items;
     Player.afterAdd(items);
     enrichQueueItems(items);
+    return items;
   };
 
-  on(`queue`, song => {
+  on(`queue`, (song, user) => {
     const track = cleanTrack(song);
     if (!track) return socket.emit(`queueError`);
-    const items = [engine.add(track, socket.userId)];
-    Player.afterAdd(items);
-    enrichQueueItems(items);
+    finishAdd(intake.add(user, [track]), 1);
   });
 
-  on(`queueMultiple`, songArray => {
+  on(`queueMultiple`, (songArray, user) => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`queueError`);
-    queueTracks(tracks);
+    finishAdd(intake.add(user, tracks), tracks.length);
+  });
+
+  on(`queueUrl`, async (data, user) => {
+    const url = util.asObject(data).url;
+    if (typeof url !== `string` || url.length > 2000) return toast(socket, `That doesn't look like a link`);
+    if (!linkLimiter.take(user.unique_id)) return toast(socket, `Slow down, you can paste 3 links a minute`);
+    try {
+      const result = await linkQueue.linkToTracks(url);
+      if (!result.tracks) return toast(socket, result.message, result.type);
+      const items = finishAdd(intake.add(user, result.tracks), result.tracks.length);
+      if (result.playlist && items.length) toast(socket, `Added ${items.length} songs from ${result.playlist}`, `info`);
+    } catch (e) {
+      util.log(`queueUrl failed: ${e.message}`);
+      toast(socket, `Couldn't read that link`);
+    }
   });
 
   on(`playNext`, (song, user) => {
@@ -329,17 +414,13 @@ io.on(`connection`, socket => {
     }
     const track = cleanTrack(song);
     if (!track) return socket.emit(`playNextError`);
-    const items = [engine.playNext(track, socket.userId)];
-    Player.afterAdd(items);
-    enrichQueueItems(items);
+    finishAdd(intake.playNext(user, [track]), 1);
   });
 
-  on(`playNextMultiple`, songArray => {
+  on(`playNextMultiple`, (songArray, user) => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`playNextError`);
-    const items = engine.playNextMany(tracks, socket.userId);
-    Player.afterAdd(items);
-    enrichQueueItems(items);
+    finishAdd(intake.playNext(user, tracks), tracks.length);
   });
 
   on(`removeFromQueue`, (song, user) => {
@@ -385,6 +466,34 @@ io.on(`connection`, socket => {
     } else {
       socket.emit(`scrubError`);
     }
+  });
+
+  on(`skip:vote`, (data, user) => {
+    if (!settings.get(`voteSkip`)) return toast(socket, `Vote to skip is off`);
+    const current = engine.current;
+    const { queueId } = util.asObject(data);
+    if (!current || (queueId && queueId !== current.queueId)) return;
+    voteSkip.follow(current.queueId);
+    voteSkip.toggle(user.unique_id);
+    syncVotes();
+  });
+
+  on(`react`, (data, user) => {
+    const result = reactions.react(user.unique_id, util.asObject(data).emoji);
+    if (!result.ok) return result.silent ? undefined : toast(socket, result.message);
+    io.emit(`reaction`, result.reaction);
+  });
+
+  on(`settings:update`, data => {
+    const result = settings.update(data);
+    if (!result.ok) return toast(socket, result.message);
+    emitSettings();
+    if (result.key === `normalizeVolume`) {
+      if (result.value) loudness.scheduleUnmeasured();
+      Player.refreshGain();
+    }
+    if (result.key === `lyrics`) scheduleLyricsPrefetch();
+    syncVotes();
   });
 
   // ---- library ----
@@ -494,11 +603,11 @@ io.on(`connection`, socket => {
 
   on(`playlist:reorder`, (data, user) => playlistResult(playlists.reorder(user, data)));
 
-  on(`playlist:queue`, data => {
+  on(`playlist:queue`, (data, user) => {
     const result = playlists.tracksToQueue(data);
     if (!result.ok) return toast(socket, result.message);
-    queueTracks(result.tracks);
-    toast(socket, `Queued ${result.tracks.length} from ${result.name}`, `info`);
+    const items = finishAdd(intake.add(user, result.tracks), result.tracks.length);
+    if (items.length) toast(socket, `Queued ${items.length} from ${result.name}`, `info`);
   });
 
   on(`playlist:saveDay`, (data, user) =>

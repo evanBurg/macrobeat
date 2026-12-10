@@ -7,14 +7,16 @@ import { log } from "../utilities/util.js";
  * The server never plays audio: it tells the speaker what to load and keeps the
  * authoritative status/position from the speaker's reports.
  *
- * Emits: `change` ({ positionOnly }), `toast` ({ type, message }).
+ * Emits: `change` ({ positionOnly }), `toast` ({ type, message }), `queueEnded` (the item that played last).
  */
 export class Playback extends EventEmitter {
-  constructor({ engine, cache, history = null, now = Date.now, autoTv = AUTO_SPEAKER_TV }) {
+  constructor({ engine, cache, history = null, loudness = null, now = Date.now, autoTv = AUTO_SPEAKER_TV }) {
     super();
     this.engine = engine;
     this.cache = cache;
     this.history = history;
+    this.loudness = loudness;
+    this._loaded = null; // { key, queueId } of what the speaker was last told to load
     this._now = now;
     this.autoTv = autoTv;
     this.status = `idle`; // idle | loading | playing | paused | ended
@@ -29,6 +31,7 @@ export class Playback extends EventEmitter {
     this._failures = 0;
     this._badTracks = new Set();
     engine.on(`change`, () => this._prefetch());
+    loudness?.on(`measured`, ({ key }) => key === this._loaded?.key && this.refreshGain());
   }
 
   // ---- speakers ----
@@ -168,15 +171,24 @@ export class Playback extends EventEmitter {
     }
     this.status = this.wantPlay ? `playing` : `paused`;
     this._setPosition(positionMs);
+    this.loudness?.schedule(media.key, media.path);
+    this._loaded = { key: media.key, queueId: item.queueId };
     this._send(`speaker:load`, {
       url: `/media/${media.key}`,
       queueId: item.queueId,
       positionMs,
-      autoplay: this.wantPlay
+      autoplay: this.wantPlay,
+      gainDb: this.loudness?.gainFor(media.key) ?? 0
     });
     this._send(`speaker:volume`, { level: this.volume });
     this._changed();
     this._prefetch();
+  }
+
+  /** Tell the speaker the loudness gain of what it is playing (a measurement finished or the setting changed). */
+  refreshGain() {
+    if (!this._loaded || this._loaded.queueId !== this.engine.current?.queueId) return;
+    this._send(`speaker:gain`, { queueId: this._loaded.queueId, gainDb: this.loudness?.gainFor(this._loaded.key) ?? 0 });
   }
 
   _failed(item, err) {
@@ -228,12 +240,14 @@ export class Playback extends EventEmitter {
     if (this.speaker?.id !== socketId) return;
     if (queueId && queueId !== this.engine.current?.queueId) return;
     this.history?.finish(`completed`, this.engine.current);
+    const last = this.engine.current;
     const next = this.engine.advance();
     if (next) this._load(0, true);
     else {
       this.status = `ended`;
       this._setPosition(this.durationMs);
       this._changed();
+      this.emit(`queueEnded`, last);
     }
   }
 

@@ -6,5 +6,18 @@ import partyroutes from "./party-routes.js";
 import statusroutes from "./status-routes.js";
 import chatroutes from "./chat-routes.js";
 import playlistroutes from "./playlist-routes.js";
+import settingsroutes from "./settings-routes.js";
+import lyricsroutes from "./lyrics-routes.js";
 
-export { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes };
+export {
+  searchroutes,
+  userroutes,
+  mediaroutes,
+  historyroutes,
+  partyroutes,
+  statusroutes,
+  chatroutes,
+  playlistroutes,
+  settingsroutes,
+  lyricsroutes
+};

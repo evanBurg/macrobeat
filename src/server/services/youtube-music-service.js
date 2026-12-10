@@ -70,3 +70,19 @@ export const findSong = async ({ artist, title, durationS, exclude = [] }) => {
     .sort((a, b) => b.score - a.score)[0];
   return best && best.score >= MIN_SCORE ? best.song.videoId : null;
 };
+
+const toRelated = item => ({
+  videoId: item.video_id,
+  title: item.title?.toString() ?? ``,
+  artists: (item.artists ?? []).map(a => a.name),
+  album: item.album?.name ?? null,
+  durationS: item.duration?.seconds ?? 0,
+  image: item.thumbnail?.at(-1)?.url ?? null
+});
+
+/** YouTube Music's up-next radio for a video, seed song included. */
+export const getRelated = async videoId => {
+  const yt = await getClient();
+  const panel = await gate.run(() => yt.music.getUpNext(videoId));
+  return (panel.contents ?? []).filter(item => item.video_id).map(toRelated);
+};

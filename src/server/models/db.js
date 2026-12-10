@@ -154,6 +154,17 @@ export const MIGRATIONS = [
     added_at INTEGER NOT NULL,
     PRIMARY KEY (playlist_id, position)
   );
+  `,
+  // Host-controlled party toggles, values stored as JSON
+  `
+  CREATE TABLE party_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
+  // Integrated loudness (LUFS) measured once per cached file
+  `
+  ALTER TABLE audio_cache ADD COLUMN loudness_lufs REAL;
   `
 ];
 

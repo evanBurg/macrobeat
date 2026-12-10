@@ -53,6 +53,19 @@ host link (keep private): http://192.168.1.20:5173/host/aB3dE5gH7jK9mN2p
 
 Open it on a phone, after setting a name, and you're a host. The secret is saved in `data/host-secret.txt` so the link survives restarts. To pick your own, set `HOST_SECRET` in `.env` (3 characters or more). Anyone with the link can become a host, so only share it with people you trust. It's convenience-level security for a LAN party, not real authentication.
 
+### Party toggles
+
+Hosts switch these on and off at any time (stored on the server). Details for developers are in [docs/party-features-api.md](docs/party-features-api.md).
+
+* **Fair queue** (off): guests' songs take turns instead of piling up behind one person.
+* **Vote to skip** (on): guests vote, and the song skips when enough of the people online agree (50% and at least 2 by default, both adjustable).
+* **Lyrics** (off): synced lyrics from LRCLIB for the TV and Now Playing.
+* **Autoplay similar** (off): when the queue runs out, a related song from YouTube Music is added.
+* **Even out volume** (on): measures each song's loudness with ffmpeg and evens it out on the speaker. Needs ffmpeg on PATH or `FFMPEG_PATH`.
+* **Block duplicates** (on): a song that is already coming up can't be queued twice by guests.
+
+Emoji reactions are always on, and guests can paste a YouTube playlist link (up to 100 songs), a YouTube, SoundCloud or Bandcamp link, or a Spotify song link to queue it.
+
 
 ## Built With
 

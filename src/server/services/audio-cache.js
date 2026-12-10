@@ -25,10 +25,11 @@ export const defaultResolvers = {
 const keyFor = url => crypto.createHash(`sha1`).update(url).digest(`hex`).slice(0, 20);
 
 export class AudioCache {
-  constructor({ dir = path.join(DATA_DIR, `cache`), maxBytes = AUDIO_CACHE_MB * 1024 * 1024, download = downloadAudio } = {}) {
+  constructor({ dir = path.join(DATA_DIR, `cache`), maxBytes = AUDIO_CACHE_MB * 1024 * 1024, download = downloadAudio, onCached = null } = {}) {
     this.dir = dir;
     this.maxBytes = maxBytes;
     this.download = download;
+    this.onCached = onCached;
     this.resolvers = { ...defaultResolvers };
     this.retries = {};
     this.inflight = new Map(); // key -> Promise<entry>
@@ -103,6 +104,7 @@ export class AudioCache {
           log(`caching ${track.Type}:${track.Name}`);
           const file = await this.download(url, this.dir, key);
           AudioCacheModel.put(key, file, fs.statSync(file).size);
+          this.onCached?.(key, file);
           this.evict();
           return { key, path: file };
         } finally {

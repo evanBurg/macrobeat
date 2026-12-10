@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { describe, it, expect, vi } from "vitest";
 import { Playback } from "./playback.js";
 import { QueueEngine } from "./queue-engine.js";
@@ -145,5 +146,55 @@ describe(`TV remote`, () => {
     expect(player.control(`tv`, `next`)).toBe(false);
     expect(player.control(`nobody`, `next`)).toBe(false);
     expect(player.next).not.toHaveBeenCalled();
+  });
+});
+
+describe(`loudness and queue end`, () => {
+  const setup = () => {
+    const cache = {
+      ensure: vi.fn(async () => ({ key: `k1`, path: `/f.m4a` })),
+      resolve: vi.fn(async () => ({ key: `k1` })),
+      prefetch: vi.fn(),
+      setPinned: vi.fn()
+    };
+    const loudness = Object.assign(new EventEmitter(), { schedule: vi.fn(), gainFor: vi.fn(() => 0) });
+    const player = new Playback({ engine: new QueueEngine(), cache, loudness });
+    const speaker = socket(`s`);
+    player.registerSpeaker(speaker, `S`);
+    return { player, speaker, loudness };
+  };
+  const track = { ID: `a`, Type: `youtube`, Name: `A`, Length: 10 };
+  const loadPayload = speaker => speaker.emit.mock.calls.findLast(([event]) => event === `speaker:load`)[1];
+
+  it(`sends the measured gain with speaker:load and asks for a measurement`, async () => {
+    const { player, speaker, loudness } = setup();
+    loudness.gainFor.mockReturnValue(-4.5);
+    const [item] = player.engine.addMany([track]);
+    player.afterAdd([item]);
+    await vi.waitFor(() => expect(loadPayload(speaker)).toMatchObject({ queueId: item.queueId, gainDb: -4.5 }));
+    expect(loudness.schedule).toHaveBeenCalledWith(`k1`, `/f.m4a`);
+  });
+
+  it(`pushes the gain to the speaker when the measurement finishes later`, async () => {
+    const { player, speaker, loudness } = setup();
+    const [item] = player.engine.addMany([track]);
+    player.afterAdd([item]);
+    await vi.waitFor(() => expect(loadPayload(speaker).gainDb).toBe(0));
+    loudness.gainFor.mockReturnValue(3);
+    loudness.emit(`measured`, { key: `other`, lufs: -17 });
+    loudness.emit(`measured`, { key: `k1`, lufs: -17 });
+    expect(speaker.emit.mock.calls.filter(([event]) => event === `speaker:gain`)).toEqual([[`speaker:gain`, { queueId: item.queueId, gainDb: 3 }]]);
+  });
+
+  it(`announces the song that played last when the queue runs out`, async () => {
+    const { player, speaker } = setup();
+    const [item] = player.engine.addMany([track]);
+    player.afterAdd([item]);
+    await vi.waitFor(() => expect(loadPayload(speaker).queueId).toBe(item.queueId));
+    const ended = vi.fn();
+    player.on(`queueEnded`, ended);
+    player.onEnded(`s`, { queueId: item.queueId });
+    expect(ended).toHaveBeenCalledWith(item);
+    expect(player.status).toBe(`ended`);
   });
 });

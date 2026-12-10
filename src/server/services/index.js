@@ -12,7 +12,7 @@ import { QueueEngine } from "./queue-engine.js";
 import { Playback } from "./playback.js";
 import { HistoryRecorder } from "./play-history.js";
 import { AudioCache } from "./audio-cache.js";
-import { ensureYtdlp, updateYtdlpInBackground, fetchInfo } from "./ytdlp.js";
+import { ensureYtdlp, updateYtdlpInBackground, fetchInfo, fetchPlaylist } from "./ytdlp.js";
 
 export {
   youtubeservice,
@@ -32,7 +32,8 @@ export {
   AudioCache,
   ensureYtdlp,
   updateYtdlpInBackground,
-  fetchInfo
+  fetchInfo,
+  fetchPlaylist
 };
 export * as permissions from "./permissions.js";
 export * as identity from "./identity.js";
@@ -40,6 +41,15 @@ export * as lanAddress from "./lan-address.js";
 export * as social from "./social.js";
 export * as chat from "./chat.js";
 export * as playlists from "./playlists.js";
+export * as settings from "./settings.js";
+export * as lyrics from "./lyrics.js";
+export * as reactions from "./reactions.js";
+export * as linkQueue from "./link-queue.js";
+export { createVoteSkip, votesNeeded } from "./vote-skip.js";
+export { createIntake } from "./queue-intake.js";
+export { duplicateMessage } from "./duplicate-guard.js";
+export { createAutoplay } from "./autoplay.js";
+export { Loudness } from "./loudness.js";
 export { createParty } from "./party.js";
 export { createHostSecret } from "./host-secret.js";
 export { createHostClaim } from "./host-claim.js";

@@ -2,7 +2,7 @@ import { db } from "../models/db.js";
 import { User } from "../models/index.js";
 
 export const resetDb = () =>
-  [`statuses`, `chat_messages`, `chat_reads`, `playlist_tracks`, `playlists`, `play_history`, `users`].forEach(table => db.exec(`DELETE FROM ${table}`));
+  [`statuses`, `chat_messages`, `chat_reads`, `playlist_tracks`, `playlists`, `play_history`, `party_settings`, `users`].forEach(table => db.exec(`DELETE FROM ${table}`));
 
 export const makeUser = (id, role = `user`) => {
   User.findOrCreate(id);

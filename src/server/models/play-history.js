@@ -12,6 +12,7 @@ const recentlyPlayed = db.prepare(
   `SELECT track_json, MAX(started_at) AS last FROM play_history GROUP BY track_key ORDER BY last DESC, MAX(id) DESC LIMIT ?`
 );
 // A play counts towards the charts when it finished or got past 30 s
+const keysSince = db.prepare(`SELECT DISTINCT track_key FROM play_history WHERE started_at >= ?`);
 const mostPlayed = db.prepare(
   `SELECT track_json, COUNT(*) AS plays, MAX(started_at) AS last FROM play_history
    WHERE completed = 1 OR played_ms >= 30000 GROUP BY track_key ORDER BY plays DESC, last DESC LIMIT ?`
@@ -58,3 +59,5 @@ export const getTopArtists = limit => topArtists.all(limit);
 export const getTopContributors = limit => topContributors.all(limit);
 
 export const getQualifiedBetween = (from, to) => qualifiedBetween.all(from, to);
+
+export const getKeysSince = since => keysSince.all(since).map(row => row.track_key);

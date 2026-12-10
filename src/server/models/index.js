@@ -7,5 +7,6 @@ import * as PlayHistory from "./play-history.js";
 import * as Status from "./status.js";
 import * as Chat from "./chat.js";
 import * as Playlist from "./playlist.js";
+import * as PartySettings from "./party-settings.js";
 
-export { User, Song, ArtistImage, MetadataCache, AudioCache, PlayHistory, Status, Chat, Playlist };
+export { User, Song, ArtistImage, MetadataCache, AudioCache, PlayHistory, Status, Chat, Playlist, PartySettings };

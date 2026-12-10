@@ -38,7 +38,7 @@ describe(`authorize`, () => {
 
   it(`reserves the host events for hosts with a message naming the action`, () => {
     expect(byAccess(`host`).sort()).toEqual(
-      [`clearQueue`, `jumpTo`, `kickuser`, `nextTrack`, `prevTrack`, `repeat`, `scrub`, `shuffle`, `speaker:select`, `user:setRole`, `user:unban`, `volume`].sort()
+      [`clearQueue`, `jumpTo`, `kickuser`, `nextTrack`, `prevTrack`, `repeat`, `scrub`, `settings:update`, `shuffle`, `speaker:select`, `user:setRole`, `user:unban`, `volume`].sort()
     );
     byAccess(`host`).forEach(event => {
       expect(authorize(event, host).ok).toBe(true);
@@ -123,5 +123,17 @@ describe(`host:claim`, () => {
     expect(RULES[`host:claim`].access).toBe(`member`);
     expect(authorize(`host:claim`, null)).toEqual({ ok: false, message: `Set up your profile first` });
     expect(authorize(`host:claim`, { user_name: `Guest`, account_type: `user` }).ok).toBe(true);
+  });
+});
+
+describe(`party feature events`, () => {
+  it(`lets any identified user vote, react and paste links, but keeps settings for hosts`, () => {
+    [`skip:vote`, `react`, `queueUrl`].forEach(event => {
+      expect(RULES[event].access).toBe(`member`);
+      expect(authorize(event, guest).ok).toBe(true);
+      expect(authorize(event, stranger).ok).toBe(false);
+    });
+    expect(authorize(`settings:update`, guest)).toEqual({ ok: false, message: `Only hosts can change party settings` });
+    expect(authorize(`settings:update`, host).ok).toBe(true);
   });
 });
