@@ -16,7 +16,7 @@
     {
       "name": "macrobeat-live",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "cd /d C:\\Users\\evana\\AppData\\Local\\Temp\\claude\\s\\631719960296\\scratchpad\\live&& set PORT=5000&& set DATA_DIR=G:\\repos\\macrobeat\\data&& pnpm dev"],
+      "runtimeArgs": ["/c", "cd /d C:\\Users\\evana\\AppData\\Local\\Temp\\claude\\s\\631719960296\\scratchpad\\live&& set PORT=5000&& set PUBLIC_PORT=5173&& set DATA_DIR=G:\\repos\\macrobeat\\data&& pnpm dev"],
       "port": 5173
     }
   ]

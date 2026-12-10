@@ -16,6 +16,8 @@ export const RULES = {
   "speaker:position": { access: OPEN },
   "speaker:ended": { access: OPEN },
   "speaker:error": { access: OPEN },
+  // Only the active TV speaker may send it; the handler checks that
+  "speaker:control": { access: OPEN },
 
   queue: { access: MEMBER },
   queueMultiple: { access: MEMBER },

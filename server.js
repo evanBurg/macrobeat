@@ -421,6 +421,10 @@ io.on(`connection`, socket => {
 
   on(`speaker:error`, data => Player.onError(socket.id, data));
 
+  on(`speaker:control`, ({ action } = {}) => {
+    if (!Player.control(socket.id, action)) toast(socket, `Only the TV can use the remote`);
+  });
+
   socket.on(`disconnect`, () => {
     Player.removeSpeaker(socket.id);
     if (socket.userId) {

@@ -109,3 +109,41 @@ describe(`speaker kind`, () => {
     expect(player.speaker.id).toBe(`a`);
   });
 });
+
+describe(`TV remote`, () => {
+  const setup = () => {
+    const cache = { ensure: vi.fn(), resolve: vi.fn(), prefetch: vi.fn(), setPinned: vi.fn() };
+    const player = new Playback({ engine: new QueueEngine(), cache, autoTv: true });
+    player.toggle = vi.fn();
+    player.next = vi.fn();
+    player.prev = vi.fn();
+    return player;
+  };
+
+  it(`runs playpause, next and prev from the active TV`, () => {
+    const player = setup();
+    player.registerSpeaker(socket(`tv`), `TV`, `tv`);
+    expect(player.control(`tv`, `playpause`)).toBe(true);
+    expect(player.control(`tv`, `next`)).toBe(true);
+    expect(player.control(`tv`, `prev`)).toBe(true);
+    expect([player.toggle, player.next, player.prev].map(fn => fn.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+
+  it(`rejects unknown actions`, () => {
+    const player = setup();
+    player.registerSpeaker(socket(`tv`), `TV`, `tv`);
+    expect(player.control(`tv`, `toString`)).toBe(false);
+    expect(player.control(`tv`, `explode`)).toBe(false);
+  });
+
+  it(`rejects a browser speaker, a standby TV and strangers`, () => {
+    const player = setup();
+    player.registerSpeaker(socket(`b`), `Laptop`);
+    player.registerSpeaker(socket(`tv`), `TV`, `tv`);
+    player.selectSpeaker(`b`);
+    expect(player.control(`b`, `next`)).toBe(false);
+    expect(player.control(`tv`, `next`)).toBe(false);
+    expect(player.control(`nobody`, `next`)).toBe(false);
+    expect(player.next).not.toHaveBeenCalled();
+  });
+});

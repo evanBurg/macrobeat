@@ -51,6 +51,19 @@ export class Playback extends EventEmitter {
     this._speakerChanged(previous);
   }
 
+  // The TV has no profile, so its remote may only drive playback while it is the active speaker
+  isActiveTv(socketId) {
+    return this.activeId === socketId && this.speaker?.kind === `tv`;
+  }
+
+  control(socketId, action) {
+    if (!this.isActiveTv(socketId)) return false;
+    const actions = { playpause: () => this.toggle(), next: () => this.next(), prev: () => this.prev() };
+    if (!Object.hasOwn(actions, action)) return false;
+    actions[action]();
+    return true;
+  }
+
   selectSpeaker(id) {
     const next = this.speakers.find(s => s.id === id);
     if (!next) return false;

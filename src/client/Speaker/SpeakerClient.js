@@ -3,13 +3,14 @@
  *
  * server -> speaker: speaker:load {url, queueId, positionMs, autoplay}, speaker:pause,
  *                    speaker:resume, speaker:seek {positionMs}, speaker:volume {level}
- * speaker -> server: speaker:register {name}, speaker:position {positionMs, durationMs},
+ * speaker -> server: speaker:register {name, kind}, speaker:position {positionMs, durationMs},
  *                    speaker:ended, speaker:error {message}
  */
 export class SpeakerClient {
-  constructor({ socket, name = "Browser speaker", onChange = () => {} }) {
+  constructor({ socket, name = "Browser speaker", kind, onChange = () => {} }) {
     this.socket = socket;
     this.name = name;
+    this.kind = kind;
     this.onChange = onChange;
     this.audio = new Audio();
     this.audio.preload = "auto";
@@ -55,7 +56,7 @@ export class SpeakerClient {
     this.setupGain();
     this.applyVolume(this.volume);
 
-    const register = () => socket.emit("speaker:register", { name: this.name });
+    const register = () => socket.emit("speaker:register", { name: this.name, kind: this.kind });
     socket.on("connect", register);
     if (socket.connected) register();
 

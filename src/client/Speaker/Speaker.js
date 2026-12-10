@@ -8,10 +8,23 @@ import { Backdrop, Stage } from "../Components/Stage";
 import Equalizer from "../Components/Equalizer";
 import Marquee from "../Components/Marquee";
 import WaveScrubber from "../Components/WaveScrubber";
+import { JoinCard, JoinUrl } from "./JoinCard";
+import { UpNext } from "./UpNext";
+import { Here } from "./Here";
+import { Notices } from "./Notices";
+import { keepAwake } from "./wakeLock";
+import { remoteKeyName, FOCUS_BACK, FOCUS_FORWARD } from "./remoteKeys";
+import { IoPlay, IoPause, IoQrCode } from "react-icons/io5";
 import "../Components/ui.css";
 import "./Speaker.css";
 
-const NEXT_COUNT = 3;
+const NEXT_COUNT = 5;
+const SONG_NOTICE_MS = 4000;
+const JOIN_NOTICE_MS = 3000;
+const CONTROLS_MS = 6000;
+const SHIFT_MS = 3 * 60 * 1000;
+// Small offsets in tenths of a vw, so static elements never sit on the same pixels for long
+const SHIFTS = [[0, 0], [6, 4], [-6, 2], [4, -5], [-4, -3]];
 
 class Speaker extends Component {
   constructor(props) {
@@ -19,27 +32,42 @@ class Speaker extends Component {
     this.socket = io();
     this.client = new SpeakerClient({
       socket: this.socket,
-      name: props.name || (window.location.pathname.startsWith("/tv") ? "TV" : "Browser"),
+      name: props.tv ? "TV" : "Browser",
+      kind: props.tv ? "tv" : undefined,
       onChange: patch => this.setState(patch)
     });
     this.state = {
       started: false, blocked: false, queue: [], currentSong: -1, playing: false, speaker: null,
-      users: [], positionMs: 0, durationMs: 0, receivedAt: performance.now(), status: "idle", tick: 0
+      users: [], positionMs: 0, durationMs: 0, receivedAt: performance.now(), status: "idle", tick: 0,
+      party: null, notices: [], qrOpen: false, controls: false, focus: 0, shift: 0
     };
   }
 
   image = null;
+  songId = undefined;
+  userIds = null;
+  noticeSeq = 0;
+  timeouts = new Set();
 
   componentDidMount() {
-    this.socket.on("queue:state", ({ queue, currentSong }) => this.setState({ queue, currentSong }));
+    const { tv } = this.props;
+    this.socket.on("queue:state", this.onQueue);
     this.socket.on("playback", ({ status, playing, speaker, positionMs, durationMs }) =>
       this.setState({ status, playing, speaker, positionMs: positionMs || 0, durationMs: durationMs || 0, receivedAt: performance.now() })
     );
-    this.socket.on("presence", ({ users }) => this.setState({ users }));
+    this.socket.on("presence", this.onPresence);
     this.socket.emit("getupdate");
     this.timer = setInterval(() => this.setState(s => ({ tick: s.tick + 1 })), 250);
     // The Android TV app (and ?speaker=1) can autoplay, so no click is needed there.
     if (this.props.autostart) this.client.start();
+    if (!tv) return;
+    this.socket.on("connect", this.loadParty);
+    this.socket.on("party:changed", this.loadParty);
+    this.loadParty();
+    this.releaseWake = keepAwake();
+    window.macrobeatTv = { onKey: this.onKey };
+    window.addEventListener("keydown", this.onKeyDown);
+    this.shiftTimer = setInterval(() => this.setState(s => ({ shift: (s.shift + 1) % SHIFTS.length })), SHIFT_MS);
   }
 
   componentDidUpdate() {
@@ -52,9 +80,59 @@ class Speaker extends Component {
 
   componentWillUnmount() {
     clearInterval(this.timer);
+    clearInterval(this.shiftTimer);
+    this.timeouts.forEach(clearTimeout);
+    this.releaseWake?.();
+    window.removeEventListener("keydown", this.onKeyDown);
+    if (window.macrobeatTv?.onKey === this.onKey) delete window.macrobeatTv;
     this.client.stop();
     this.socket.close();
   }
+
+  later(fn, ms) {
+    const id = setTimeout(() => {
+      this.timeouts.delete(id);
+      fn();
+    }, ms);
+    this.timeouts.add(id);
+  }
+
+  loadParty = () => {
+    fetch("/api/party")
+      .then(res => res.json())
+      .then(party => this.setState({ party }))
+      .catch(() => {});
+  };
+
+  notify(text, ms, avatar, tail) {
+    const id = ++this.noticeSeq;
+    this.setState(s => ({ notices: [...s.notices, { id, text, tail, avatar }] }));
+    this.later(() => this.setState(s => ({ notices: s.notices.filter(n => n.id !== id) })), ms);
+  }
+
+  onQueue = ({ queue, currentSong }) => {
+    this.setState({ queue, currentSong });
+    const song = queue[currentSong];
+    const id = song ? song.queueId || song.ID : null;
+    const changed = this.songId !== undefined && id && id !== this.songId;
+    this.songId = id;
+    if (!changed || !this.props.tv) return;
+    const adder = song.addedBy && this.state.users.find(u => u.id === song.addedBy);
+    const tail = adder ? `· added by ${adder.name}` : null;
+    this.notify(`Now playing ${song.Name || "Unknown track"}`, SONG_NOTICE_MS, adder && { id: adder.id, name: adder.name, version: adder.avatarVersion }, tail);
+  };
+
+  onPresence = ({ users }) => {
+    const before = this.userIds;
+    this.userIds = new Set(users.map(u => u.id));
+    this.setState({ users });
+    if (!before || !this.props.tv) return;
+    const joined = users.filter(u => !before.has(u.id) && u.name);
+    if (joined.length === 0) return;
+    const [first] = joined;
+    const text = joined.length > 1 ? `${first.name} and ${joined.length - 1} more joined` : `${first.name} joined`;
+    this.notify(text, JOIN_NOTICE_MS, { id: first.id, name: first.name, version: first.avatarVersion });
+  };
 
   position = () => {
     const { positionMs, receivedAt, status, durationMs } = this.state;
@@ -62,25 +140,72 @@ class Speaker extends Component {
     return durationMs > 0 ? Math.min(ms, durationMs) / 1000 : ms / 1000;
   };
 
-  renderNext(upcoming) {
+  // ---- remote ----
+
+  targets() {
+    const { autostart } = this.props;
+    return [...(autostart ? ["playpause"] : []), "qr"];
+  }
+
+  control(action) {
+    if (this.props.autostart) this.socket.emit("speaker:control", { action });
+  }
+
+  showControls() {
+    clearTimeout(this.controlsTimer);
+    this.setState({ controls: true });
+    this.controlsTimer = setTimeout(() => this.setState({ controls: false }), CONTROLS_MS);
+    this.timeouts.add(this.controlsTimer);
+  }
+
+  activate(target) {
+    if (target === "playpause") this.control("playpause");
+    if (target === "qr") this.setState({ qrOpen: true });
+  }
+
+  onKey = name => {
+    if (name === "MEDIA_PLAY_PAUSE") return this.control("playpause");
+    if (name === "MEDIA_NEXT") return this.control("next");
+    if (name === "MEDIA_PREVIOUS") return this.control("prev");
+    const { qrOpen, controls } = this.state;
+    if (qrOpen) return name === "DPAD_CENTER" && this.setState({ qrOpen: false });
+    // The first press only wakes the controls, so a stray press never acts
+    if (!controls) return this.showControls();
+    this.showControls();
+    const targets = this.targets();
+    const focus = Math.min(this.state.focus, targets.length - 1);
+    if (name === "DPAD_CENTER") return this.activate(targets[focus]);
+    if (FOCUS_BACK.includes(name)) this.setState({ focus: Math.max(0, focus - 1) });
+    if (FOCUS_FORWARD.includes(name)) this.setState({ focus: Math.min(targets.length - 1, focus + 1) });
+  };
+
+  onKeyDown = e => {
+    if (e.key === "Escape") return this.setState({ qrOpen: false });
+    const name = remoteKeyName(e.key);
+    if (!name || e.repeat) return;
+    e.preventDefault();
+    this.onKey(name);
+  };
+
+  // ---- render ----
+
+  renderControls() {
+    const { controls, focus, playing } = this.state;
+    const targets = this.targets();
+    const at = Math.min(focus, targets.length - 1);
+    const cls = target => `sp-ctl ${controls && targets[at] === target ? "sp-ctl-focus" : ""}`;
     return (
-      <div className="sp-next">
-        <div className="sp-next-label">Up next</div>
-        {upcoming.length === 0 ? (
-          <div className="sp-next-empty">Queue a song from your phone</div>
-        ) : (
-          <div className="sp-next-list">
-            {upcoming.map((song, i) => (
-              <div className="sp-next-item" key={song.queueId || i}>
-                <div className="sp-next-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null} />
-                <div className="sp-next-text">
-                  <div className="sp-next-title">{song.Name}</div>
-                  <div className="sp-next-artist">{artistLine(song)}</div>
-                </div>
-              </div>
-            ))}
-          </div>
+      <div className={`sp-controls ${controls ? "sp-controls-on" : ""}`}>
+        {this.props.autostart && (
+          <button type="button" tabIndex={-1} className={cls("playpause")} onClick={() => this.control("playpause")}>
+            {playing ? <IoPause /> : <IoPlay />}
+            {playing ? "Pause" : "Play"}
+          </button>
         )}
+        <button type="button" tabIndex={-1} className={cls("qr")} onClick={() => this.activate("qr")}>
+          <IoQrCode />
+          Show QR fullscreen
+        </button>
       </div>
     );
   }
@@ -89,34 +214,81 @@ class Speaker extends Component {
     const { users, playing, durationMs } = this.state;
     const adder = song.addedBy && users.find(u => u.id === song.addedBy);
     return (
-      <>
+      <div className="sp-now">
         <div className="sp-stage-wrap">
           <Stage image={song.Image} spinning={durationMs > 0 && playing} />
         </div>
         <div className="sp-details">
-          <div className="sp-label"><Equalizer active={playing} size={18} /> Now playing</div>
+          <div className="sp-label"><Equalizer active={playing} size={22} /> Now playing</div>
           <Marquee className="sp-song">{song.Name || "Unknown track"}</Marquee>
           {artistLine(song) && <Marquee className="sp-artist">{artistLine(song)}</Marquee>}
           {albumLine(song) && <Marquee className="sp-album">{albumLine(song)}</Marquee>}
           {adder && (
             <div className="sp-chip">
-              <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size={36} />
+              <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size="calc(var(--u) * 2.8)" className="sp-ua" />
               <span>Added by {adder.name || "a guest"}</span>
             </div>
           )}
           <div className="sp-wave">
             <WaveScrubber seed={song.queueId || song.ID || song.Name} position={this.position()} duration={durationMs / 1000} ticking={this.state.status === "playing"} onSeek={() => {}} />
           </div>
+          {this.props.tv && this.renderControls()}
         </div>
-      </>
+      </div>
+    );
+  }
+
+  renderSide() {
+    const { tv } = this.props;
+    const { party, queue, currentSong, users } = this.state;
+    return (
+      <aside className="sp-side">
+        {tv && party && (
+          <>
+            <JoinCard qrSvg={party.qrSvg} label="Scan to add songs" />
+            <JoinUrl url={party.joinUrl} />
+          </>
+        )}
+        <UpNext songs={queue.slice(currentSong + 1, currentSong + 1 + NEXT_COUNT)} users={users} />
+        <Here users={users} />
+      </aside>
+    );
+  }
+
+  renderIdle() {
+    const { tv } = this.props;
+    const { party } = this.state;
+    if (!tv) return <h2 className="sp-idle">Nothing playing. Queue a song from your phone.</h2>;
+    return (
+      <div className="sp-hero">
+        <h1 className="sp-hero-name">{party?.name || "Macrobeat"}</h1>
+        {party && (
+          <>
+            <JoinCard qrSvg={party.qrSvg} label="Scan to start the party" large />
+            <JoinUrl url={party.joinUrl} large />
+          </>
+        )}
+        <Here users={this.state.users} />
+      </div>
+    );
+  }
+
+  renderQr() {
+    const { party } = this.state;
+    return (
+      <div className="sp-qr-full" onClick={() => this.setState({ qrOpen: false })}>
+        <JoinCard qrSvg={party.qrSvg} label="Scan to add songs" large />
+        <JoinUrl url={party.joinUrl} large />
+      </div>
     );
   }
 
   render() {
-    const { started, blocked, queue, currentSong, playing } = this.state;
+    const { tv } = this.props;
+    const { started, blocked, queue, currentSong, qrOpen, party, notices, shift } = this.state;
     const song = queue[currentSong];
 
-    if (!started) {
+    if (!tv && !started) {
       return (
         <div className="sp sp-start">
           <Backdrop image="" />
@@ -129,13 +301,23 @@ class Speaker extends Component {
       );
     }
 
+    const [dx, dy] = SHIFTS[shift];
     return (
       <div className="sp">
         <Backdrop image={song ? song.Image : ""} />
-        <div className="sp-main">
-          {song ? this.renderSong(song) : <h2 className="sp-idle">Nothing playing. Queue a song from your phone.</h2>}
+        {!song && <div className="sp-ambient" />}
+        <div className="sp-content" style={{ "--dx": `${dx / 10}vw`, "--dy": `${dy / 10}vw` }}>
+          {song ? (
+            <div className="sp-layout">
+              {this.renderSong(song)}
+              {this.renderSide()}
+            </div>
+          ) : (
+            this.renderIdle()
+          )}
         </div>
-        {song && this.renderNext(queue.slice(currentSong + 1, currentSong + 1 + NEXT_COUNT))}
+        {tv && <Notices items={notices} />}
+        {qrOpen && party && this.renderQr()}
         {blocked && (
           <button type="button" className="sp-start-btn sp-blocked" onClick={() => this.client.play()}>
             Tap to enable audio
