@@ -11,6 +11,12 @@
       "artist": "Zoish",
       "license": "CC0 1.0",
       "source": "https://www.dicebear.com"
+    },
+    {
+      "style": "Croodles",
+      "artist": "Vijay Verma",
+      "license": "CC BY 4.0",
+      "source": "https://www.figma.com/community/file/966199982810283152"
     }
   ],
   "avatars": [
@@ -157,6 +163,36 @@
       "name": "Verse",
       "style": "Notionists",
       "file": "/img/avatars/notionists-verse.svg"
+    },
+    {
+      "id": "croodles-amp",
+      "name": "Amp",
+      "style": "Croodles",
+      "file": "/img/avatars/croodles-amp.svg"
+    },
+    {
+      "id": "croodles-banger",
+      "name": "Banger",
+      "style": "Croodles",
+      "file": "/img/avatars/croodles-banger.svg"
+    },
+    {
+      "id": "croodles-crate",
+      "name": "Crate",
+      "style": "Croodles",
+      "file": "/img/avatars/croodles-crate.svg"
+    },
+    {
+      "id": "croodles-mosh",
+      "name": "Mosh",
+      "style": "Croodles",
+      "file": "/img/avatars/croodles-mosh.svg"
+    },
+    {
+      "id": "croodles-roadie",
+      "name": "Roadie",
+      "style": "Croodles",
+      "file": "/img/avatars/croodles-roadie.svg"
     }
   ]
 }
