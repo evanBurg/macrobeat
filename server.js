@@ -267,7 +267,11 @@ const emitHistoryChanged = util.throttle(() => io.emit(`history:changed`), BROAD
 const emitLibraryChanged = util.throttle(() => io.emit(`reloadLibrary`, getLibrary()), BROADCAST_EVERY_MS);
 const emitPlaylistsChanged = util.throttle(() => io.emit(`playlists:changed`), 1000);
 
+// Changes on every restart, so a TV left running picks up new code by reloading
+const bootId = crypto.randomUUID();
+
 io.on(`connection`, socket => {
+  socket.emit(`server:hello`, { bootId });
   emitAll(socket);
 
   const loggedIn = guest => ({

@@ -26,7 +26,6 @@ import "./Speaker.css";
 
 const NEXT_COUNT = 3;
 const NEXT_COUNT_WITH_URL = 2;
-const SONG_NOTICE_MS = 4000;
 const JOIN_NOTICE_MS = 3000;
 const CONTROLS_MS = 6000;
 const END_DELAY_MS = 4000;
@@ -54,7 +53,6 @@ class Speaker extends Component {
   }
 
   image = null;
-  songId = undefined;
   userIds = null;
   noticeSeq = 0;
   timeouts = new Set();
@@ -74,6 +72,11 @@ class Speaker extends Component {
     if (this.props.autostart) this.client.start();
     if (!tv) return;
     this.socket.on("connect", this.loadParty);
+    // A restarted server may carry new code and art, and nobody is there to refresh the TV by hand
+    this.socket.on("server:hello", ({ bootId }) => {
+      if (this.bootId && bootId !== this.bootId) window.location.reload();
+      this.bootId = bootId;
+    });
     this.socket.on("party:changed", this.loadParty);
     this.loadParty();
     this.releaseWake = keepAwake();
@@ -150,17 +153,7 @@ class Speaker extends Component {
     this.later(() => this.setState(s => ({ notices: s.notices.filter(n => n.id !== id) })), ms);
   }
 
-  onQueue = ({ queue, currentSong }) => {
-    this.setState({ queue, currentSong });
-    const song = queue[currentSong];
-    const id = song ? song.queueId || song.ID : null;
-    const changed = this.songId !== undefined && id && id !== this.songId;
-    this.songId = id;
-    if (!changed || !this.props.tv) return;
-    const adder = song.addedBy && this.state.users.find(u => u.id === song.addedBy);
-    const tail = adder ? `· added by ${adder.name}` : isAutoPick(song) ? `· ${PICKED.toLowerCase()}` : null;
-    this.notify(`Now playing ${song.Name || "Unknown track"}`, SONG_NOTICE_MS, adder && { id: adder.id, name: adder.name, version: adder.avatarVersion }, tail);
-  };
+  onQueue = ({ queue, currentSong }) => this.setState({ queue, currentSong });
 
   onPresence = ({ users }) => {
     const before = this.userIds;
