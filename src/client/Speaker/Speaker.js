@@ -140,7 +140,6 @@ class Speaker extends Component {
             Tap to enable audio
           </button>
         )}
-        <div className="sp-small sp-status">{playing ? "Playing" : "Paused"} - this device is the speaker</div>
       </div>
     );
   }

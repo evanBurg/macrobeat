@@ -3,7 +3,6 @@
 .sp-start-title { margin: 0; font-size: clamp(2rem, 5vw, 4rem); font-weight: 800; letter-spacing: -0.02em; }
 .sp-start-btn { font-size: clamp(1.4rem, 2.4vw, 2.2rem); font-weight: 800; padding: 0.7em 1.8em; border: 0; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); box-shadow: 0 12px 40px rgba(var(--accent-rgb), 0.4); cursor: pointer; }
 .sp-small { color: var(--text-3); font-size: clamp(14px, 1.2vw, 20px); }
-.sp-status { position: absolute; left: 0; right: 0; bottom: 14px; }
 .sp-main { display: flex; flex-direction: column; align-items: center; gap: clamp(16px, 3vh, 40px); width: 100%; max-width: 1600px; }
 .sp-stage-wrap { display: flex; justify-content: center; width: 100%; }
 .sp-stage-wrap .st-stage { --art: min(60vw, 42dvh); }
