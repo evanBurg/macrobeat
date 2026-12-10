@@ -66,9 +66,9 @@ html:has(.sp) { overflow: hidden; }
 .sp-ambient { position: absolute; inset: -20%; z-index: -1; background: radial-gradient(40% 40% at 25% 30%, rgba(var(--accent-rgb), 0.28), transparent 70%), radial-gradient(35% 35% at 75% 65%, rgba(255, 179, 71, 0.12), transparent 70%), radial-gradient(45% 45% at 60% 20%, rgba(124, 156, 255, 0.14), transparent 70%); animation: sp-drift 90s ease-in-out infinite alternate; }
 @keyframes sp-drift { from { transform: translate3d(-4%, -3%, 0) scale(1); } 50% { transform: translate3d(3%, 4%, 0) scale(1.08); } to { transform: translate3d(5%, -2%, 0) scale(1.03); } }
 
-.sp-notices { position: fixed; top: 5vh; left: 0; right: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.8); pointer-events: none; --u: min(1vw, 1.7778vh); }
-.sp-notice { display: flex; align-items: center; gap: calc(var(--u) * 1); max-width: 80vw; padding: calc(var(--u) * 0.8) calc(var(--u) * 1.8) calc(var(--u) * 0.8) calc(var(--u) * 0.8); border-radius: var(--radius-m); border-left: calc(var(--u) * 0.3) solid var(--accent); background: rgba(11, 13, 20, 0.82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: var(--shadow-2); }
-.sp-notice-text, .sp-notice-tail { font-size: calc(var(--u) * 1.7); font-weight: 700; white-space: nowrap; }
+.sp-notices { position: fixed; bottom: 5vh; right: 5vw; z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 0.8); pointer-events: none; --u: min(1vw, 1.7778vh); }
+.sp-notice { display: flex; align-items: center; gap: calc(var(--u) * 1); max-width: 38vw; padding: calc(var(--u) * 0.7) calc(var(--u) * 1.4) calc(var(--u) * 0.7) calc(var(--u) * 0.7); border-radius: var(--radius-m); border-left: calc(var(--u) * 0.3) solid var(--accent); background: rgba(11, 13, 20, 0.82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: var(--shadow-2); }
+.sp-notice-text, .sp-notice-tail { font-size: calc(var(--u) * 1.4); font-weight: 700; white-space: nowrap; }
 .sp-notice-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sp-notice-tail { flex: none; color: var(--text-2); font-weight: 500; margin-left: calc(var(--u) * -0.4); }
 

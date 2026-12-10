@@ -9,9 +9,9 @@ export const Notices = ({ items }) => (
         <motion.div
           key={n.id}
           className="sp-notice"
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -16 }}
+          initial={{ opacity: 0, x: 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 24 }}
           transition={{ duration: 0.4 }}
         >
           {n.avatar && <UserAvatar id={n.avatar.id} name={n.avatar.name} version={n.avatar.version} size="calc(var(--u) * 2.8)" className="sp-ua" />}
