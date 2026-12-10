@@ -1,5 +1,5 @@
 .pq-overlay { position: fixed; inset: 0; z-index: 29; background: rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); font-family: var(--font); }
-.pq-sheet { position: fixed; z-index: 29; left: 0; right: 0; bottom: 0; height: 70dvh; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; box-sizing: border-box; border-radius: 22px 22px 0 0; background: var(--surface-1); color: var(--text); box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); }
+.pq-sheet { position: fixed; z-index: 29; left: 0; right: 0; bottom: 0; height: 70dvh; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; box-sizing: border-box; border-radius: var(--radius-l) var(--radius-l) 0 0; background: var(--surface-1); color: var(--text); box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); }
 .pq-sheet::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(100% 40% at 50% 0%, rgba(var(--accent-rgb), 0.22), transparent 80%); transition: background 0.6s; }
 .pq-header { touch-action: none; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 6px 20px; flex: none; }
 .pq-grabber { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
@@ -17,7 +17,7 @@
 .pq-current { background: rgba(var(--accent-rgb), 0.18); box-shadow: inset 3px 0 0 var(--accent); }
 .pq-dragging { box-shadow: var(--shadow-2); }
 .pq-dragging .sw-front { background: var(--surface-3); }
-.pq-art { position: relative; width: 48px; height: 48px; flex: none; border-radius: 10px; overflow: hidden; background: var(--surface-3) center / cover; display: flex; align-items: center; justify-content: center; color: var(--text-4); font-size: 22px; }
+.pq-art { position: relative; width: 48px; height: 48px; flex: none; border-radius: var(--radius-s); overflow: hidden; background: var(--surface-3) center / cover; display: flex; align-items: center; justify-content: center; color: var(--text-4); font-size: 22px; }
 .pq-art-eq { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); color: var(--accent); }
 .pq-info { flex: 1; min-width: 0; }
 .pq-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

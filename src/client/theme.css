@@ -24,10 +24,10 @@
   --danger: #ff6b6b;
   --warm: #ffb347;
 
-  --radius-s: 10px;
-  --radius-m: 14px;
-  --radius-l: 18px;
-  --radius-pill: 999px;
+  --radius-s: 3px;
+  --radius-m: 5px;
+  --radius-l: 8px;
+  --radius-pill: 5px;
 
   --shadow-1: 0 4px 16px rgba(0, 0, 0, 0.35);
   --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.5);
