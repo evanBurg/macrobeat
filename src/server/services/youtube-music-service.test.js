@@ -4,7 +4,7 @@ const search = vi.fn();
 const create = vi.fn(async () => ({ music: { search } }));
 vi.mock(`youtubei.js`, () => ({ Innertube: { create }, Log: { setLevel: vi.fn(), Level: { NONE: 0 } } }));
 
-const { findSong, scoreSong } = await import(`./youtube-music-service.js`);
+const { findSong, scoreSong, largeArtwork } = await import(`./youtube-music-service.js`);
 
 const item = (id, title, artists, seconds) => ({
   id,
@@ -87,5 +87,22 @@ describe(`findSong exclude`, () => {
   it(`skips videos that were already tried`, async () => {
     respond([item(`bad`, `Midnight City`, [`M83`], 244), item(`alt`, `Midnight City`, [`M83`], 245)]);
     expect(await findSong({ ...wanted, exclude: [`bad`] })).toBe(`alt`);
+  });
+});
+
+describe(`largeArtwork`, () => {
+  it(`asks Google image links for a big square`, () => {
+    expect(largeArtwork([{ url: `https://lh3.googleusercontent.com/abc=w60-h60-l90-rj`, width: 60 }], `v`)).toBe(`https://lh3.googleusercontent.com/abc=w544-h544-l90-rj`);
+    expect(largeArtwork([{ url: `https://yt3.ggpht.com/abc=s60` }], `v`)).toBe(`https://yt3.ggpht.com/abc=w544-h544`);
+  });
+
+  it(`takes the widest video still`, () => {
+    const thumbs = [{ url: `big`, width: 853 }, { url: `mid`, width: 800 }, { url: `small`, width: 400 }];
+    expect(largeArtwork(thumbs, `v`)).toBe(`big`);
+  });
+
+  it(`falls back to the standard still`, () => {
+    expect(largeArtwork(undefined, `v`)).toBe(`https://i.ytimg.com/vi/v/hqdefault.jpg`);
+    expect(largeArtwork([], undefined)).toBeNull();
   });
 });

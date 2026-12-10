@@ -71,13 +71,27 @@ export const findSong = async ({ artist, title, durationS, exclude = [] }) => {
   return best && best.score >= MIN_SCORE ? best.song.videoId : null;
 };
 
+// The sharpest thumbnail on offer: Google image links take their size in the URL, video stills come in several sizes.
+// Up-next lists them largest first, so `at(-1)` was the small one.
+export const largeArtwork = (thumbnails, videoId) => {
+  const list = Array.isArray(thumbnails) ? thumbnails.filter(t => t && typeof t.url === `string`) : [];
+  const google = list.find(t => /googleusercontent\.com|ggpht\.com/.test(t.url));
+  if (google) {
+    const { url } = google;
+    return /=w\d+-h\d+/.test(url) ? url.replace(/=w\d+-h\d+/, `=w544-h544`) : `${url.replace(/=[^/]*$/, ``)}=w544-h544`;
+  }
+  const widest = list.reduce((best, t) => ((t.width ?? 0) > (best?.width ?? -1) ? t : best), null);
+  if (widest) return widest.url;
+  return videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null;
+};
+
 const toRelated = item => ({
   videoId: item.video_id,
   title: item.title?.toString() ?? ``,
   artists: (item.artists ?? []).map(a => a.name),
   album: item.album?.name ?? null,
   durationS: item.duration?.seconds ?? 0,
-  image: item.thumbnail?.at(-1)?.url ?? null
+  image: largeArtwork(item.thumbnail, item.video_id)
 });
 
 /** YouTube Music's up-next radio for a video, seed song included. */

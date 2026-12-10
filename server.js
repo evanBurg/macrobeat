@@ -236,6 +236,7 @@ engine.on(`change`, () => {
   emitQueue();
   syncVotes();
   scheduleLyricsPrefetch();
+  prepareSimilar();
 });
 
 // The speaker reports its position about once a second; guests only hear about it in the heartbeat
@@ -251,13 +252,36 @@ setInterval(() => {
 
 Player.on(`toast`, toast => io.emit(`toast`, toast));
 
+// While the last song in the queue plays, the similar song after it is picked, given catalog art and downloaded,
+// so it starts straight away when the queue runs out
+let similarPick = null;
+
+const prepareSimilar = () => {
+  const current = engine.current;
+  if (!settings.get(`autoplaySimilar`) || !current || engine.upcoming(1).length > 0) return;
+  if (similarPick?.afterQueueId === current.queueId) return;
+  const pickTrack = async () => {
+    const track = await autoplay.pick({ last: current.track, queued: engine.items.map(item => item.track) });
+    if (!track) return null;
+    const fields = await lookupTrackFields(track).catch(() => null);
+    const ready = fields ? { ...track, ...fields } : track;
+    cache.prefetch([ready]);
+    return ready;
+  };
+  similarPick = { afterQueueId: current.queueId, track: pickTrack().catch(() => null) };
+};
+
 // Out of songs: with autoplay on, queue a related one unless something else got queued meanwhile
 Player.on(`queueEnded`, async last => {
   if (!settings.get(`autoplaySimilar`)) return;
-  const track = await autoplay.pick({ last: last.track, queued: engine.items.map(item => item.track) });
+  const early = similarPick?.afterQueueId === last.queueId ? similarPick.track : null;
+  similarPick = null;
+  const track = (await early) ?? (await autoplay.pick({ last: last.track, queued: engine.items.map(item => item.track) }));
   const stillEnded = Player.status === `ended` && engine.current?.queueId === last.queueId && engine.upcoming(1).length === 0;
   if (!track || !stillEnded || !settings.get(`autoplaySimilar`)) return;
-  Player.afterAdd(engine.addMany([track], null));
+  const items = engine.addMany([track], null);
+  Player.afterAdd(items);
+  enrichQueueItems(items);
 });
 
 const getLibrary = () => Song.getLibrary();
@@ -504,6 +528,7 @@ io.on(`connection`, socket => {
       Player.refreshGain();
     }
     if (result.key === `lyrics`) scheduleLyricsPrefetch();
+    if (result.key === `autoplaySimilar`) prepareSimilar();
     syncVotes();
   });
 

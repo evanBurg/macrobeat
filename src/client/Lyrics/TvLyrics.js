@@ -7,10 +7,17 @@ const BEFORE = 2;
 const AFTER = 3;
 const GAP_EM = 0.5;
 
+// Empty rows keep the lyrics layout in place while the next song's lyrics load, so the screen doesn't jump twice
+const HOLD = [];
+
 export const useSyncedLyrics = (song, enabled) => {
-  const { lyrics } = useLyrics(song, enabled);
+  const { status, lyrics } = useLyrics(song, enabled);
   const synced = lyrics && Array.isArray(lyrics.synced) && lyrics.synced.length > 0 ? lyrics.synced : null;
-  return useMemo(() => (synced ? tvRows(synced) : null), [synced]);
+  const rows = useMemo(() => (synced ? tvRows(synced) : null), [synced]);
+  const hadRows = useRef(false);
+  if (status === "loading") return hadRows.current ? HOLD : null;
+  hadRows.current = !!rows;
+  return rows;
 };
 
 export const WithLyrics = ({ song, enabled, children }) => children(useSyncedLyrics(song, enabled));

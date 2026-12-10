@@ -9,6 +9,7 @@ import FloatingChat from "./FloatingChat";
 import { AnimatePresence, motion } from "motion/react";
 import { overlay } from "../Components/motion";
 import TvLyrics, { WithLyrics } from "../Lyrics/TvLyrics";
+import { prefetchLyrics } from "../Lyrics/useLyrics";
 import { DEFAULT_SETTINGS, hostVoteLabel, votesFor } from "../Party/partyTools";
 import { artistLine } from "../Components/songText";
 import { Backdrop, Stage } from "../Components/Stage";
@@ -88,11 +89,26 @@ class Speaker extends Component {
 
   componentDidUpdate() {
     this.syncEnd();
+    this.warmNext();
     const song = this.state.queue[this.state.currentSong];
     const image = song ? song.Image : "";
     if (image === this.image) return;
     this.image = image;
     getAccent(image).then(accent => this.image === image && applyAccent(accent));
+  }
+
+  // The next song's cover, accent colour and lyrics load while this one plays, so the change is instant
+  warmNext() {
+    const { queue, currentSong, settings } = this.state;
+    const next = queue[currentSong + 1];
+    const key = next ? next.queueId || next.ID : null;
+    if (!key || key === this.warmed) return;
+    this.warmed = key;
+    if (next.Image) {
+      new Image().src = next.Image;
+      getAccent(next.Image);
+    }
+    if (this.props.tv && settings.lyrics) prefetchLyrics(next);
   }
 
   // Four seconds after the queue runs dry the TV leaves the finished song; a new song brings it back
@@ -257,7 +273,7 @@ class Speaker extends Component {
     const { tv } = this.props;
     const { settings } = this.state;
     if (!tv) return this.renderNow(song, null);
-    return <WithLyrics song={song} enabled={settings.lyrics}>{rows => this.renderNow(song, rows && rows.length > 0 ? rows : null)}</WithLyrics>;
+    return <WithLyrics song={song} enabled={settings.lyrics}>{rows => this.renderNow(song, rows)}</WithLyrics>;
   }
 
   renderNow(song, rows) {
