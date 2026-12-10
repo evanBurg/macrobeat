@@ -1,7 +1,7 @@
 import { contrast, toHsl, fromHsl } from "./accent";
 
 export const VARIANTS = ["aurora", "glass", "record"];
-export const DEFAULT_VARIANT = "aurora";
+export const DEFAULT_VARIANT = "glass";
 
 // Error correction H leaves room for the logo; the mark covers at most about 22% of the code's width
 export const LOGO_SIZE = 0.16;
@@ -117,7 +117,7 @@ const record = ({ data, size, accent }) => {
 const BUILDERS = { aurora, glass, record };
 
 // Options for QRCodeStyling; `accent` is an [r, g, b] array
-export const qrOptions = (variant, { data, size, accent }) => (BUILDERS[variant] || aurora)({ data, size, accent });
+export const qrOptions = (variant, { data, size, accent }) => (BUILDERS[variant] || BUILDERS[DEFAULT_VARIANT])({ data, size, accent });
 
 export const parseRgb = text => {
   const parts = String(text).split(",").map(part => parseInt(part, 10));
