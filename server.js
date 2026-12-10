@@ -318,7 +318,15 @@ io.on(`connection`, socket => {
     queueTracks(tracks);
   });
 
-  on(`playNext`, song => {
+  on(`playNext`, (song, user) => {
+    // A song already in the queue moves up instead of being added twice
+    const queued = song?.queueId && engine.items.find(it => it.queueId === song.queueId);
+    if (queued) {
+      const verdict = permissions.canRemove(user, queued);
+      if (!verdict.ok) return toast(socket, `Only hosts can move songs others added`);
+      engine.moveNext(queued.queueId);
+      return;
+    }
     const track = cleanTrack(song);
     if (!track) return socket.emit(`playNextError`);
     const items = [engine.playNext(track, socket.userId)];

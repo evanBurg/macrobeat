@@ -40,13 +40,13 @@ describe(`loadHostSecret`, () => {
     expect(fs.existsSync(path.join(dir, `host-secret.txt`))).toBe(false);
   });
 
-  it(`ignores a HOST_SECRET shorter than 8 characters`, () => {
-    const secret = loadHostSecret({ dir, env: { HOST_SECRET: `short` } });
+  it(`ignores a HOST_SECRET shorter than 3 characters`, () => {
+    const secret = loadHostSecret({ dir, env: { HOST_SECRET: `ab` } });
     expect(secret).toMatch(/^[A-Za-z0-9_-]{16}$/);
   });
 
   it(`replaces a saved secret that is too short`, () => {
-    fs.writeFileSync(path.join(dir, `host-secret.txt`), `abc\n`);
+    fs.writeFileSync(path.join(dir, `host-secret.txt`), `ab\n`);
     expect(loadHostSecret({ dir, env: {} })).toHaveLength(16);
   });
 });

@@ -76,6 +76,17 @@ export class QueueEngine extends EventEmitter {
     return made;
   }
 
+  /** Moves a queued item to play right after the current one. Returns the item, or null if unknown or current. */
+  moveNext(queueId) {
+    const from = this.items.findIndex(it => it.queueId === queueId);
+    if (from === -1 || from === this.index) return null;
+    const [item] = this.items.splice(from, 1);
+    if (from < this.index) this.index -= 1;
+    this.items.splice(this.index + 1, 0, item);
+    this._changed(`moveNext`);
+    return item;
+  }
+
   /** Removes one item. Returns `{ item, wasCurrent }` or null if unknown. */
   remove(queueId) {
     const i = this.items.findIndex(it => it.queueId === queueId);

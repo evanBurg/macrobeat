@@ -181,3 +181,36 @@ describe(`updateTrack`, () => {
     expect(engine.updateTrack(`missing`, { Name: `x` })).toBeNull();
   });
 });
+
+describe(`moveNext`, () => {
+  const setup = () => {
+    let n = 0;
+    const engine = new QueueEngine({ idGenerator: () => `q${++n}` });
+    engine.addMany([{ ID: `a` }, { ID: `b` }, { ID: `c` }, { ID: `d` }]);
+    return engine;
+  };
+  const ids = engine => engine.items.map(it => it.track.ID).join(``);
+
+  it(`moves a later song to play next without duplicating it`, () => {
+    const engine = setup();
+    engine.next();
+    expect(engine.moveNext(`q4`).track.ID).toBe(`d`);
+    expect(ids(engine)).toBe(`abdc`);
+    expect(engine.current.track.ID).toBe(`b`);
+  });
+
+  it(`moves an earlier song up and keeps the current song current`, () => {
+    const engine = setup();
+    engine.jumpTo(`q3`);
+    engine.moveNext(`q1`);
+    expect(ids(engine)).toBe(`bcad`);
+    expect(engine.current.track.ID).toBe(`c`);
+  });
+
+  it(`ignores the current song and unknown ids`, () => {
+    const engine = setup();
+    expect(engine.moveNext(`q1`)).toBe(null);
+    expect(engine.moveNext(`nope`)).toBe(null);
+    expect(ids(engine)).toBe(`abcd`);
+  });
+});

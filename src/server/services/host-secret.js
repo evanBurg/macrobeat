@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "../utilities/index.js";
 
-const MIN_LENGTH = 8;
+const MIN_LENGTH = 3;
 const GENERATED_LENGTH = 16;
 const FILE_NAME = `host-secret.txt`;
 

@@ -51,7 +51,7 @@ The first person to join becomes the host. If someone else needs the keys (say y
 host link (keep private): http://192.168.1.20:5173/host/aB3dE5gH7jK9mN2p
 ```
 
-Open it on a phone, after setting a name, and you're a host. The secret is saved in `data/host-secret.txt` so the link survives restarts. To pick your own, set `HOST_SECRET` in `.env` (8 characters or more). Anyone with the link can become a host, so only share it with people you trust. It's convenience-level security for a LAN party, not real authentication.
+Open it on a phone, after setting a name, and you're a host. The secret is saved in `data/host-secret.txt` so the link survives restarts. To pick your own, set `HOST_SECRET` in `.env` (3 characters or more). Anyone with the link can become a host, so only share it with people you trust. It's convenience-level security for a LAN party, not real authentication.
 
 
 ## Built With
