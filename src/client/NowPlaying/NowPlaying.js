@@ -1,5 +1,5 @@
 import {
-  IoChevronDown, IoChevronForward, IoList, IoMusicalNotes, IoPause, IoPlay,
+  IoChevronDown, IoChevronForward, IoList, IoMic, IoMusicalNotes, IoPause, IoPlay,
   IoPlaySkipBack, IoPlaySkipForward, IoRepeat, IoShuffle, IoVolumeMedium
 } from "react-icons/io5";
 import React, { Component } from "react";
@@ -12,6 +12,11 @@ import Marquee from "../Components/Marquee";
 import VolumeSlider from "../Components/VolumeSlider";
 import { Backdrop, Stage } from "../Components/Stage";
 import WaveScrubber from "../Components/WaveScrubber";
+import { AutoPick, PICKED, isAutoPick } from "../Components/AutoPick";
+import SkipVote from "../Party/SkipVote";
+import { LyricsPanel } from "../Lyrics/LyricsView";
+import ReactionBar from "../Reactions/ReactionBar";
+import FloatingReactions from "../Reactions/FloatingReactions";
 import "./NowPlaying.css";
 
 const Ctl = ({ className = "", ...props }) => (
@@ -24,7 +29,7 @@ class NowPlaying extends Component {
   constructor(props) {
     super(props);
 
-    this.state = { timestamp: this.getTimestamp() };
+    this.state = { timestamp: this.getTimestamp(), lyricsOpen: false };
   }
 
   // Server position plus the time since it arrived, so the bar moves between heartbeats
@@ -77,6 +82,12 @@ class NowPlaying extends Component {
         <Marquee className="np-song">{song.Name || "Unknown track"}</Marquee>
         {artistLine(song) && <Marquee className="np-artist">{artistLine(song)}</Marquee>}
         {albumLine(song) && <Marquee className="np-album">{albumLine(song)}</Marquee>}
+        {!adder && isAutoPick(song) && (
+          <div className="np-chip np-chip-auto">
+            <AutoPick />
+            <span>{PICKED}</span>
+          </div>
+        )}
         {adder && (
           <div className="np-chip">
             <UserAvatar profile id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} />
@@ -163,14 +174,37 @@ class NowPlaying extends Component {
     );
   }
 
+  renderTools(context) {
+    const { lyricsOpen } = this.state;
+    const lyrics = context.settings.lyrics;
+    return (
+      <div className="np-tools">
+        {lyrics && (
+          <motion.button type="button" className={`np-pill ${lyricsOpen ? "np-pill-on" : ""}`} aria-pressed={lyricsOpen} whileTap={{ scale: 0.96 }} onClick={() => this.setState({ lyricsOpen: !lyricsOpen })}>
+            <IoMic />
+            <span>Lyrics</span>
+          </motion.button>
+        )}
+        <SkipVote />
+      </div>
+    );
+  }
+
   renderBody(context, song, start) {
     const { duration, playing, ticking } = this.props;
     const spinning = duration > 0 && playing;
+    const showLyrics = this.state.lyricsOpen && context.settings.lyrics;
     return (
       <div className="np-body">
-        <div className="np-stage-wrap np-grab" onPointerDown={start}>
-          <Stage image={song.Image} spinning={spinning} />
-        </div>
+        {showLyrics ? (
+          <div className="np-stage-wrap">
+            <LyricsPanel song={song} seconds={this.state.timestamp} />
+          </div>
+        ) : (
+          <div className="np-stage-wrap np-grab" onPointerDown={start}>
+            <Stage image={song.Image} spinning={spinning} />
+          </div>
+        )}
         <div className="np-details">
           <div className="np-grab" onPointerDown={start}>{this.renderMeta(song, context)}</div>
           <WaveScrubber
@@ -182,6 +216,8 @@ class NowPlaying extends Component {
             onSeek={s => context.Queue.Seek(s)}
           />
           {this.renderControls(context)}
+          {this.renderTools(context)}
+          <ReactionBar socket={context.socket} />
           {context.isHost && (
             <div className="np-volume">
               <VolumeSlider value={Number(this.props.volume) || 0} onChange={v => this.setVolume(context, v)} />
@@ -212,6 +248,7 @@ class NowPlaying extends Component {
               {start => (
                 <>
                   <Backdrop image={song ? song.Image : ""} />
+                  <FloatingReactions socket={context.socket} variant="phone" />
                   <div className="np-scroll">
                     <div className="np-header np-grab" onPointerDown={start}>
                       <button type="button" className="np-icon-btn" aria-label="Close" onClick={this.props.toggleNowPlaying}>

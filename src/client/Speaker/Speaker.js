@@ -3,6 +3,10 @@ import io from "socket.io-client";
 import { SpeakerClient } from "./SpeakerClient";
 import { DEFAULT_ACCENT, applyAccent, getAccent } from "../Components/accent";
 import { UserAvatar } from "../Components/avatar";
+import { AutoPick, PICKED, isAutoPick } from "../Components/AutoPick";
+import FloatingReactions from "../Reactions/FloatingReactions";
+import TvLyrics from "../Lyrics/TvLyrics";
+import { DEFAULT_SETTINGS, hostVoteLabel, votesFor } from "../Party/partyTools";
 import { artistLine, albumLine } from "../Components/songText";
 import { Backdrop, Stage } from "../Components/Stage";
 import Marquee from "../Components/Marquee";
@@ -38,7 +42,8 @@ class Speaker extends Component {
     this.state = {
       started: false, blocked: false, queue: [], currentSong: -1, playing: false, speaker: null,
       users: [], positionMs: 0, durationMs: 0, receivedAt: performance.now(), status: "idle", tick: 0,
-      party: null, notices: [], qrOpen: false, controls: false, focus: 0, shift: 0
+      party: null, notices: [], qrOpen: false, controls: false, focus: 0, shift: 0,
+      settings: DEFAULT_SETTINGS, skipVotes: null
     };
   }
 
@@ -55,6 +60,8 @@ class Speaker extends Component {
       this.setState({ status, playing, speaker, positionMs: positionMs || 0, durationMs: durationMs || 0, receivedAt: performance.now() })
     );
     this.socket.on("presence", this.onPresence);
+    this.socket.on("settings:changed", ({ settings }) => this.setState({ settings: { ...DEFAULT_SETTINGS, ...settings } }));
+    this.socket.on("skip:votes", skipVotes => this.setState({ skipVotes }));
     this.socket.emit("getupdate");
     this.timer = setInterval(() => this.setState(s => ({ tick: s.tick + 1 })), 250);
     // The Android TV app (and ?speaker=1) can autoplay, so no click is needed there.
@@ -117,7 +124,7 @@ class Speaker extends Component {
     this.songId = id;
     if (!changed || !this.props.tv) return;
     const adder = song.addedBy && this.state.users.find(u => u.id === song.addedBy);
-    const tail = adder ? `· added by ${adder.name}` : null;
+    const tail = adder ? `· added by ${adder.name}` : isAutoPick(song) ? `· ${PICKED.toLowerCase()}` : null;
     this.notify(`Now playing ${song.Name || "Unknown track"}`, SONG_NOTICE_MS, adder && { id: adder.id, name: adder.name, version: adder.avatarVersion }, tail);
   };
 
@@ -209,11 +216,20 @@ class Speaker extends Component {
     );
   }
 
+  userById = id => this.state.users.find(u => u.id === id);
+
+  renderSkipVotes(song) {
+    const { settings, skipVotes } = this.state;
+    const { votes, needed } = votesFor(skipVotes, song.queueId);
+    if (!settings.voteSkip || votes.length === 0) return null;
+    return <div className="sp-skip" role="status">{hostVoteLabel({ votes: votes.length, needed })}</div>;
+  }
+
   renderSong(song) {
     const { users, playing, durationMs } = this.state;
     const adder = song.addedBy && users.find(u => u.id === song.addedBy);
     return (
-      <div className="sp-now">
+      <div className={`sp-now ${this.props.tv && this.state.settings.lyrics ? "sp-now-lyrics" : ""}`}>
         <div className="sp-stage-wrap">
           <Stage image={song.Image} spinning={durationMs > 0 && playing} />
           {this.props.tv && this.renderControls()}
@@ -227,12 +243,20 @@ class Speaker extends Component {
                 Added by {adder.name || "a guest"}
               </span>
             )}
+            {!adder && isAutoPick(song) && (
+              <span className="sp-chip">
+                <AutoPick size="calc(var(--u) * 2.2)" />
+                {PICKED}
+              </span>
+            )}
           </div>
           <Marquee className="sp-song">{song.Name || "Unknown track"}</Marquee>
           {artistLine(song) && <Marquee className="sp-artist">{artistLine(song)}</Marquee>}
           {albumLine(song) && <Marquee className="sp-album">{albumLine(song)}</Marquee>}
+          {this.props.tv && <TvLyrics song={song} enabled={this.state.settings.lyrics} seconds={this.position()} />}
           <div className="sp-wave">
             <WaveScrubber seed={song.queueId || song.ID || song.Name} position={this.position()} duration={durationMs / 1000} ticking={this.state.status === "playing"} onSeek={() => {}} />
+            {this.props.tv && this.renderSkipVotes(song)}
           </div>
         </div>
       </div>
@@ -318,6 +342,7 @@ class Speaker extends Component {
           )}
         </div>
         {tv && <Notices items={notices} />}
+        {tv && <FloatingReactions socket={this.socket} variant="tv" userById={this.userById} />}
         {qrOpen && party && this.renderQr()}
         {blocked && (
           <button type="button" className="sp-start-btn sp-blocked" onClick={() => this.client.play()}>

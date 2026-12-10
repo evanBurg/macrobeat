@@ -6,6 +6,7 @@ import Empty from "../Components/Empty";
 import SongRow from "../Components/SongRow";
 import SkeletonRows from "../Components/SkeletonRows";
 import { UserAvatar } from "../Components/avatar";
+import { AutoPick, isAutoPick } from "../Components/AutoPick";
 import { groupNights } from "./groupNights";
 import { formatTime } from "../Components/time";
 import "./History.css";
@@ -27,6 +28,7 @@ const Sentinel = ({ onVisible }) => {
 const Meta = ({ item }) => (
   <div className="hs-meta">
     {item.skipped && <IoPlaySkipForward className="hs-skip" title="Skipped" aria-label="Skipped" />}
+    {!item.addedBy && isAutoPick(item.track) && <AutoPick />}
     {item.addedBy && (
       <UserAvatar profile className="hs-adder" id={item.addedBy.id} name={item.addedBy.name} version={item.addedBy.avatarVersion} size={24} title={`Added by ${item.addedBy.name}`} />
     )}

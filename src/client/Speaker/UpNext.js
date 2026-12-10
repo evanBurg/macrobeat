@@ -1,6 +1,7 @@
 import React from "react";
 import { UserAvatar } from "../Components/avatar";
 import { artistLine } from "../Components/songText";
+import { AutoPick, isAutoPick } from "../Components/AutoPick";
 
 export const UpNext = ({ songs, users }) => (
   <div className="sp-next">
@@ -18,6 +19,7 @@ export const UpNext = ({ songs, users }) => (
                 <div className="sp-next-title">{song.Name}</div>
                 <div className="sp-next-artist">{artistLine(song)}</div>
               </div>
+              {!song.addedBy && isAutoPick(song) && <AutoPick size="calc(var(--u) * 2.6)" />}
               {song.addedBy && <UserAvatar id={song.addedBy} name={adder?.name} version={adder?.avatarVersion} size="calc(var(--u) * 2.6)" className="sp-ua" />}
             </div>
           );

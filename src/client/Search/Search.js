@@ -10,6 +10,8 @@ import Empty from "../Components/Empty";
 import Loader from "../Components/Loader";
 import SongRow from "../Components/SongRow";
 import { detailLine } from "../Components/songText";
+import LinkCard from "./LinkCard";
+import { linkKind } from "./linkKind";
 import SkeletonRows from "../Components/SkeletonRows";
 import "./Search.css";
 
@@ -137,7 +139,13 @@ class Search extends Component {
   };
 
   handleSearchChange = ({ value }, ctx) => {
-    this.setState({ search: value }, () => this.debounce(ctx));
+    this.setState({ search: value }, () => {
+      if (!linkKind(value)) return this.debounce(ctx);
+      // A link is added, not searched for
+      clearTimeout(this.state.debounceTimer);
+      this.controller?.abort();
+      this.setState({ bySource: {}, searching: false });
+    });
   };
 
   services = [
@@ -176,7 +184,14 @@ class Search extends Component {
     this.setState({ selectedServices }, () => this.getResults(ctx));
   };
 
+  queueLink = (url, ctx) => ctx.socket.emit("queueUrl", { url: url.trim() });
+
   addCustom = (playNext, url, ctx) => {
+    const kind = linkKind(url);
+    if (kind && kind.playlist) {
+      this.queueLink(url, ctx);
+      return this.setState({ customOpen: false });
+    }
     const song = new Song(url, "custom");
     if (playNext) {
       ctx.Queue.PlayNext(song);
@@ -255,7 +270,9 @@ class Search extends Component {
                   })}
                 </div>
               </div>
-              {!this.state.search ? (
+              {linkKind(this.state.search) ? (
+                <LinkCard kind={linkKind(this.state.search)} url={this.state.search} onAdd={url => this.queueLink(url, context)} />
+              ) : !this.state.search ? (
                 <Empty icon={IoSearch} title="Find something to play" hint="Search every source at once, or paste a link with the + button" />
               ) : active.length === 0 ? (
                 <Empty icon={IoSearch} title="No sources selected" hint="Turn on a source above" />

@@ -40,6 +40,7 @@ import PokeToast from "./Status/PokeToast";
 import AddToPlaylist from "./Playlists/AddToPlaylist";
 import keepFocusVisible from "./Components/keepFocusVisible";
 import { byUser, withoutExpired } from "./Status/statusTools";
+import { DEFAULT_SETTINGS } from "./Party/partyTools";
 
 const CHAT_TAB = 3;
 
@@ -135,7 +136,10 @@ class App extends Component {
       pickerTitle: undefined,
       poke: null,
       wiggleId: null,
-      claim: null
+      claim: null,
+      settings: DEFAULT_SETTINGS,
+      capabilities: { loudness: false },
+      skipVotes: null
     };
   }
 
@@ -218,6 +222,8 @@ class App extends Component {
     this.state.socket.on("poked", this.poked);
     this.state.socket.on("host:claimed", this.hostClaimed);
     this.state.socket.on("host:claimFailed", this.hostClaimFailed);
+    this.state.socket.on("settings:changed", this.settingsChanged);
+    this.state.socket.on("skip:votes", this.skipVotesChanged);
     this.pruneTimer = setInterval(() => this.setState(({ statuses }) => { const live = withoutExpired(statuses); return live === statuses ? null : { statuses: live }; }), 30000);
     // Events sent on connect may have arrived before the listeners were attached
     this.state.socket.emit("getupdate");
@@ -245,7 +251,9 @@ class App extends Component {
           ? new Library(data.library, [])
           : this.state.Library,
         loading: false,
-        sources: data.sources || this.state.sources
+        sources: data.sources || this.state.sources,
+        ...(data.settings ? { settings: { ...DEFAULT_SETTINGS, ...data.settings } } : {}),
+        ...(data.capabilities ? { capabilities: data.capabilities } : {})
       });
       this.loadSocial();
       this.claimHost();
@@ -298,6 +306,30 @@ class App extends Component {
   };
 
   lastError = { message: "", at: 0 };
+
+  settingsChanged = ({ settings }) => {
+    this.pendingSettings = {};
+    this.setState({ settings: { ...DEFAULT_SETTINGS, ...settings } });
+  };
+
+  skipVotesChanged = skipVotes => this.setState({ skipVotes });
+
+  pendingSettings = {};
+
+  // Applies at once; an error toast right after puts the old value back
+  setSetting = (key, value) => {
+    const prev = this.pendingSettings[key] ? this.pendingSettings[key].prev : this.state.settings[key];
+    this.pendingSettings[key] = { prev, at: Date.now() };
+    this.setState(({ settings }) => ({ settings: { ...settings, [key]: value } }));
+    this.state.socket.emit("settings:update", { key, value });
+  };
+
+  rollBackSettings = () => {
+    const stale = Object.entries(this.pendingSettings).filter(([, { at }]) => Date.now() - at < 2500);
+    if (stale.length === 0) return;
+    stale.forEach(([key]) => delete this.pendingSettings[key]);
+    this.setState(({ settings }) => ({ settings: { ...settings, ...Object.fromEntries(stale.map(([key, { prev }]) => [key, prev])) } }));
+  };
 
   finishClaim = result => {
     window.history.replaceState(null, "", "/");
@@ -354,7 +386,10 @@ class App extends Component {
     // Info toasts announce role changes; ask for fresh state in case presence was missed
     if (type === "info") this.state.socket.emit("getupdate");
     clearTimeout(this.toastTimer);
-    if (type === "error") this.lastError = { message, at: Date.now() };
+    if (type === "error") {
+      this.lastError = { message, at: Date.now() };
+      this.rollBackSettings();
+    }
     this.setState({ toast: message });
     this.toastTimer = setTimeout(() => this.setState({ toast: null }), 5000);
   };
@@ -871,7 +906,10 @@ class App extends Component {
       pickerTitle,
       poke,
       wiggleId,
-      claim
+      claim,
+      settings,
+      capabilities,
+      skipVotes
     } = this.state;
 
     const overlayOpen = nowPlayingOpen || contextOpen || collectionOpen || queueOpen || peopleOpen || this.state.settingsOpen || this.state.joinQrOpen || this.state.firstLoginOpen || !!profileId || !!pickerTracks;
@@ -906,6 +944,10 @@ class App extends Component {
       setChatUnread: chatUnread => this.state.chatUnread !== chatUnread && this.setState({ chatUnread }),
       openAddToPlaylist: this.openAddToPlaylist,
       wiggleId,
+      settings,
+      capabilities,
+      skipVotes,
+      setSetting: this.setSetting,
       overlayOpen,
       currentDuration,
       repeatState,

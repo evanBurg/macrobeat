@@ -1,0 +1,2 @@
+.pick { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: var(--radius-m); background: rgba(var(--accent-rgb), 0.2); color: var(--accent); font-size: 14px; }
+.pick svg { width: 62%; height: 62%; }

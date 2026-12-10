@@ -7,6 +7,7 @@ import { UserAvatar } from "../Components/avatar";
 import { artistLine } from "../Components/songText";
 import { canEditSong } from "../Components/permissions";
 import SpeakerPicker from "./SpeakerPicker";
+import { AutoPick, isAutoPick } from "../Components/AutoPick";
 import DragSheet from "../Components/DragSheet";
 import Equalizer from "../Components/Equalizer";
 import DragHandle, { SENSORS, lockToList } from "../Components/DragHandle";
@@ -72,6 +73,7 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot, st
             <div className="pq-name">{song.Name}</div>
             <div className="pq-artist">{artistLine(song)}</div>
           </div>
+          {!adder && isAutoPick(song) && <AutoPick />}
           {adder && (
             <UserAvatar profile className="pq-adder" id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} title={`Added by ${adder.name || "a guest"}`} />
           )}
@@ -118,6 +120,7 @@ const Row = ({ song, index, playing, still }) => (
 
 function App(props) {
   const [confirmClear, setConfirmClear] = useState(false);
+  const [fairOpen, setFairOpen] = useState(false);
   // Rows slide to a new spot when the queue changes under them, but not while this person is dragging
   const still = useRef(false);
 
@@ -165,7 +168,14 @@ function App(props) {
           {ctx => (
             <div className="pq-header" onPointerDown={start}>
               <div className="pq-grabber" />
-              <div className="pq-title">Up Next</div>
+              <div className="pq-head-text">
+                <div className="pq-title">Up Next</div>
+                {ctx.settings.fairQueue && (
+                  <button type="button" className="pq-fair" aria-expanded={fairOpen} onClick={e => { e.stopPropagation(); setFairOpen(open => !open); }} onPointerDown={e => e.stopPropagation()}>
+                    Fair queue on
+                  </button>
+                )}
+              </div>
               <div className="pq-header-icons">
                 {ctx.isHost && (
                   <>
@@ -245,6 +255,7 @@ function App(props) {
                   </button>
                 </div>
               )}
+              {ctx.settings.fairQueue && fairOpen && <div className="pq-fair-note" role="status">Songs from different people take turns.</div>}
               {ctx.isHost && ctx.speakers.length > 1 && <SpeakerPicker speakers={ctx.speakers} socket={ctx.socket} />}
             </>
           )}

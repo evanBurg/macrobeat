@@ -1,8 +1,11 @@
+import { speakerGain } from "./gain";
+
 /**
  * Speaker side of the playback protocol. Owns an <audio> element and a socket.
  *
- * server -> speaker: speaker:load {url, queueId, positionMs, autoplay}, speaker:pause,
- *                    speaker:resume, speaker:seek {positionMs}, speaker:volume {level}
+ * server -> speaker: speaker:load {url, queueId, positionMs, autoplay, gainDb}, speaker:pause,
+ *                    speaker:resume, speaker:seek {positionMs}, speaker:volume {level},
+ *                    speaker:gain {queueId, gainDb}
  * speaker -> server: speaker:register {name, kind}, speaker:position {positionMs, durationMs},
  *                    speaker:ended, speaker:error {message}
  */
@@ -19,6 +22,7 @@ export class SpeakerClient {
     this.started = false;
     this.timer = null;
     this.volume = 100;
+    this.gainDb = 0;
     this.ctx = null;
     this.gain = null;
   }
@@ -40,7 +44,7 @@ export class SpeakerClient {
 
   applyVolume(level) {
     this.volume = Math.max(0, Math.min(100, Number(level) || 0));
-    const v = this.volume / 100;
+    const v = speakerGain(this.volume, this.gainDb);
     if (this.gain) {
       this.gain.gain.value = v;
       this.audio.volume = 1;
@@ -60,8 +64,9 @@ export class SpeakerClient {
     socket.on("connect", register);
     if (socket.connected) register();
 
-    socket.on("speaker:load", ({ url, queueId, positionMs = 0, autoplay = true }) => {
+    socket.on("speaker:load", ({ url, queueId, positionMs = 0, autoplay = true, gainDb = 0 }) => {
       this.queueId = queueId;
+      this.gainDb = gainDb;
       this.applyVolume(this.volume);
       audio.src = url;
       const onMeta = () => {
@@ -77,6 +82,11 @@ export class SpeakerClient {
       audio.currentTime = positionMs / 1000;
     });
     socket.on("speaker:volume", ({ level }) => this.applyVolume(level));
+    socket.on("speaker:gain", ({ queueId, gainDb = 0 }) => {
+      if (queueId !== this.queueId) return;
+      this.gainDb = gainDb;
+      this.applyVolume(this.volume);
+    });
 
     audio.addEventListener("ended", () => socket.emit("speaker:ended", { queueId: this.queueId }));
     audio.addEventListener("error", () =>

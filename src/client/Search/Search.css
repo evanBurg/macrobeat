@@ -12,3 +12,10 @@
 .sx-wait .spinner { width: 18px; height: 18px; border-width: 2px; }
 .sx-empty { padding: var(--space-3) var(--space-2) var(--space-4); font-size: var(--fs-sm); color: var(--text-3); }
 @media (max-width: 400px) { .sx-chip { font-size: var(--fs-xs); gap: 3px; } .sx-chip i { display: none; } }
+
+.sx-link { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); margin: var(--space-3) var(--space-4); padding: var(--space-4); border-left: 3px solid var(--accent); border-radius: var(--radius-m); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line); }
+.sx-link-icon { font-size: 28px; color: var(--accent); }
+.sx-link-title { font-size: var(--fs-lg); font-weight: 800; color: var(--text); }
+.sx-link-kind { margin-top: 2px; font-size: var(--fs-md); font-weight: 600; color: var(--accent); }
+.sx-link-url { margin-top: 2px; font-size: var(--fs-sm); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-link .mb-button { grid-column: 1 / -1; }

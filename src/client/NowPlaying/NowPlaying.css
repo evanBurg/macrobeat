@@ -68,3 +68,12 @@
 .np-speaker svg { flex: none; color: var(--accent); font-size: 16px; }
 .np-speaker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-controls-guest { justify-content: center; }
+
+.np-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); max-width: 420px; width: 100%; margin: var(--space-2) auto 0; }
+.np-tools:empty { display: none; }
+.np-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--fill-3); border-radius: var(--radius-m); background: var(--fill-1); color: var(--text); font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
+.np-pill svg { flex: none; font-size: 18px; }
+.np-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.np-pill-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.np-pill-static { min-height: 36px; cursor: default; color: var(--text-2); font-size: var(--fs-sm); }
+.np-chip-auto { padding-left: 4px; }

@@ -35,3 +35,6 @@
 .pq-speaker { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--fill-3); border-radius: var(--radius-pill); background: transparent; color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .pq-speaker small { color: var(--text-4); font-weight: 600; }
 .pq-speaker-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pq-head-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.pq-fair { flex: 0 1 auto; min-width: 0; padding: 0 var(--space-2); min-height: 28px; border: 1px solid rgba(var(--accent-rgb), 0.5); border-radius: var(--radius-m); background: rgba(var(--accent-rgb), 0.14); color: var(--accent); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; cursor: pointer; }
+.pq-fair-note { position: relative; margin: 0 var(--space-3) var(--space-2); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--fill-1); font-size: var(--fs-sm); color: var(--text-2); }
