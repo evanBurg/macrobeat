@@ -1,0 +1,165 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { QueueEngine } from "./queue-engine.js";
+
+const t = n => ({ ID: `id${n}`, Type: "youtube", Name: `Song ${n}` });
+const names = e => e.items.map(i => i.track.Name);
+
+let e;
+beforeEach(() => {
+  let n = 0;
+  e = new QueueEngine({ idGenerator: () => `q${++n}`, now: () => 1000, random: () => 0.5 });
+});
+
+describe("QueueEngine", () => {
+  it("starts empty with index -1", () => {
+    expect(e.current).toBeNull();
+    expect(e.index).toBe(-1);
+  });
+
+  it("add makes the first item current and stamps queueId/addedBy/addedAt", () => {
+    const item = e.add(t(1), "user-a");
+    expect(item).toEqual({ queueId: "q1", track: t(1), addedBy: "user-a", addedAt: 1000 });
+    expect(e.current).toBe(item);
+    e.add(t(2), "user-b");
+    expect(e.index).toBe(0);
+    expect(e.length).toBe(2);
+  });
+
+  it("emits change events", () => {
+    const events = [];
+    e.on("change", ev => events.push(ev.type));
+    e.add(t(1));
+    e.cycleRepeat();
+    expect(events).toEqual(["add", "repeat"]);
+  });
+
+  it("allows the same song several times with distinct queueIds", () => {
+    e.addMany([t(1), t(1), t(1)]);
+    expect(new Set(e.items.map(i => i.queueId)).size).toBe(3);
+  });
+
+  it("remove deletes only the chosen copy of a duplicated song", () => {
+    const [a, b, c] = e.addMany([t(1), t(1), t(2)]);
+    e.remove(b.queueId);
+    expect(e.items).toEqual([a, c]);
+  });
+
+  it("removing an earlier item shifts the current index", () => {
+    const [a, , c] = e.addMany([t(1), t(2), t(3)]);
+    e.jumpTo(c.queueId);
+    expect(e.index).toBe(2);
+    const res = e.remove(a.queueId);
+    expect(res.wasCurrent).toBe(false);
+    expect(e.index).toBe(1);
+    expect(e.current).toBe(c);
+  });
+
+  it("removing the current item makes the next one current", () => {
+    const [a, b, c] = e.addMany([t(1), t(2), t(3)]);
+    const res = e.remove(a.queueId);
+    expect(res.wasCurrent).toBe(true);
+    expect(e.current).toBe(b);
+    e.jumpTo(c.queueId);
+    e.remove(c.queueId);
+    expect(e.current).toBe(b);
+  });
+
+  it("removing the last remaining item resets to empty; unknown ids are a no-op", () => {
+    const a = e.add(t(1));
+    expect(e.remove("nope")).toBeNull();
+    e.remove(a.queueId);
+    expect(e.index).toBe(-1);
+    expect(e.current).toBeNull();
+  });
+
+  it("playNext inserts after the current item in order", () => {
+    e.addMany([t(1), t(2)]);
+    e.playNextMany([t(3), t(4)]);
+    expect(names(e)).toEqual(["Song 1", "Song 3", "Song 4", "Song 2"]);
+    e.playNext(t(5));
+    expect(names(e)).toEqual(["Song 1", "Song 5", "Song 3", "Song 4", "Song 2"]);
+  });
+
+  it("playNext on an empty queue makes it current", () => {
+    e.playNext(t(1));
+    expect(e.index).toBe(0);
+  });
+
+  it("reorder keeps the current item current", () => {
+    const [a, b, c] = e.addMany([t(1), t(2), t(3)]);
+    e.jumpTo(b.queueId);
+    e.reorder([c.queueId, b.queueId, a.queueId]);
+    expect(names(e)).toEqual(["Song 3", "Song 2", "Song 1"]);
+    expect(e.current).toBe(b);
+    expect(e.index).toBe(1);
+  });
+
+  it("reorder accepts item objects, ignores unknown ids and keeps unmentioned items", () => {
+    const [a, b, c] = e.addMany([t(1), t(2), t(3)]);
+    e.reorder([{ queueId: c.queueId }, { queueId: "ghost" }, a]);
+    expect(e.items).toEqual([c, a, b]);
+    expect(e.current).toBe(a);
+  });
+
+  it("shuffle keeps the current item first without dropping or duplicating", () => {
+    const items = e.addMany([t(1), t(2), t(3), t(4), t(5)]);
+    e.jumpTo(items[2].queueId);
+    e.shuffle();
+    expect(e.index).toBe(0);
+    expect(e.current).toBe(items[2]);
+    expect(e.length).toBe(5);
+    expect(new Set(e.items.map(i => i.queueId)).size).toBe(5);
+  });
+
+  it("shuffle with duplicate songs keeps every copy", () => {
+    e.addMany([t(1), t(1), t(1), t(2)]);
+    e.shuffle();
+    expect(e.length).toBe(4);
+  });
+
+  it("repeat cycles off -> queue -> song -> off", () => {
+    expect(e.repeat).toBe(false);
+    expect(e.cycleRepeat()).toBe("queue");
+    expect(e.cycleRepeat()).toBe("song");
+    expect(e.cycleRepeat()).toBe(false);
+  });
+
+  it("next/prev move within bounds and return null at the edges", () => {
+    e.addMany([t(1), t(2)]);
+    expect(e.prev()).toBeNull();
+    expect(e.next().track.Name).toBe("Song 2");
+    expect(e.next()).toBeNull();
+    expect(e.prev().track.Name).toBe("Song 1");
+  });
+
+  it("next wraps when repeating the queue", () => {
+    e.addMany([t(1), t(2)]);
+    e.jumpTo("q2");
+    e.cycleRepeat();
+    expect(e.next().track.Name).toBe("Song 1");
+  });
+
+  it("advance: off stops at the end, queue wraps, song replays", () => {
+    e.addMany([t(1), t(2)]);
+    expect(e.advance().item.track.Name).toBe("Song 2");
+    expect(e.advance()).toBeNull();
+    e.cycleRepeat();
+    expect(e.advance()).toEqual({ item: e.items[0], replay: false });
+    e.cycleRepeat();
+    const r = e.advance();
+    expect(r.replay).toBe(true);
+    expect(r.item).toBe(e.items[0]);
+  });
+
+  it("jumpTo selects by queueId", () => {
+    e.addMany([t(1), t(2), t(3)]);
+    expect(e.jumpTo("q3").track.Name).toBe("Song 3");
+    expect(e.jumpTo("ghost")).toBeNull();
+    expect(e.index).toBe(2);
+  });
+
+  it("upcoming returns the next items after current", () => {
+    e.addMany([t(1), t(2), t(3), t(4)]);
+    expect(e.upcoming(2).map(i => i.track.Name)).toEqual(["Song 2", "Song 3"]);
+  });
+});

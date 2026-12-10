@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#333333" />
+    <link rel="icon" href="/img/logo/logo.png" type="image/svg+xml" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css?family=Roboto|Raleway:300,400,500"
+    />
+    <link
+      rel="stylesheet"
+      href="https://use.fontawesome.com/releases/v5.7.2/css/all.css"
+      integrity="sha384-fnmOCqbTlWIlj8LyTjo7mOUStjsKC4pOpQbqyi7RrhN7udi9RwhKkMHpvLbHG9Sr"
+      crossorigin="anonymous"
+    />
+    <style>
+      body {
+        margin: 0;
+      }
+      /* * {
+        user-select: none;
+        -moz-user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -ms-user-select: none;
+      } */
+      html {
+        scroll-behavior: smooth;
+      }
+      .dragging {
+        top: -50px;
+      }
+    </style>
+    <title>Macrobeat</title>
+  <script>
+    // This prevents unnecessary errors when Media Session API is not available.
+    navigator.mediaSession = navigator.mediaSession || {};
+    navigator.mediaSession.setActionHandler =
+      navigator.mediaSession.setActionHandler || function() {};
+    window.MediaMetadata = window.MediaMetadata || function() {};
+  </script>
+  </head>
+  <body>
+    <div id="react-root">
+      <noscript
+        ><h1 style="text-align: center;">
+          If you are seeing this text, there was an issue loading the
+          Javascript, try again!
+        </h1></noscript
+      >
+    </div>
+    <script type="module" src="/src/client/app.js"></script>
+  </body>
+</html>

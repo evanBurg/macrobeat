@@ -1,0 +1,174 @@
+import { EventEmitter } from "node:events";
+import { randomUUID } from "node:crypto";
+import { shuffleArray } from "../utilities/util.js";
+
+export const REPEAT_OFF = false;
+export const REPEAT_QUEUE = `queue`;
+export const REPEAT_SONG = `song`;
+
+/**
+ * Pure queue state machine. No I/O, no timers.
+ * Items are `{ queueId, track, addedBy, addedAt }`; `index` is -1 when empty.
+ * Every mutation emits `change` with `{ type }`.
+ */
+export class QueueEngine extends EventEmitter {
+  constructor({ idGenerator = randomUUID, now = Date.now, random = Math.random } = {}) {
+    super();
+    this._id = idGenerator;
+    this._now = now;
+    this._random = random;
+    this.items = [];
+    this.index = -1;
+    this.repeat = REPEAT_OFF;
+  }
+
+  get current() {
+    return this.items[this.index] ?? null;
+  }
+
+  get length() {
+    return this.items.length;
+  }
+
+  snapshot() {
+    return { items: [...this.items], index: this.index, repeat: this.repeat };
+  }
+
+  upcoming(count) {
+    return this.items.slice(this.index + 1, this.index + 1 + count);
+  }
+
+  _make(track, addedBy) {
+    return { queueId: this._id(), track, addedBy: addedBy ?? null, addedAt: this._now() };
+  }
+
+  _changed(type) {
+    this.emit(`change`, { type });
+  }
+
+  add(track, addedBy) {
+    return this.addMany([track], addedBy)[0];
+  }
+
+  addMany(tracks, addedBy) {
+    const made = tracks.map(t => this._make(t, addedBy));
+    if (!made.length) return made;
+    this.items.push(...made);
+    if (this.index === -1) this.index = 0;
+    this._changed(`add`);
+    return made;
+  }
+
+  playNext(track, addedBy) {
+    return this.playNextMany([track], addedBy)[0];
+  }
+
+  playNextMany(tracks, addedBy) {
+    const made = tracks.map(t => this._make(t, addedBy));
+    if (!made.length) return made;
+    if (this.index === -1) {
+      this.items.push(...made);
+      this.index = 0;
+    } else {
+      this.items.splice(this.index + 1, 0, ...made);
+    }
+    this._changed(`playNext`);
+    return made;
+  }
+
+  /** Removes one item. Returns `{ item, wasCurrent }` or null if unknown. */
+  remove(queueId) {
+    const i = this.items.findIndex(it => it.queueId === queueId);
+    if (i === -1) return null;
+    const [item] = this.items.splice(i, 1);
+    const wasCurrent = i === this.index;
+    if (this.items.length === 0) this.index = -1;
+    else if (i < this.index) this.index -= 1;
+    else if (wasCurrent && this.index >= this.items.length) this.index = this.items.length - 1;
+    this._changed(`remove`);
+    return { item, wasCurrent };
+  }
+
+  clear() {
+    this.items = [];
+    this.index = -1;
+    this._changed(`clear`);
+  }
+
+  /**
+   * New order given as queueIds (or objects carrying a queueId). Unknown ids are ignored and
+   * items not mentioned keep their relative order at the end, so a stale client can't lose songs.
+   */
+  reorder(order) {
+    const byId = new Map(this.items.map(it => [it.queueId, it]));
+    const currentId = this.current?.queueId;
+    const next = [];
+    for (const entry of order ?? []) {
+      const id = typeof entry === `string` ? entry : entry?.queueId;
+      const item = byId.get(id);
+      if (item) {
+        next.push(item);
+        byId.delete(id);
+      }
+    }
+    next.push(...byId.values());
+    this.items = next;
+    this.index = currentId ? next.findIndex(it => it.queueId === currentId) : -1;
+    this._changed(`reorder`);
+  }
+
+  /** Shuffles the queue, keeping the current item first. */
+  shuffle() {
+    const cur = this.current;
+    if (!cur) return;
+    const rest = shuffleArray(
+      this.items.filter(it => it !== cur),
+      this._random
+    );
+    this.items = [cur, ...rest];
+    this.index = 0;
+    this._changed(`shuffle`);
+  }
+
+  cycleRepeat() {
+    this.repeat =
+      this.repeat === REPEAT_OFF ? REPEAT_QUEUE : this.repeat === REPEAT_QUEUE ? REPEAT_SONG : REPEAT_OFF;
+    this._changed(`repeat`);
+    return this.repeat;
+  }
+
+  /** Manual skip forward. Wraps only when repeating the queue. Returns the new current or null. */
+  next() {
+    if (this.index + 1 < this.items.length) this.index += 1;
+    else if (this.repeat === REPEAT_QUEUE && this.items.length > 0) this.index = 0;
+    else return null;
+    this._changed(`next`);
+    return this.current;
+  }
+
+  prev() {
+    if (this.index <= 0) return null;
+    this.index -= 1;
+    this._changed(`prev`);
+    return this.current;
+  }
+
+  /**
+   * The current item finished playing on its own. Honors repeat modes.
+   * Returns `{ item, replay }` for what should play next, or null if the queue is done.
+   */
+  advance() {
+    if (!this.current) return null;
+    if (this.repeat === REPEAT_SONG) return { item: this.current, replay: true };
+    const item = this.next();
+    return item ? { item, replay: false } : null;
+  }
+
+  jumpTo(queueId) {
+    const i = this.items.findIndex(it => it.queueId === queueId);
+    if (i === -1) return null;
+    this.index = i;
+    this._changed(`jump`);
+    return this.current;
+  }
+}

@@ -1,7 +1,7 @@
 # Macrobeat
 
 Macrobeat is an all in one cloud streaming interface for YouTube, Soundcloud, Bandcamp, Spotify and more to come soon.
-It allows users to search all services inside the interface and add to a global playing queue and the music will play out of the connected speakers (from the server)
+It allows users to search all services inside the interface and add to a global playing queue and the music will play out of whichever device has the speaker page open
 It requires minimal setup and has a great interface.
 
 ## Getting Started
@@ -11,53 +11,33 @@ These instructions will get you a copy of the project up and running on your loc
 
 ### Prerequisites
 
-You must have NodeJS, NPM, MPV and YouTube DL installed for this project to function.
+You must have NodeJS 22 or newer and pnpm installed for this project to function.
 
-NodeJS and NPM are offered on their [site](https://nodejs.org/en/download/)
+NodeJS is offered on their [site](https://nodejs.org/en/download/), and pnpm can be installed with `npm install -g pnpm` (see [pnpm.io](https://pnpm.io/installation))
 
-MPV can be found in major Linux distributions package managers
+Macrobeat uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) to fetch audio. It is found automatically: first the `YTDLP_PATH` env variable, then your PATH, and if neither has it the server downloads the standalone binary into `data/bin` on first run (and keeps that copy updated).
+If you'd rather install it yourself, Windows users can run `winget install yt-dlp.yt-dlp`.
 
-Ubuntu/Debian
-```
-apt-get install mpv youtube-dl
-```
-
-Solus
-```
-eopkg install mpv youtube-dl
-```
-
-If it's not found you can use their websites to download and add to your paths [MPV](https://mpv.io), [YoutubeDL](https://ytdl-org.github.io/youtube-dl/index.html)
+No MPV and no MongoDB are needed anymore. Songs and the library are stored in a local SQLite file at `data/macrobeat.db`.
 
 Test installation by issuing these commands:
 ```
 node -v
-npm -v
-youtube-dl --version
-mpv --version
+pnpm -v
 ```
-You should have no errors and see all 4 of the respective versions
+You should have no errors and see both versions
 
 ### Installing
 
 1. Clone the repo
-2. Run `npm install` to install the node packages
-3. Install MPV and YoutubeDL (Linux users should be able to find them on their package managers)
-4. Windows users: Either add MPV and YoutubeDL to your PATH after downloading the binaries or set them in a folder easily accessed and set the `MPV_LOCATION` env variable
-5. Run `npm run build`
-6. Run `npm run start`
+2. Run `pnpm install` to install the node packages
+3. Copy `.env.example` to `.env` (the defaults are fine)
+4. Run `pnpm build`
+5. Run `pnpm start` (or `pnpm dev` while developing, which runs the server and the Vite dev server together)
+6. On the device that should play the music (the PC, or a TV browser), open `/speaker` on the server and click "Start speaker". Audio only plays while a speaker page is open.
 
-Out of the box, Macrobeat supports YouTube and Bandcamp with no configuration.
-If you wish to use Soundcloud and Spotify follow these steps.
-
-Spotify:
-1. Make a spotify application at https://developer.spotify.com/dashboard/
-2. Add a redirect URI that your clients will be able to hit
-3. Set the `SPOTIFY_REDIRECT_URI`, `SPOTIFY_CLIENT_SECRET`, and `SPOTIFY_CLIENT_ID` env variables
-
-Soundcloud:
-1. Register a soundcloud application at https://soundcloud.com/you/apps
-2. Copy the Client ID and set the `SOUNDCLOUD_CLIENT_ID`
+Out of the box, Macrobeat supports YouTube, Soundcloud and Bandcamp with no configuration.
+Spotify search can be enabled by setting the `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` env variables from an application made at https://developer.spotify.com/dashboard/, but Spotify setup is changing in the next phase and Spotify songs can't be played yet.
 
 You should now see a print in the terminal saying it's listening on a specific port.
 If you point any browsers on your local network to the server's IP and port you should be asked for a display name and icon.

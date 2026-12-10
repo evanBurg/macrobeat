@@ -1,0 +1,39 @@
+import { db, transaction } from "./db.js";
+
+const all = db.prepare(
+  `SELECT id, title, artist, album, image, length_s AS lengthS, source, artist_image AS artistImage, added_by AS addedBy
+   FROM library_songs ORDER BY added_at, rowid`
+);
+const upsert = db.prepare(
+  `INSERT INTO library_songs (id, source, title, artist, album, image, length_s, artist_image, added_by)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+   ON CONFLICT (source, id) DO UPDATE SET title = excluded.title, artist = excluded.artist, album = excluded.album,
+     image = excluded.image, length_s = excluded.length_s, artist_image = excluded.artist_image`
+);
+const deleteOne = db.prepare(`DELETE FROM library_songs WHERE id = ? AND source = ?`);
+const deleteById = db.prepare(`DELETE FROM library_songs WHERE id = ?`);
+const artistImage = db.prepare(`UPDATE library_songs SET artist_image = ? WHERE artist = ?`);
+const albumImage = db.prepare(`UPDATE library_songs SET image = ? WHERE album = ?`);
+
+export const getLibrary = () => all.all();
+
+export const save = (song, addedBy = null) =>
+  upsert.run(
+    song.id,
+    song.source,
+    song.title,
+    song.artist || `Unknown`,
+    song.album || `Unknown`,
+    song.image ?? null,
+    Math.round(song.lengthS || 0),
+    song.artistImage ?? null,
+    addedBy
+  );
+
+export const remove = (id, source) => deleteOne.run(id, source);
+
+export const removeMany = ids => transaction(() => ids.forEach(id => deleteById.run(id)));
+
+export const setArtistImage = (name, image) => artistImage.run(image, name);
+
+export const setAlbumImage = (name, image) => albumImage.run(image, name);

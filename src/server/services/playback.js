@@ -1,0 +1,290 @@
+import { EventEmitter } from "node:events";
+import { PREFETCH_COUNT } from "../utilities/config.js";
+import { log } from "../utilities/util.js";
+
+/**
+ * Ties the QueueEngine to the active speaker (a browser page or the TV app).
+ * The server never plays audio: it tells the speaker what to load and keeps the
+ * authoritative status/position from the speaker's reports.
+ *
+ * Emits: `change` ({ positionOnly }), `toast` ({ type, message }).
+ */
+export class Playback extends EventEmitter {
+  constructor({ engine, cache, now = Date.now }) {
+    super();
+    this.engine = engine;
+    this.cache = cache;
+    this._now = now;
+    this.status = `idle`; // idle | loading | playing | paused | ended
+    this.wantPlay = true;
+    this.positionMs = 0;
+    this.durationMs = 0;
+    this.atServerTime = now();
+    this.volume = 100;
+    this.speakers = []; // registered order; last one is active
+    this._loadToken = 0;
+    this._failures = 0;
+    this._badTracks = new Set();
+    engine.on(`change`, () => this._prefetch());
+  }
+
+  // ---- speakers ----
+
+  get speaker() {
+    return this.speakers[this.speakers.length - 1] ?? null;
+  }
+
+  registerSpeaker(socket, name) {
+    this.speakers = this.speakers.filter(s => s.id !== socket.id);
+    const previous = this.speaker;
+    this.speakers.push({ id: socket.id, name: name || `Speaker`, socket });
+    log(`speaker registered: ${name || socket.id}`);
+    this._speakerChanged(previous);
+  }
+
+  removeSpeaker(socketId) {
+    const wasActive = this.speaker?.id === socketId;
+    this.speakers = this.speakers.filter(s => s.id !== socketId);
+    if (wasActive) {
+      log(`active speaker left; ${this.speaker ? `falling back to ` + this.speaker.name : `none connected`}`);
+      this._speakerChanged(null);
+    }
+  }
+
+  _speakerChanged(previous) {
+    if (previous && previous.id !== this.speaker?.id) previous.socket.emit(`speaker:pause`);
+    if (this.engine.current && this.status !== `idle` && this.status !== `ended`) {
+      const pos = this.getPositionMs();
+      this._load(pos, this.wantPlay);
+    }
+    this._changed();
+  }
+
+  _send(event, payload) {
+    this.speaker?.socket.emit(event, payload);
+  }
+
+  // ---- state ----
+
+  getPositionMs() {
+    if (this.status !== `playing`) return this.positionMs;
+    const pos = this.positionMs + (this._now() - this.atServerTime);
+    return this.durationMs ? Math.min(pos, this.durationMs) : pos;
+  }
+
+  state() {
+    return {
+      status: this.status,
+      playing: this.status === `playing` || (this.status === `loading` && this.wantPlay),
+      positionMs: this.getPositionMs(),
+      durationMs: this.durationMs,
+      volume: this.volume,
+      speaker: this.speaker?.name ?? null,
+      speakerCount: this.speakers.length
+    };
+  }
+
+  _changed(positionOnly = false) {
+    this.emit(`change`, { positionOnly });
+  }
+
+  _toast(message) {
+    this.emit(`toast`, { type: `error`, message });
+  }
+
+  _setPosition(ms) {
+    this.positionMs = ms;
+    this.atServerTime = this._now();
+  }
+
+  // ---- loading ----
+
+  async _load(positionMs = 0, autoplay = true) {
+    const item = this.engine.current;
+    const token = ++this._loadToken;
+    if (!item) {
+      this._send(`speaker:pause`);
+      this.status = `idle`;
+      this._setPosition(0);
+      this.durationMs = 0;
+      this._changed();
+      return;
+    }
+    this.wantPlay = autoplay;
+    this.status = `loading`;
+    this._setPosition(positionMs);
+    this.durationMs = (item.track.Length || 0) * 1000;
+    this._changed();
+
+    let media;
+    try {
+      media = await this.cache.ensure(item.track);
+    } catch (err) {
+      if (token !== this._loadToken) return;
+      return this._failed(item, err);
+    }
+    if (token !== this._loadToken) return;
+    this._failures = 0;
+    if (!this.speaker) {
+      this._toast(`No speaker connected. Open /speaker on the PC or the TV app.`);
+      return; // stays `loading`; a speaker registering re-triggers the load
+    }
+    this.status = this.wantPlay ? `playing` : `paused`;
+    this._setPosition(positionMs);
+    this._send(`speaker:load`, {
+      url: `/media/${media.key}`,
+      queueId: item.queueId,
+      positionMs,
+      autoplay: this.wantPlay
+    });
+    this._send(`speaker:volume`, { level: this.volume });
+    this._changed();
+    this._prefetch();
+  }
+
+  _failed(item, err) {
+    log(`failed to load ${item.track.Type}:${item.track.Name}: ${err.message}`);
+    this._badTracks.add(`${item.track.Type}:${item.track.ID}`);
+    this._toast(`Couldn't play "${item.track.Name}": ${err.message}`);
+    this._failures += 1;
+    if (this._failures > this.engine.length) {
+      this.status = `ended`;
+      this._failures = 0;
+      this._changed();
+      return;
+    }
+    // On repeat-song a broken track would loop forever, so skip with a plain next().
+    const next = this.engine.repeat === `song` ? this.engine.next() : this.engine.advance()?.item;
+    if (next) this._load(0, true);
+    else {
+      this.status = `ended`;
+      this._changed();
+    }
+  }
+
+  _prefetch() {
+    const current = this.engine.current;
+    if (!current || this.status === `idle`) return;
+    const tracks = [current, ...this.engine.upcoming(PREFETCH_COUNT)]
+      .map(i => i.track)
+      .filter(t => !this._badTracks.has(`${t.Type}:${t.ID}`));
+    Promise.allSettled(tracks.map(t => this.cache.resolve(t))).then(results => {
+      this.cache.setPinned(results.filter(r => r.status === `fulfilled`).map(r => r.value.key));
+    });
+    // Skip the current track; _load is already ensuring it.
+    this.cache.prefetch(tracks.slice(1));
+  }
+
+  // ---- speaker -> server ----
+
+  onPosition(socketId, { positionMs, durationMs, queueId } = {}) {
+    if (this.speaker?.id !== socketId) return;
+    if (queueId && queueId !== this.engine.current?.queueId) return;
+    if (this.status !== `playing` && this.status !== `paused`) return;
+    if (Number.isFinite(positionMs)) this._setPosition(positionMs);
+    if (Number.isFinite(durationMs) && durationMs > 0) this.durationMs = durationMs;
+    this._changed(true);
+  }
+
+  onEnded(socketId, { queueId } = {}) {
+    if (this.speaker?.id !== socketId) return;
+    if (queueId && queueId !== this.engine.current?.queueId) return;
+    const next = this.engine.advance();
+    if (next) this._load(0, true);
+    else {
+      this.status = `ended`;
+      this._setPosition(this.durationMs);
+      this._changed();
+    }
+  }
+
+  onError(socketId, { message } = {}) {
+    if (this.speaker?.id !== socketId) return;
+    const item = this.engine.current;
+    if (item) this._failed(item, new Error(message || `speaker error`));
+  }
+
+  // ---- controls ----
+
+  pause() {
+    this.wantPlay = false;
+    if (this.status === `playing`) {
+      this._setPosition(this.getPositionMs());
+      this.status = `paused`;
+      this._send(`speaker:pause`);
+    }
+    this._changed();
+  }
+
+  resume() {
+    this.wantPlay = true;
+    if (this.status === `paused`) {
+      this._setPosition(this.positionMs);
+      this.status = `playing`;
+      this._send(`speaker:resume`);
+      this._changed();
+    } else if (this.status === `idle` || this.status === `ended`) {
+      if (this.engine.current) this._load(0, true);
+    } else {
+      this._changed();
+    }
+  }
+
+  toggle() {
+    if (this.status === `playing` || (this.status === `loading` && this.wantPlay)) this.pause();
+    else this.resume();
+  }
+
+  seek(positionMs) {
+    if (!this.engine.current || this.status === `idle`) return;
+    let ms = Math.max(0, positionMs);
+    if (this.durationMs) ms = Math.min(ms, this.durationMs);
+    if (this.status === `ended`) return this._load(ms, true);
+    this._setPosition(ms);
+    this._send(`speaker:seek`, { positionMs: ms });
+    this._changed();
+  }
+
+  setVolume(level) {
+    this.volume = Math.max(0, Math.min(100, Math.round(Number(level)) || 0));
+    this._send(`speaker:volume`, { level: this.volume });
+    this._changed();
+  }
+
+  next() {
+    if (this.engine.next()) this._load(0, true);
+  }
+
+  prev() {
+    // Like most players: restart the song if it's already well underway.
+    if (this.getPositionMs() > 3000 || !this.engine.prev()) {
+      if (this.engine.current) this.seek(0);
+      return;
+    }
+    this._load(0, true);
+  }
+
+  jumpTo(queueId) {
+    if (this.engine.jumpTo(queueId)) this._load(0, true);
+  }
+
+  /** Call after items were added; starts playback if nothing is playing. */
+  afterAdd(items) {
+    if (!items.length) return;
+    if (this.status === `idle` || this.status === `ended`) {
+      this.engine.jumpTo(items[0].queueId);
+      this._load(0, true);
+    }
+  }
+
+  /** Call after engine.remove(). */
+  afterRemove(result) {
+    if (result?.wasCurrent) this._load(0, this.wantPlay);
+  }
+
+  clear() {
+    this.engine.clear();
+    this._send(`speaker:pause`);
+    this._load();
+  }
+}
