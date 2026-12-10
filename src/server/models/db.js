@@ -2,8 +2,10 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "../utilities/config.js";
+import { decodeDataUrl } from "../utilities/avatar.js";
 
 // Append-only list; the index+1 is the schema version stored in PRAGMA user_version.
+// An entry is SQL, or a function that receives the database.
 export const MIGRATIONS = [
   `
   CREATE TABLE users (
@@ -51,7 +53,19 @@ export const MIGRATIONS = [
     bytes INTEGER NOT NULL,
     last_used INTEGER NOT NULL
   );
-  `
+  `,
+  // Avatars move from base64 data URLs to blobs served over HTTP
+  db => {
+    db.exec(`ALTER TABLE users ADD COLUMN avatar_mime TEXT`);
+    const set = db.prepare(`UPDATE users SET avatar = ?, avatar_mime = ?, avatar_version = 1 WHERE unique_id = ?`);
+    db.prepare(`SELECT unique_id, profile_pic FROM users WHERE profile_pic IS NOT NULL`)
+      .all()
+      .forEach(({ unique_id, profile_pic }) => {
+        const image = decodeDataUrl(profile_pic, Infinity);
+        if (image) set.run(image.data, image.mime, unique_id);
+      });
+    db.exec(`ALTER TABLE users DROP COLUMN profile_pic`);
+  }
 ];
 
 export const migrate = db => {
@@ -59,7 +73,8 @@ export const migrate = db => {
   for (let v = current; v < MIGRATIONS.length; v++) {
     db.exec(`BEGIN`);
     try {
-      db.exec(MIGRATIONS[v]);
+      if (typeof MIGRATIONS[v] === `function`) MIGRATIONS[v](db);
+      else db.exec(MIGRATIONS[v]);
       db.exec(`PRAGMA user_version = ${v + 1}`);
       db.exec(`COMMIT`);
     } catch (err) {

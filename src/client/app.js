@@ -128,7 +128,7 @@ class App extends Component {
       tab: 0,
       User: {
         user: undefined,
-        img: undefined
+        avatarVersion: undefined
       },
       spotifyAccess: false,
       Queue: null,
@@ -150,7 +150,9 @@ class App extends Component {
       users: [],
       userID: null,
       kicked: false,
-      currentTimestamp: 0,
+      status: "idle",
+      positionMs: 0,
+      positionReceivedAt: performance.now(),
       currentDuration: 0,
       repeatState: false,
       volume: 100
@@ -210,11 +212,17 @@ class App extends Component {
     this.state.socket.emit("init", { id: userID });
 
     //Set up event listeners
-    this.state.socket.on("update", this.update);
+    this.state.socket.on("queue:state", this.queueState);
+    this.state.socket.on("presence", this.presence);
+    this.state.socket.on("playback", this.playback);
     this.state.socket.on("init", this.handleLogIn);
     this.state.socket.on("reloadLibrary", this.reloadLibrary);
     this.state.socket.on("kicked", this.attemptKick);
     this.state.socket.on("toast", this.showToast);
+    // Events sent on connect may have arrived before the listeners were attached
+    this.state.socket.emit("getupdate");
+    // After a dropped connection the server has forgotten who this is
+    this.state.socket.io.on("reconnect", () => this.state.socket.emit("init", { id: userID }));
   };
 
   attemptKick = ({ userKicked, Kicker }) => {
@@ -276,15 +284,23 @@ class App extends Component {
     this.toastTimer = setTimeout(() => this.setState({ toast: null }), 5000);
   };
 
-  update = ({ queue, currentSong, playing, users, timestamp, duration, repeat, volume }) => {
-
+  queueState = ({ queue, currentSong, repeat }) => {
     this.setState({
       Queue: new Queue(queue, currentSong, this.state.socket),
+      repeatState: repeat
+    }, this.richMediaNotification);
+  };
+
+  presence = ({ users }) => this.setState({ users });
+
+  // The position is only a snapshot: NowPlaying adds the time since positionReceivedAt while playing
+  playback = ({ status, playing, positionMs, durationMs, volume }) => {
+    this.setState({
+      status,
       playing,
-      users,
-      currentTimestamp: timestamp,
-      currentDuration: duration,
-      repeatState: repeat,
+      positionMs,
+      positionReceivedAt: performance.now(),
+      currentDuration: durationMs / 1000,
       volume
     }, this.richMediaNotification);
   };
@@ -306,7 +322,7 @@ class App extends Component {
 
       let { playing } = this.state;
       playing ? this.audioTag.play().catch(() => {}) : this.audioTag.pause()
-      let song = this.state.Queue.CurrentSong;
+      let song = this.state.Queue && this.state.Queue.CurrentSong;
       
       if (song && (!navigator.mediaSession.metadata || song.Name !== navigator.mediaSession.metadata.title)) {
         navigator.mediaSession.metadata = new MediaMetadata({
@@ -754,7 +770,9 @@ class App extends Component {
       spotifyAccess,
       userID,
       users,
-      currentTimestamp,
+      status,
+      positionMs,
+      positionReceivedAt,
       currentDuration,
       repeatState,
       volume,
@@ -776,7 +794,6 @@ class App extends Component {
       spotifyAccess,
       userID,
       users,
-      currentTimestamp,
       currentDuration,
       repeatState,
       volume
@@ -848,7 +865,9 @@ class App extends Component {
                     <NowPlaying
                       volume={volume}
                       playing={playing}
-                      timestamp={currentTimestamp}
+                      ticking={status === "playing"}
+                      positionMs={positionMs}
+                      receivedAt={positionReceivedAt}
                       duration={currentDuration}
                       toggleNowPlaying={this.toggleNowPlaying}
                       key="open"

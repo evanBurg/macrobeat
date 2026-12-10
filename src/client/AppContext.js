@@ -5,7 +5,7 @@ export const AppContext = React.createContext({
   User: {
     name: undefined,
     User: undefined,
-    img: undefined
+    avatarVersion: undefined
   },
   spotifyAccess: false
 });

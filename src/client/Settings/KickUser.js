@@ -3,6 +3,7 @@ import { Header, Text, Button } from "../Components/WrapperComponents";
 import Modal from "../Components/Modal";
 import { motion } from "motion/react";
 import { AppContext } from "../AppContext";
+import { avatarUrl } from "../Components/avatar";
 
 const style = {
   container: {
@@ -108,11 +109,11 @@ const KickUser = props => {
         {ctx =>
           ctx.users
             .filter(u => u.id !== ctx.userID)
-            .map(({ user, img, id }) => (
+            .map(({ name, avatarVersion, id }) => (
               <div style={style.row} key={id}>
                 <div style={style.user}>
-                  <img style={style.image} src={img} alt={user} />
-                  <Text style={style.text}>{ShortenName(user)}</Text>
+                  <img style={style.image} src={avatarUrl(id, avatarVersion)} alt={name} />
+                  <Text style={style.text}>{ShortenName(name)}</Text>
                 </div>
                 <Button
                   style={style.buttons}
@@ -130,7 +131,7 @@ const KickUser = props => {
 
 const KickedBy = (ctx, kickedBy) => {
   let user = ctx.users.find(usr => usr.id == kickedBy);
-  return user.user;
+  return user ? user.name : "someone";
 };
 
 const YouveBeenKicked = props => {
@@ -148,7 +149,7 @@ const YouveBeenKicked = props => {
         <div style={style.modalContainer}>
           <AppContext.Consumer>
             {ctx =>
-              ctx.users.map(({ user, img, id }) => {
+              ctx.users.map(({ name, id }) => {
                 if (id !== ctx.userID) {
                   return <React.Fragment key={id} />;
                 }
@@ -173,7 +174,7 @@ const YouveBeenKicked = props => {
                         margin: "1rem"
                       }}
                     >
-                      {ShortenName(user)}
+                      {ShortenName(name)}
                     </Text>
                     <Text>
                       You were kicked by {KickedBy(ctx, props.kickedBy)}

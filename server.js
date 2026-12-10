@@ -17,7 +17,7 @@ import {
   updateYtdlpInBackground,
   fetchInfo
 } from "./src/server/services/index.js";
-import { util, config } from "./src/server/utilities/index.js";
+import { util, config, avatar } from "./src/server/utilities/index.js";
 
 const app = express();
 const port = config.PORT;
@@ -44,10 +44,12 @@ app.get(`/{*splat}`, (req, res) => {
 });
 
 const server = http.createServer(app);
-const io = new SocketServer(server);
+// Profile pictures arrive as base64 data URLs of up to 2 MB
+const io = new SocketServer(server, { maxHttpBufferSize: 4e6 });
+
+const HEARTBEAT_MS = 5000;
 
 let users = [];
-let lastUpdate = 0;
 
 const TRACK_FIELDS = [`ID`, `Type`, `Name`, `Artist`, `Album`, `Image`, `ArtistImage`, `Length`];
 const PLAYABLE = [`youtube`, `soundcloud`, `bandcamp`, `spotify`, `url`];
@@ -73,7 +75,7 @@ const enrichUrlTracks = items =>
         item.track.Artist = info.uploader || info.channel || item.track.Artist;
         item.track.Length = Math.round(info.duration || 0);
         item.track.Image = info.thumbnail || item.track.Image;
-        updateClients();
+        emitQueue();
       } catch (e) {
         util.log(`url metadata lookup failed: ${e.message}`);
       }
@@ -89,32 +91,60 @@ const serializeItem = item => ({
   addedAt: item.addedAt
 });
 
-const getUpdate = () => {
-  const state = Player.state();
-  return {
-    queue: engine.items.map(serializeItem),
-    currentSong: engine.index,
-    playing: state.playing,
-    status: state.status,
-    users,
-    timestamp: state.positionMs / 1000,
-    duration: state.durationMs / 1000,
-    repeat: engine.repeat,
-    volume: state.volume,
-    speaker: state.speaker
-  };
-};
-
-const updateClients = () => {
-  lastUpdate = Date.now();
-  io.emit(`update`, getUpdate());
-};
-
-// The speaker reports its position about once a second; everything else is sent right away
-Player.on(`change`, ({ positionOnly }) => {
-  if (positionOnly && Date.now() - lastUpdate < 900) return;
-  updateClients();
+const getQueueState = () => ({
+  queue: engine.items.map(serializeItem),
+  currentSong: engine.index,
+  repeat: engine.repeat
 });
+
+const getPresence = () => ({ users });
+
+const getPlayback = () => {
+  const state = Player.state();
+  return { ...state, positionMs: Math.round(state.positionMs) };
+};
+
+const emitQueue = (to = io) => to.emit(`queue:state`, getQueueState());
+
+const emitPresence = (to = io) => to.emit(`presence`, getPresence());
+
+// Everything except the position decides whether a speaker tick is worth broadcasting
+const playbackKey = ({ status, playing, durationMs, volume, speaker, speakerCount }) =>
+  JSON.stringify([status, playing, durationMs, volume, speaker, speakerCount]);
+
+let lastPlaybackKey = ``;
+
+const emitPlayback = (to = io) => {
+  const playback = getPlayback();
+  if (to === io) lastPlaybackKey = playbackKey(playback);
+  to.emit(`playback`, playback);
+};
+
+const emitAll = socket => {
+  emitQueue(socket);
+  emitPresence(socket);
+  emitPlayback(socket);
+};
+
+const setUser = guest => {
+  users = users.filter(usr => usr.id !== guest.id);
+  users.push(guest);
+  emitPresence();
+};
+
+const toClientUser = ({ id, name, avatarVersion }) => ({ id, user: name, avatarVersion });
+
+engine.on(`change`, () => emitQueue());
+
+// The speaker reports its position about once a second; guests only hear about it in the heartbeat
+Player.on(`change`, ({ positionOnly }) => {
+  if (positionOnly && playbackKey(Player.state()) === lastPlaybackKey) return;
+  emitPlayback();
+});
+
+setInterval(() => {
+  if (Player.status === `playing`) emitPlayback();
+}, HEARTBEAT_MS);
 
 Player.on(`toast`, toast => io.emit(`toast`, toast));
 
@@ -131,10 +161,10 @@ const toLibraryRecord = song => ({
 });
 
 io.on(`connection`, socket => {
-  socket.emit(`update`, getUpdate());
+  emitAll(socket);
 
   const loggedIn = guest => ({
-    User: guest,
+    User: toClientUser(guest),
     loggedIn: true,
     library: getLibrary(),
     spotify: spotifyservice.isLoggedIn()
@@ -145,15 +175,10 @@ io.on(`connection`, socket => {
     socket.userId = id;
     const user = User.findOrCreate(id);
 
-    if (user.user_name && user.user_name.trim() && user.profile_pic && user.profile_pic.trim()) {
-      users = users.filter(usr => usr.id !== id && !!usr.id);
-      const guest = {
-        user: user.user_name,
-        img: user.profile_pic,
-        id
-      };
-      socket.username = guest.user;
-      users.push(guest);
+    if (user.user_name && user.user_name.trim() && user.avatar_version > 0) {
+      const guest = { id, name: user.user_name, avatarVersion: user.avatar_version };
+      socket.username = guest.name;
+      setUser(guest);
       socket.emit(`init`, loggedIn(guest));
     } else {
       //Notify the front end that the user needs to identify themselves
@@ -162,7 +187,6 @@ io.on(`connection`, socket => {
         loggedIn: false
       });
     }
-    updateClients();
   });
 
   socket.on(`kickuser`, ({ userKicked, Kicker }) => {
@@ -170,23 +194,18 @@ io.on(`connection`, socket => {
     io.emit(`kicked`, { userKicked, Kicker });
   });
 
-  socket.on(`identify`, data => {
+  socket.on(`identify`, (data = {}) => {
     const id = socket.userId || data.id;
-    if (data.username && data.icon && id) {
-      users = users.filter(usr => usr.id !== id && usr.id);
-      const userData = {
-        user: data.username,
-        img: data.icon,
-        id
-      };
-      users.push(userData);
-      User.findOrCreate(id);
-      User.updateProfile(id, userData.user, userData.img);
-      socket.username = data.username;
-      socket.emit(`init`, loggedIn(userData));
-    }
-
-    updateClients();
+    const name = typeof data.username === `string` ? data.username.trim() : ``;
+    if (!name || !data.icon || !id) return;
+    const image = avatar.decodeDataUrl(data.icon);
+    if (!image) return socket.emit(`toast`, { type: `error`, message: `Profile picture must be a PNG, JPEG, WebP or GIF under 2 MB` });
+    User.findOrCreate(id);
+    const user = User.updateProfile(id, name, image);
+    const guest = { id, name, avatarVersion: user.avatar_version };
+    socket.username = name;
+    setUser(guest);
+    socket.emit(`init`, loggedIn(guest));
   });
 
   // ---- queue ----
@@ -316,13 +335,13 @@ io.on(`connection`, socket => {
     if (socket.userId) {
       const stillHere = [...io.sockets.sockets.values()].some(s => s.userId === socket.userId);
       if (!stillHere) {
-        users = users.filter(usr => usr.id !== socket.userId && usr.id);
-        updateClients();
+        users = users.filter(usr => usr.id !== socket.userId);
+        emitPresence();
       }
     }
   });
 
-  socket.on(`getupdate`, () => socket.emit(`update`, getUpdate()));
+  socket.on(`getupdate`, () => emitAll(socket));
 });
 
 ensureYtdlp()

@@ -2,6 +2,7 @@ import React from "react";
 import { Heading, Avatar, Box } from "./ui";
 import { AppContext } from "../AppContext";
 import Loader from "./Loader";
+import { avatarUrl } from "./avatar";
 
 const styles = {
   container: {
@@ -48,7 +49,7 @@ const Page = props => {
                   <Avatar
                     size="md"
                     name="User"
-                    src={context.User.img || "/img/music_placeholder.png"}
+                    src={avatarUrl(context.User.id, context.User.avatarVersion)}
                   />
                 </div>
               )}

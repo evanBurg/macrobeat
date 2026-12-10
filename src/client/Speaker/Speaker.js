@@ -38,9 +38,8 @@ class Speaker extends Component {
   }
 
   componentDidMount() {
-    this.socket.on("update", ({ queue, currentSong, playing, speaker }) =>
-      this.setState({ queue, currentSong, playing, speaker })
-    );
+    this.socket.on("queue:state", ({ queue, currentSong }) => this.setState({ queue, currentSong }));
+    this.socket.on("playback", ({ playing, speaker }) => this.setState({ playing, speaker }));
     // The Android TV app (and ?speaker=1) can autoplay, so no click is needed there.
     if (this.props.autostart) this.client.start();
   }

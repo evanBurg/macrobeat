@@ -177,8 +177,7 @@ const styles = {
 
 class WaveForm extends Component {
   state = {
-    points: [],
-    animating: false
+    heights: []
   };
 
   normalize = (val, max, min) => ((val - min) / (max - min));
@@ -192,66 +191,43 @@ class WaveForm extends Component {
     return colour;
   }
 
-  generatePoints = () => {
-    let points = [];
+  generateHeights = () => {
+    let heights = [];
     for (let i = 0; i < this.props.columns; i++) {
-      points.push(
-        <div
-          key={i + this.getColour(middlePoint)}
-          style={{
-            height: `${this.getRandomHeight()}px`,
-            ...styles.waveFormPoint,
-            backgroundColor: this.getColour(i)
-          }}
-        />
-      );
+      heights.push(this.getRandomHeight());
     }
 
     //Always make sure there is one of the full height so that the container doesnt change size
-    let middlePoint = Math.round(points.length / 2);
-    points[middlePoint] = (
-      <div
-        key={"tall" + this.getColour(middlePoint)}
-        style={{
-          height: `65px`,
-          ...styles.waveFormPoint,
-          backgroundColor: this.getColour(middlePoint)
-        }}
-      />
-    );
+    heights[Math.round(heights.length / 2)] = 65;
 
-    this.setState({ points });
+    this.setState({ heights });
   };
 
   interval = null;
 
   startLoop = () => {
-    this.interval = setInterval(this.generatePoints, 600);
+    this.interval = setInterval(this.generateHeights, 600);
   };
 
   endLoop = () => {
     clearInterval(this.interval);
-    this.generatePoints();
+    this.generateHeights();
   };
 
   componentDidMount() {
-    this.generatePoints();
+    this.generateHeights();
     if (this.props.playing) {
       this.startLoop();
     }
   }
 
+  componentWillUnmount() {
+    clearInterval(this.interval);
+  }
+
   componentDidUpdate(prevProps, prevState) {
-    if (this.props.timestamp !== prevProps.timestamp) {
-      this.generatePoints();
-    }
-
-    if (this.props.duration !== prevProps.duration) {
-      this.generatePoints();
-    }
-
     if (prevProps.columns !== this.props.columns) {
-      this.generatePoints();
+      this.generateHeights();
     }
 
     if (prevProps.playing !== this.props.playing) {
@@ -264,7 +240,18 @@ class WaveForm extends Component {
   }
 
   render = () => (
-    <div style={styles.waveFormContainer}>{this.state.points}</div>
+    <div style={styles.waveFormContainer}>
+      {this.state.heights.map((height, i) => (
+        <div
+          key={i}
+          style={{
+            height: `${height}px`,
+            ...styles.waveFormPoint,
+            backgroundColor: this.getColour(i)
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -349,7 +336,36 @@ class NowPlaying extends Component {
 
     this.state = {
       volume: props.volume,
+      timestamp: this.getTimestamp()
     }
+  }
+
+  // Server position plus the time since it arrived, so the bar moves between heartbeats
+  getTimestamp = () => {
+    const { positionMs, receivedAt, ticking, duration } = this.props;
+    const ms = positionMs + (ticking ? performance.now() - receivedAt : 0);
+    return duration > 0 ? Math.min(ms / 1000, duration) : ms / 1000;
+  };
+
+  tick = () => this.setState({ timestamp: this.getTimestamp() });
+
+  timer = null;
+
+  startTimer = () => {
+    if (!this.timer) this.timer = setInterval(this.tick, 250);
+  };
+
+  stopTimer = () => {
+    clearInterval(this.timer);
+    this.timer = null;
+  };
+
+  componentDidMount() {
+    if (this.props.ticking) this.startTimer();
+  }
+
+  componentWillUnmount() {
+    this.stopTimer();
   }
 
   getImage = context => {
@@ -443,6 +459,14 @@ class NowPlaying extends Component {
         volume: this.props.volume
       })
     }
+
+    if (prevProps.receivedAt !== this.props.receivedAt || prevProps.duration !== this.props.duration || prevProps.ticking !== this.props.ticking) {
+      this.tick();
+    }
+
+    if (prevProps.ticking !== this.props.ticking) {
+      this.props.ticking ? this.startTimer() : this.stopTimer();
+    }
   }
 
 
@@ -483,9 +507,9 @@ class NowPlaying extends Component {
 
                     <div style={styles.scrubbingContainer}>
                       <div style={{ padding: "0.8em" }}>
-                        <Text style={styles.timeText}>{TimeFormat.fromS(Math.floor(this.props.timestamp), 'mm:ss') || "4:52"}</Text>
+                        <Text style={styles.timeText}>{TimeFormat.fromS(Math.floor(this.state.timestamp), 'mm:ss') || "4:52"}</Text>
                       </div>
-                      <WaveForm columns={Math.floor(width / 22)} duration={this.props.duration} timestamp={this.props.timestamp} playing={this.props.duration > 0 && this.props.playing} />
+                      <WaveForm columns={Math.floor(width / 22)} duration={this.props.duration} timestamp={this.state.timestamp} playing={this.props.duration > 0 && this.props.playing} />
                       <div style={{ padding: "0.8em" }}>
                         <Text style={styles.timeText}>{TimeFormat.fromS(Math.floor(this.props.duration), 'mm:ss') || "4:52"}</Text>
                       </div>
