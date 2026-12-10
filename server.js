@@ -40,7 +40,7 @@ import {
   advertiseMdns
 } from "./src/server/services/index.js";
 import pkg from "./package.json" with { type: "json" };
-import { util, config } from "./src/server/utilities/index.js";
+import { util, config, avatarPresets } from "./src/server/utilities/index.js";
 import { cleanTrack, cleanTracks } from "./src/server/utilities/track.js";
 import { createRateLimiter } from "./src/server/utilities/rate-limit.js";
 
@@ -673,6 +673,9 @@ setInterval(
 party.watch(() => io.emit(`party:changed`));
 
 queueStore.restore();
+
+const reassigned = User.reassignRetiredPresets(avatarPresets.findPreset, avatarPresets.randomPreset);
+if (reassigned) util.log(`gave ${reassigned} user(s) a new avatar after the preset set changed`);
 
 server.listen(port, () => {
   util.log(`listening on port ${port}`);

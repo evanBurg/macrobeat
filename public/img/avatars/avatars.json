@@ -21,178 +21,178 @@
   ],
   "avatars": [
     {
-      "id": "lorelei-riff",
-      "name": "Riff",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-riff.svg"
-    },
-    {
-      "id": "lorelei-disco",
-      "name": "Disco",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-disco.svg"
-    },
-    {
-      "id": "lorelei-vinyl",
-      "name": "Vinyl",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-vinyl.svg"
-    },
-    {
-      "id": "lorelei-groove",
-      "name": "Groove",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-groove.svg"
-    },
-    {
-      "id": "lorelei-encore",
-      "name": "Encore",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-encore.svg"
-    },
-    {
-      "id": "lorelei-tempo",
-      "name": "Tempo",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-tempo.svg"
-    },
-    {
-      "id": "lorelei-synth",
-      "name": "Synth",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-synth.svg"
-    },
-    {
-      "id": "lorelei-echo",
-      "name": "Echo",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-echo.svg"
-    },
-    {
-      "id": "lorelei-chorus",
-      "name": "Chorus",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-chorus.svg"
-    },
-    {
-      "id": "lorelei-bassline",
-      "name": "Bassline",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-bassline.svg"
-    },
-    {
-      "id": "lorelei-jukebox",
-      "name": "Jukebox",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-jukebox.svg"
-    },
-    {
-      "id": "lorelei-remix",
-      "name": "Remix",
-      "style": "Lorelei",
-      "file": "/img/avatars/lorelei-remix.svg"
-    },
-    {
-      "id": "notionists-ballad",
-      "name": "Ballad",
+      "id": "notionists-beanie-glasses",
+      "name": "Beanie Specs",
       "style": "Notionists",
-      "file": "/img/avatars/notionists-ballad.svg"
+      "file": "/img/avatars/notionists-beanie-glasses.svg"
     },
     {
-      "id": "notionists-cadence",
-      "name": "Cadence",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-cadence.svg"
+      "id": "lorelei-long-wavy-dark",
+      "name": "Long Wavy",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-long-wavy-dark.svg"
     },
     {
-      "id": "notionists-drop",
-      "name": "Drop",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-drop.svg"
-    },
-    {
-      "id": "notionists-fader",
-      "name": "Fader",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-fader.svg"
-    },
-    {
-      "id": "notionists-hook",
-      "name": "Hook",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-hook.svg"
-    },
-    {
-      "id": "notionists-lyric",
-      "name": "Lyric",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-lyric.svg"
-    },
-    {
-      "id": "notionists-mixtape",
-      "name": "Mixtape",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-mixtape.svg"
-    },
-    {
-      "id": "notionists-octave",
-      "name": "Octave",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-octave.svg"
-    },
-    {
-      "id": "notionists-reverb",
-      "name": "Reverb",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-reverb.svg"
-    },
-    {
-      "id": "notionists-sample",
-      "name": "Sample",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-sample.svg"
-    },
-    {
-      "id": "notionists-treble",
-      "name": "Treble",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-treble.svg"
-    },
-    {
-      "id": "notionists-verse",
-      "name": "Verse",
-      "style": "Notionists",
-      "file": "/img/avatars/notionists-verse.svg"
-    },
-    {
-      "id": "croodles-amp",
-      "name": "Amp",
+      "id": "croodles-bald-big-beard",
+      "name": "Bald Beard",
       "style": "Croodles",
-      "file": "/img/avatars/croodles-amp.svg"
+      "file": "/img/avatars/croodles-bald-big-beard.svg"
     },
     {
-      "id": "croodles-hype",
-      "name": "Hype",
-      "style": "Croodles",
-      "file": "/img/avatars/croodles-hype.svg"
+      "id": "notionists-wavy-specs",
+      "name": "Wavy Specs",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-wavy-specs.svg"
     },
     {
-      "id": "croodles-mosh",
-      "name": "Mosh",
+      "id": "croodles-long-hair-beanie",
+      "name": "Long Beanie",
       "style": "Croodles",
-      "file": "/img/avatars/croodles-mosh.svg"
+      "file": "/img/avatars/croodles-long-hair-beanie.svg"
     },
     {
-      "id": "croodles-fuzz",
-      "name": "Fuzz",
-      "style": "Croodles",
-      "file": "/img/avatars/croodles-fuzz.svg"
+      "id": "notionists-curly-shades",
+      "name": "Curly Shades",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-curly-shades.svg"
     },
     {
-      "id": "croodles-gig",
-      "name": "Gig",
+      "id": "lorelei-auburn-bangs",
+      "name": "Auburn Bangs",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-auburn-bangs.svg"
+    },
+    {
+      "id": "notionists-spiky-shades",
+      "name": "Spiky Shades",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-spiky-shades.svg"
+    },
+    {
+      "id": "lorelei-auburn-pulled-back",
+      "name": "Auburn Updo",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-auburn-pulled-back.svg"
+    },
+    {
+      "id": "notionists-curtain-bangs-stache",
+      "name": "Curtain Bangs",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-curtain-bangs-stache.svg"
+    },
+    {
+      "id": "lorelei-auburn-wavy-specs",
+      "name": "Auburn Wavy",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-auburn-wavy-specs.svg"
+    },
+    {
+      "id": "notionists-straight-smile",
+      "name": "Straight Smile",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-straight-smile.svg"
+    },
+    {
+      "id": "lorelei-bob-bangs",
+      "name": "Bob Bangs",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-bob-bangs.svg"
+    },
+    {
+      "id": "notionists-neat-side-part",
+      "name": "Side Part",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-neat-side-part.svg"
+    },
+    {
+      "id": "lorelei-pulled-back-hoops",
+      "name": "Pulled Back Hoops",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-pulled-back-hoops.svg"
+    },
+    {
+      "id": "notionists-long-wavy-brown",
+      "name": "Long Wavy Brown",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-long-wavy-brown.svg"
+    },
+    {
+      "id": "lorelei-blonde-mullet",
+      "name": "Blonde Mullet",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-blonde-mullet.svg"
+    },
+    {
+      "id": "croodles-curly-goatee",
+      "name": "Curly Goatee",
       "style": "Croodles",
-      "file": "/img/avatars/croodles-gig.svg"
+      "file": "/img/avatars/croodles-curly-goatee.svg"
+    },
+    {
+      "id": "lorelei-long-straight-part",
+      "name": "Long Straight",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-long-straight-part.svg"
+    },
+    {
+      "id": "notionists-low-bun",
+      "name": "Low Bun",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-low-bun.svg"
+    },
+    {
+      "id": "lorelei-big-curls-beard",
+      "name": "Big Curls",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-big-curls-beard.svg"
+    },
+    {
+      "id": "croodles-beanie-full-beard",
+      "name": "Beanie Beard",
+      "style": "Croodles",
+      "file": "/img/avatars/croodles-beanie-full-beard.svg"
+    },
+    {
+      "id": "lorelei-curls-red-beard",
+      "name": "Red Streak Curls",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-curls-red-beard.svg"
+    },
+    {
+      "id": "notionists-ginger-curly-bob",
+      "name": "Curly Bob",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-ginger-curly-bob.svg"
+    },
+    {
+      "id": "lorelei-ginger-curls-specs",
+      "name": "Ginger Curls",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-ginger-curls-specs.svg"
+    },
+    {
+      "id": "notionists-cap-beard",
+      "name": "Cap Beard",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-cap-beard.svg"
+    },
+    {
+      "id": "croodles-messy-curls-grin",
+      "name": "Messy Curls",
+      "style": "Croodles",
+      "file": "/img/avatars/croodles-messy-curls-grin.svg"
+    },
+    {
+      "id": "lorelei-long-black-bold",
+      "name": "Long Black",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-long-black-bold.svg"
+    },
+    {
+      "id": "notionists-dark-curly-shoulder",
+      "name": "Curly Shoulder",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-dark-curly-shoulder.svg"
     }
   ]
 }

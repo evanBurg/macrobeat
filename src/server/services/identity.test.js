@@ -145,3 +145,16 @@ describe(`kick and ban`, () => {
     expect(list[0].lastSeen).toBeGreaterThan(0);
   });
 });
+
+describe(`retired presets`, () => {
+  it(`users on a face that no longer exists get a current one`, () => {
+    User.findOrCreate(`retired-face`);
+    db.prepare(`UPDATE users SET avatar_preset = 'lorelei-old-gone' WHERE unique_id = 'retired-face'`).run();
+    const before = User.findUser(`retired-face`).avatar_version;
+    expect(User.reassignRetiredPresets(avatarPresets.findPreset, () => avatarPresets.manifest.avatars[0])).toBeGreaterThanOrEqual(1);
+    const user = User.findUser(`retired-face`);
+    expect(user.avatar_preset).toBe(avatarPresets.manifest.avatars[0].id);
+    expect(user.avatar_version).toBe(before + 1);
+    expect(User.reassignRetiredPresets(avatarPresets.findPreset, avatarPresets.randomPreset)).toBe(0);
+  });
+});

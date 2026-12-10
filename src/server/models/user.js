@@ -55,6 +55,14 @@ export const updatePreset = (uniqueId, userName, presetId) => {
   return find.get(uniqueId);
 };
 
+// Presets come and go with the art set; anyone left on a retired face gets a fresh random one
+export const reassignRetiredPresets = (isKnown, pick) => {
+  const rows = db.prepare(`SELECT unique_id, avatar_preset FROM users WHERE avatar_preset IS NOT NULL`).all();
+  const retired = rows.filter(row => !isKnown(row.avatar_preset));
+  for (const row of retired) presetStatement.run(null, pick().id, row.unique_id);
+  return retired.length;
+};
+
 export const getAvatar = uniqueId => avatar.get(uniqueId);
 
 export const isUserNameTaken = userName => !!taken.get(userName);

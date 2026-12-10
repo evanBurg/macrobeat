@@ -72,7 +72,7 @@ class Search extends Component {
       searching: false,
       debounceTimer: null,
       customOpen: false,
-      selectedServices: ["deezer", "youtube", "soundcloud", "bandcamp", "spotify"]
+      selectedServices: ["deezer", "youtube", "soundcloud", "spotify"]
     };
   }
 
@@ -148,6 +148,7 @@ class Search extends Component {
     });
   };
 
+  // Bandcamp search sits behind a bot check the scraper can't pass; pasted Bandcamp links still play
   services = [
     {
       label: "Music",
@@ -160,10 +161,6 @@ class Search extends Component {
     {
       label: "SoundCloud",
       value: "soundcloud"
-    },
-    {
-      label: "Bandcamp",
-      value: "bandcamp"
     },
     {
       label: "Spotify",
