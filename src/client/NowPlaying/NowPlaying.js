@@ -193,7 +193,7 @@ class NowPlaying extends Component {
     );
   }
 
-  renderBody(context, song, start) {
+  renderBody(context, song) {
     const { duration, playing, ticking } = this.props;
     const spinning = duration > 0 && playing;
     const showLyrics = this.state.lyricsOpen && context.settings.lyrics;
@@ -204,12 +204,12 @@ class NowPlaying extends Component {
             <LyricsPanel song={song} seconds={this.state.timestamp} />
           </div>
         ) : (
-          <div className="np-stage-wrap np-grab" onPointerDown={start}>
+          <div className="np-stage-wrap">
             <Stage image={song.Image} spinning={spinning} />
           </div>
         )}
         <div className="np-details">
-          <div className="np-grab" onPointerDown={start}>{this.renderMeta(song, context)}</div>
+          {this.renderMeta(song, context)}
           <WaveScrubber
             seed={song.queueId || song.ID || song.Name}
             position={this.state.timestamp}
@@ -266,7 +266,7 @@ class NowPlaying extends Component {
                     {context.loading ? (
                       <div className="np-loading"><span className="np-spin" /></div>
                     ) : song ? (
-                      this.renderBody(context, song, start)
+                      this.renderBody(context, song)
                     ) : (
                       <div className="np-empty">
                         <IoMusicalNotes className="np-empty-icon" />
