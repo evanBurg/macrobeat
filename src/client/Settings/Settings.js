@@ -117,7 +117,6 @@ class Settings extends Component {
           </div>
         </div>
         <AvatarCredits className="se-credits" />
-        <p className="se-credits">Emoji: Blobmoji (Apache 2.0)</p>
       </motion.div>
     );
   }

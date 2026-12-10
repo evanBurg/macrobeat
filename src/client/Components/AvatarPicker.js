@@ -15,14 +15,25 @@ export const loadAvatars = async () => {
   return manifest;
 };
 
+let emojiCredit = null;
+
+const loadEmojiCredit = async () => {
+  if (emojiCredit) return emojiCredit;
+  const response = await fetch("/img/emoji/emoji.json");
+  if (!response.ok) throw new Error(`Emoji ${response.status}`);
+  emojiCredit = (await response.json()).credit;
+  return emojiCredit;
+};
+
 // Attribution the art licenses require; shown once at the foot of a screen that offers the faces
 export class AvatarCredits extends Component {
-  state = { credits: manifest ? manifest.credits : [] };
+  state = { credits: manifest ? manifest.credits : [], emoji: emojiCredit };
 
   unmounted = false;
 
   componentDidMount() {
     if (!manifest) loadAvatars().then(m => !this.unmounted && this.setState({ credits: m.credits }), () => {});
+    if (!emojiCredit) loadEmojiCredit().then(emoji => !this.unmounted && this.setState({ emoji }), () => {});
   }
 
   componentWillUnmount() {
@@ -30,17 +41,28 @@ export class AvatarCredits extends Component {
   }
 
   render() {
-    const { credits } = this.state;
-    if (!credits || credits.length === 0) return null;
+    const { credits, emoji } = this.state;
+    const hasAvatars = credits && credits.length > 0;
+    if (!hasAvatars && !emoji) return null;
     return (
       <div className={`ap-credits ${this.props.className || ""}`}>
-        Avatar art:{" "}
-        {credits.map((credit, i) => (
-          <span key={credit.style}>
-            {i > 0 && ", "}
-            <a href={credit.source} target="_blank" rel="noreferrer">{credit.style}</a> by {credit.artist} ({credit.license})
+        {hasAvatars && (
+          <>
+            Avatar art:{" "}
+            {credits.map((credit, i) => (
+              <span key={credit.style}>
+                {i > 0 && ", "}
+                <a href={credit.source} target="_blank" rel="noreferrer">{credit.style}</a> by {credit.artist} ({credit.license})
+              </span>
+            ))}
+          </>
+        )}
+        {hasAvatars && emoji && " · "}
+        {emoji && (
+          <span>
+            Emoji: <a href={emoji.source} target="_blank" rel="noreferrer">{emoji.name}</a> ({emoji.license.replace("-", " ")})
           </span>
-        ))}
+        )}
       </div>
     );
   }

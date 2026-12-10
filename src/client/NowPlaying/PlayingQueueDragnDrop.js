@@ -1,4 +1,4 @@
-import { IoChevronDown, IoClose, IoMusicalNotes, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
+import { IoChevronDown, IoClose, IoMusicalNotes, IoPlay, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
 import React, { useRef, useState } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
@@ -22,12 +22,14 @@ const reorder = (list, startIndex, endIndex) => {
   return result;
 };
 
+const Played = (ctx, index) => index < ctx.Queue.CurrentSongIndex;
+
 const Playing = (ctx, song) => {
   const curSong = ctx.Queue.CurrentSong;
   return !!curSong && curSong.queueId === song.queueId;
 };
 
-const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot, still }) => {
+const QueueRow = ({ ctx, song, index, playing, isPlaying, played, provided, snapshot, still }) => {
   const adder = song.addedBy && (ctx.users || []).find(u => u.id === song.addedBy);
   const open = () => ctx.openContextMenu(song, "queue");
   const editable = canEditSong(ctx.isHost, ctx.userID, song);
@@ -39,7 +41,7 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot, st
       style={lockToList(provided.draggableProps.style, ".pq-list")}
     >
       <motion.div layout={still.current ? false : "position"} layoutDependency={index} transition={{ type: "spring", damping: 28, stiffness: 320 }}>
-        <div className={`pq-row ${isPlaying ? "pq-current" : ""}`} {...provided.dragHandleProps} onClick={open} onContextMenu={e => e.preventDefault()}>
+        <div className={`pq-row ${isPlaying ? "pq-current" : ""} ${played ? "pq-played" : ""}`} {...provided.dragHandleProps} onClick={open} onContextMenu={e => e.preventDefault()}>
           <div className="pq-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
             {!song.Image && <IoMusicalNotes />}
             {isPlaying && (
@@ -53,6 +55,19 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot, st
           {!adder && isAutoPick(song) && <AutoPick />}
           {adder && (
             <UserAvatar profile className="pq-adder" id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} title={`Added by ${adder.name || "a guest"}`} />
+          )}
+          {ctx.isHost && played && (
+            <button
+              type="button"
+              className="pq-btn pq-play"
+              aria-label={`Play ${song.Name} now`}
+              onClick={e => {
+                e.stopPropagation();
+                ctx.socket.emit("jumpTo", { queueId: song.queueId });
+              }}
+            >
+              <IoPlay />
+            </button>
           )}
           {editable && (
             <button
@@ -85,6 +100,7 @@ const Row = ({ song, index, playing, still }) => (
             index={index}
             playing={playing}
             isPlaying={Playing(ctx, song)}
+            played={Played(ctx, index)}
             provided={provided}
             snapshot={snapshot}
             still={still}
@@ -241,6 +257,7 @@ function App(props) {
                       index={rubric.source.index}
                       playing={props.playing}
                       isPlaying={Playing(ctx, props.queue.Array[rubric.source.index])}
+                      played={Played(ctx, rubric.source.index)}
                       provided={provided}
                       snapshot={snapshot}
                       still={still}

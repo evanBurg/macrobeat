@@ -1,4 +1,4 @@
-import { IoAddCircleOutline, IoDisc, IoListCircle, IoList, IoMic, IoMusicalNote, IoRemoveCircleOutline, IoShareSocial } from "react-icons/io5";
+import { IoAddCircleOutline, IoDisc, IoListCircle, IoList, IoMic, IoMusicalNote, IoPlay, IoRemoveCircleOutline, IoShareSocial } from "react-icons/io5";
 import React, { Component } from "react";
 import { createRoot } from "react-dom/client";
 import Speaker from "./Speaker/Speaker";
@@ -8,6 +8,7 @@ import "./Components/ui.css";
 import { AppContext } from "./AppContext";
 import { createSilentAudioUrl } from "./silence";
 import Dexie from 'dexie';
+import { shareLink, shareTrack } from "./Components/shareLink";
 import TabBar from "./Components/TabBar";
 import MiniPlayer from "./Components/MiniPlayer";
 import { applyAccent, getAccent } from "./Components/accent";
@@ -521,6 +522,18 @@ class App extends Component {
     }
   };
 
+  shareItem = () => ({
+    key: "share",
+    title: "Share",
+    onClick: async () => {
+      const result = await shareTrack(this.state.contextSelection);
+      if (result === "copied") this.showToast({ message: "Link copied" });
+      if (result === "failed") this.showToast({ message: "Could not share that link", type: "error" });
+      this.closeContextMenu();
+    },
+    icon: IoShareSocial
+  });
+
   contextItems = type => {
     type = type.toLowerCase();
     switch (type) {
@@ -583,18 +596,19 @@ class App extends Component {
             onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
             icon: IoListCircle
           },
-          {
-            key: "share",
-            title: "Share",
-            onClick: () => {
-              console.log("Share");
-              this.closeContextMenu();
-            },
-            icon: IoShareSocial
-          }
+          this.shareItem()
         ];
       case "queue":
         return [
+          {
+            key: "playNow",
+            title: "Play now",
+            onClick: () => {
+              this.state.socket.emit("jumpTo", { queueId: this.state.contextSelection.queueId });
+              this.closeContextMenu();
+            },
+            icon: IoPlay
+          },
           {
             key: "next",
             title: "Play next",
@@ -643,15 +657,7 @@ class App extends Component {
             onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
             icon: IoListCircle
           },
-          {
-            key: "share",
-            title: "Share",
-            onClick: () => {
-              console.log("Share");
-              this.closeContextMenu();
-            },
-            icon: IoShareSocial
-          }
+          this.shareItem()
         ];
       case "searchsong":
         return [
@@ -688,15 +694,7 @@ class App extends Component {
             onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
             icon: IoListCircle
           },
-          {
-            key: "share",
-            title: "Share",
-            onClick: () => {
-              console.log("Share");
-              this.closeContextMenu();
-            },
-            icon: IoShareSocial
-          }
+          this.shareItem()
         ];
       case "album":
         return [
@@ -813,6 +811,18 @@ class App extends Component {
     let items = [];
 
     items = this.contextItems(type);
+
+    if (!shareLink(item)) {
+      items = items.filter(entry => entry.key !== "share");
+    }
+
+    if (type === "queue") {
+      const current = this.state.Queue && this.state.Queue.CurrentSong;
+      const isHost = isHostRole(this.state.User && this.state.User.role);
+      if (!isHost || (current && current.queueId === item.queueId)) {
+        items = items.filter(entry => entry.key !== "playNow");
+      }
+    }
 
     // Guests can only take their own songs out of the queue
     if (type === "queue" && !canEditSong(isHostRole(this.state.User && this.state.User.role), this.state.userID, item)) {
