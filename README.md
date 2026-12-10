@@ -75,6 +75,11 @@ Emoji reactions are always on, and guests can paste a YouTube playlist link (up 
 * YoutubeDL - Expose streams for the audio playback
 
 
+## Credits
+
+* App icon: Phosphor Icons (MIT), see [scripts/brand/LICENSE-phosphor.txt](scripts/brand/LICENSE-phosphor.txt)
+
+
 ## Authors
 
 * **Evan Burgess** - *Front End UI/UX and Player Logic* - [evanBurg](https://github.com/evanBurg)
