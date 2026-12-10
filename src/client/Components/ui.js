@@ -71,11 +71,3 @@ export const SegmentedControl = ({ items, selectedItemIndex, onChange }) => (
   </div>
 );
 
-/** `comp` receives `{ data, itemIdx }` like the old gestalt Masonry. */
-export const Masonry = ({ comp: Comp, items }) => (
-  <div className="mb-masonry">
-    {items.map((data, itemIdx) => (
-      <Comp key={itemIdx} data={data} itemIdx={itemIdx} />
-    ))}
-  </div>
-);

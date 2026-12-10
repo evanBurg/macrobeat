@@ -7,11 +7,10 @@ import SongRow from "../Components/SongRow";
 import SkeletonRows from "../Components/SkeletonRows";
 import { UserAvatar } from "../Components/avatar";
 import { groupNights } from "./groupNights";
+import { formatTime } from "../Components/time";
 import "./History.css";
 
 const PAGE = 50;
-
-const time = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 // Fires once when scrolled near, so the next page loads without a button
 const Sentinel = ({ onVisible }) => {
@@ -31,7 +30,7 @@ const Meta = ({ item }) => (
     {item.addedBy && (
       <UserAvatar className="hs-adder" id={item.addedBy.id} name={item.addedBy.name} version={item.addedBy.avatarVersion} size={24} title={`Added by ${item.addedBy.name}`} />
     )}
-    <span className="hs-time">{time(item.startedAt)}</span>
+    <span className="hs-time">{formatTime(item.startedAt)}</span>
   </div>
 );
 

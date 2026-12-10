@@ -1,10 +1,12 @@
 import React from "react";
+import PartyQR from "../Components/PartyQR";
 
-// White card so phone cameras read the QR; the SVG comes from our own server
-export const JoinCard = ({ qrSvg, label, large = false }) => (
+export const JoinCard = ({ url, label, large = false }) => (
   <div className={`sp-join ${large ? "sp-join-large" : ""}`}>
     <div className="sp-join-label">{label}</div>
-    <div className="sp-qr" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+    <div className="sp-qr">
+      <PartyQR url={url} />
+    </div>
   </div>
 );
 

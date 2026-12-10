@@ -1,4 +1,6 @@
 // Online first (by name), then everyone else by most recently seen
+import { formatWhen } from "../Components/time";
+
 export const sortPeople = people =>
   people
     .filter(person => person.name)
@@ -14,8 +16,5 @@ export const lastSeenText = (seconds, now = Date.now()) => {
   const minutes = Math.floor((now / 1000 - seconds) / 60);
   if (minutes < 1) return "Last seen just now";
   if (minutes < 60) return `Last seen ${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Last seen ${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  return `Last seen ${days} ${days === 1 ? "day" : "days"} ago`;
+  return `Last seen ${formatWhen(seconds * 1000, now)}`;
 };

@@ -1,5 +1,5 @@
 import React, { Component } from "react";
-import { IoClose, IoPeople } from "react-icons/io5";
+import { IoClose, IoPeople, IoQrCode } from "react-icons/io5";
 import { Header, Text, Button } from "../Components/WrapperComponents";
 import { TextField } from "../Components/ui";
 import { motion } from "motion/react";
@@ -15,7 +15,7 @@ class Settings extends Component {
   constructor(props, context) {
     super(props, context);
     const { User } = context;
-    this.state = { name: User.user || "", avatar: User.avatarPreset ? { preset: User.avatarPreset } : {}, saving: false, saved: false };
+    this.state = { name: User.user || "", avatar: User.avatarPreset ? { preset: User.avatarPreset } : {}, saving: false, error: "" };
     this.seenUser = User;
   }
 
@@ -23,14 +23,14 @@ class Settings extends Component {
     this.context.socket.on("toast", this.stopSaving);
   }
 
+  // The server answers a save with a fresh init, so a new User while saving means it worked
   componentDidUpdate() {
-    if (this.context.User !== this.seenUser) {
-      this.seenUser = this.context.User;
-      if (this.state.saving) {
-        clearTimeout(this.savingTimer);
-        this.setState({ saving: false, saved: true, avatar: this.context.User.avatarPreset ? { preset: this.context.User.avatarPreset } : {} });
-      }
-    }
+    if (this.context.User === this.seenUser) return;
+    this.seenUser = this.context.User;
+    if (!this.state.saving) return;
+    clearTimeout(this.savingTimer);
+    this.context.notify("Profile saved");
+    this.context.settingsOpen(false);
   }
 
   componentWillUnmount() {
@@ -38,9 +38,10 @@ class Settings extends Component {
     this.context.socket.off("toast", this.stopSaving);
   }
 
-  stopSaving = () => {
+  stopSaving = ({ message, type } = {}) => {
+    if (type === "info") return;
     clearTimeout(this.savingTimer);
-    this.setState({ saving: false });
+    if (this.state.saving) this.setState({ saving: false, error: message || "Couldn't save. Try again" });
   };
 
   save = () => {
@@ -53,7 +54,7 @@ class Settings extends Component {
       username: name,
       ...(avatar.icon ? { icon: avatar.icon } : avatar.preset && avatar.preset !== User.avatarPreset ? { avatarPreset: avatar.preset } : {})
     });
-    this.setState({ saving: true, saved: false });
+    this.setState({ saving: true, error: "" });
     this.savingTimer = setTimeout(this.stopSaving, 8000);
   };
 
@@ -66,7 +67,7 @@ class Settings extends Component {
   render() {
     const ctx = this.context;
     const { User, isHost } = ctx;
-    const { name, avatar, saving, saved } = this.state;
+    const { name, avatar, saving, error } = this.state;
     const preview = avatar.icon || avatar.file;
     const canSave = !!name.trim() && this.changed() && !saving;
 
@@ -86,21 +87,25 @@ class Settings extends Component {
           {isHost ? <HostBadge /> : <Text>Guest</Text>}
         </div>
 
-        {isHost && (
-          <div className="se-group">
+        <div className="se-group">
+          <div className="se-row">
+            <Text className="se-label">Join code</Text>
+            <Button onClick={ctx.openJoinQr}><IoQrCode /> Show QR</Button>
+          </div>
+          {isHost && (
             <div className="se-row">
               <Text className="se-label">People</Text>
               <Button onClick={ctx.openPeople}><IoPeople /> Manage</Button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="se-title">Edit profile</div>
         <div className="se-group se-edit">
-          <TextField id="se-name" accessibilityLabel="Display name" placeholder="Display name" value={name} onChange={e => this.setState({ name: e.value, saved: false })} onKeyDown={e => e.key === "Enter" && this.save()} />
-          <AvatarPicker value={avatar} onChange={avatar => this.setState({ avatar, saved: false })} />
+          <TextField id="se-name" accessibilityLabel="Display name" placeholder="Display name" value={name} onChange={e => this.setState({ name: e.value, error: "" })} onKeyDown={e => e.key === "Enter" && this.save()} />
+          <AvatarPicker value={avatar} onChange={avatar => this.setState({ avatar, error: "" })} />
           <div className="se-save">
-            {saved && !this.changed() && <span className="se-saved" role="status">Saved</span>}
+            {error && <span className="se-error" role="alert">{error}</span>}
             <Button primary disabled={!canSave} onClick={this.save}>{saving ? "Saving..." : "Save"}</Button>
           </div>
         </div>

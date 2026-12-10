@@ -32,6 +32,7 @@ import { canEditSong, isHostRole } from "./Components/permissions";
 import PlayingQueue from "./NowPlaying/PlayingQueueDragnDrop";
 import ScrollToTop from "./Components/ScrollToTop";
 import Settings from "./Settings/Settings";
+import JoinQr from "./Party/JoinQr";
 
 //"./View Models/YouTubeSearch.json"
 
@@ -107,6 +108,7 @@ class App extends Component {
       users: [],
       speakers: [],
       peopleOpen: false,
+      joinQrOpen: false,
       userID: null,
       kicked: false,
       status: "idle",
@@ -669,6 +671,8 @@ class App extends Component {
 
   setPeopleOpen = peopleOpen => this.setState({ peopleOpen });
 
+  setJoinQrOpen = joinQrOpen => this.setState({ joinQrOpen });
+
   setSettingsState = state => {
     this.setState({ settingsOpen: state });
   };
@@ -728,9 +732,11 @@ class App extends Component {
       openQueue: this.openQueue,
       isHost: isHostRole(User && User.role),
       openPeople: () => this.setPeopleOpen(true),
+      openJoinQr: () => this.setJoinQrOpen(true),
       speakers,
       socket: this.state.socket,
       settingsOpen: this.setSettingsState,
+      notify: message => this.showToast({ message }),
       sources,
       userID,
       users,
@@ -827,6 +833,7 @@ class App extends Component {
           <AnimatePresence>
             {this.state.settingsOpen && <Settings key="settings" />}
             {peopleOpen && <People key="people" close={() => this.setPeopleOpen(false)} />}
+            {this.state.joinQrOpen && <JoinQr key="joinqr" close={() => this.setJoinQrOpen(false)} />}
             {this.state.firstLoginOpen && <NewUser key="welcom" />}
           </AnimatePresence>
         </AppContext.Provider>

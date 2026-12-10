@@ -18,12 +18,16 @@ describe("sortPeople", () => {
 });
 
 describe("lastSeenText", () => {
-  const now = 1_000_000 * 1000;
-  it("describes recent and old visits", () => {
-    expect(lastSeenText(1_000_000 - 10, now)).toBe("Last seen just now");
-    expect(lastSeenText(1_000_000 - 5 * 60, now)).toBe("Last seen 5 min ago");
-    expect(lastSeenText(1_000_000 - 3 * 3600, now)).toBe("Last seen 3 h ago");
-    expect(lastSeenText(1_000_000 - 86400, now)).toBe("Last seen 1 day ago");
+  const now = new Date(2026, 11, 9, 22, 0).getTime();
+  const ago = seconds => now / 1000 - seconds;
+  it("counts minutes for recent visits", () => {
+    expect(lastSeenText(ago(10), now)).toBe("Last seen just now");
+    expect(lastSeenText(ago(5 * 60), now)).toBe("Last seen 5 min ago");
+  });
+
+  it("switches to local clock times after an hour", () => {
+    expect(lastSeenText(ago(3600), now)).toMatch(/^Last seen Today 9:00\sPM$/);
+    expect(lastSeenText(new Date(2026, 11, 8, 23, 5).getTime() / 1000, now)).toMatch(/^Last seen Yesterday 11:05\sPM$/);
   });
 
   it("handles a missing timestamp", () => {

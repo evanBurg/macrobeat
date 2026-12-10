@@ -1,31 +1,34 @@
 import React, { useContext } from "react";
 import { AppContext } from "../AppContext";
 import { UserAvatar } from "../Components/avatar";
-import { IoChevronForward } from "react-icons/io5";
+import { IoChevronForward, IoQrCode } from "react-icons/io5";
 
 // Everyone connected right now, with how much they've queued if the stats know
 const Presence = ({ contributors }) => {
-  const { users, userID, isHost, openPeople } = useContext(AppContext);
+  const { users, userID, isHost, openPeople, openJoinQr } = useContext(AppContext);
   if (!users || users.length === 0) return null;
 
   const plays = new Map((contributors || []).map(c => [c.user.id, c.plays]));
 
   return (
     <section className="hm-section">
-      {isHost ? (
-        <button type="button" className="hm-head hm-head-link" aria-label="Who's here. Manage people" onClick={openPeople}>
-          <h2>Who's here</h2>
-          <span className="hm-head-end">
+      <div className="hm-head">
+        {isHost ? (
+          <button type="button" className="hm-head-link" aria-label="Who's here. Manage people" onClick={openPeople}>
+            <h2>Who's here</h2>
             <span className="hm-count">{users.length}</span>
-            <IoChevronForward />
-          </span>
+            <IoChevronForward className="hm-head-chev" />
+          </button>
+        ) : (
+          <div className="hm-head-link">
+            <h2>Who's here</h2>
+            <span className="hm-count">{users.length}</span>
+          </div>
+        )}
+        <button type="button" className="hm-qr" aria-label="Show join QR code" onClick={openJoinQr}>
+          <IoQrCode /> Invite
         </button>
-      ) : (
-        <div className="hm-head">
-          <h2>Who's here</h2>
-          <span className="hm-count">{users.length}</span>
-        </div>
-      )}
+      </div>
       <div className="hm-strip">
         {users.map(user => (
           <div className="hm-person" key={user.id}>

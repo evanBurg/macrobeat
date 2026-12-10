@@ -14,7 +14,6 @@
 .mb-segmented { display: flex; background: var(--fill-1); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 4px; margin: 0 var(--space-4); }
 .mb-segmented-item { flex: 1; display: flex; justify-content: center; align-items: center; min-height: 36px; border: 0; background: transparent; border-radius: var(--radius-pill); padding: 4px 8px; color: var(--text-3); font-size: var(--fs-md); font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s; }
 .mb-segmented-item.selected { background: var(--accent); color: var(--on-accent); }
-.mb-masonry { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11em, 46%), 1fr)); justify-items: center; width: 100%; }
 .mb-label { font-size: var(--fs-xs); color: var(--text-3); }
 
 .mb-toast { position: fixed; top: calc(var(--space-3) + env(safe-area-inset-top, 0px)); left: var(--space-3); right: var(--space-3); z-index: 60; max-width: 520px; margin: 0 auto; padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); background: var(--surface-3); border: 1px solid var(--line); box-shadow: var(--shadow-1), inset 3px 0 0 var(--accent); color: var(--text); font-size: var(--fs-md); font-weight: 600; cursor: pointer; }
@@ -30,12 +29,5 @@
 .mb-empty-title { font-size: var(--fs-lg); font-weight: 700; color: var(--text-2); }
 .mb-empty-hint { font-size: var(--fs-sm); }
 
-.mb-tile { position: relative; flex: none; display: flex; align-items: flex-end; box-sizing: border-box; height: 10em; width: 10em; margin: var(--space-3); padding: var(--space-3); border-radius: var(--radius-l); overflow: hidden; background: var(--surface-2) center / cover no-repeat; box-shadow: var(--shadow-1); cursor: pointer; }
-.mb-tile::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(8, 9, 14, 0.85)); }
-.mb-tile-name { position: relative; margin: 0; font-size: var(--fs-md); line-height: 1.2; color: var(--text); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word; }
-.mb-tile-wide { width: 20em; max-width: calc(100% - 2 * var(--space-3)); }
-.mb-tile-skinny { width: 8em; }
-.mb-tile-tall { height: 14em; }
-.mb-tile-grid { display: flex; justify-content: center; width: 100%; }
 .mb-input-invalid { border-color: var(--danger); }
 .mb-button:disabled { opacity: 0.6; cursor: default; }

@@ -13,7 +13,7 @@ export const Art = ({ image, className = "" }) => (
 );
 
 // Tap or long-press opens the context menu; swipe right adds to the queue and left plays next
-const SongRow = ({ song, type, subtitle, trailing, swipe = true, quickAdd = true, onTap }) => {
+const SongRow = ({ song, type, subtitle, trailing, number, swipe = true, quickAdd = true, onTap }) => {
   const ctx = useContext(AppContext);
   const [added, setAdded] = useState(false);
   const timer = useRef(null);
@@ -33,7 +33,7 @@ const SongRow = ({ song, type, subtitle, trailing, swipe = true, quickAdd = true
   return (
     <SwipeRow {...(swipe ? rowActions(ctx, song) : {})} onTap={onTap || open} onLongPress={open}>
       <div className="sr">
-        <Art image={song.Image} />
+        {number ? <span className="sr-num">{number}</span> : <Art image={song.Image} />}
         <div className="sr-info">
           <div className="sr-name">{song.Name}</div>
           <div className="sr-sub">{subtitle ?? artistLine(song)}</div>

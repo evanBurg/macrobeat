@@ -9,3 +9,4 @@
 .sr-skeleton .sr-art { background: none; }
 .sr-line { height: 14px; margin: 4px 0; }
 .sr-line-sub { height: 11px; }
+.sr-num { flex: none; width: 28px; text-align: center; font-size: var(--fs-md); font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }

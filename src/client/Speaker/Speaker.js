@@ -5,7 +5,6 @@ import { DEFAULT_ACCENT, applyAccent, getAccent } from "../Components/accent";
 import { UserAvatar } from "../Components/avatar";
 import { artistLine, albumLine } from "../Components/songText";
 import { Backdrop, Stage } from "../Components/Stage";
-import Equalizer from "../Components/Equalizer";
 import Marquee from "../Components/Marquee";
 import WaveScrubber from "../Components/WaveScrubber";
 import { JoinCard, JoinUrl } from "./JoinCard";
@@ -217,22 +216,24 @@ class Speaker extends Component {
       <div className="sp-now">
         <div className="sp-stage-wrap">
           <Stage image={song.Image} spinning={durationMs > 0 && playing} />
+          {this.props.tv && this.renderControls()}
         </div>
         <div className="sp-details">
-          <div className="sp-label"><Equalizer active={playing} size={22} /> Now playing</div>
+          <div className="sp-label">
+            Now playing
+            {adder && (
+              <span className="sp-chip">
+                <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size="calc(var(--u) * 2.2)" className="sp-ua" />
+                Added by {adder.name || "a guest"}
+              </span>
+            )}
+          </div>
           <Marquee className="sp-song">{song.Name || "Unknown track"}</Marquee>
           {artistLine(song) && <Marquee className="sp-artist">{artistLine(song)}</Marquee>}
           {albumLine(song) && <Marquee className="sp-album">{albumLine(song)}</Marquee>}
-          {adder && (
-            <div className="sp-chip">
-              <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size="calc(var(--u) * 2.8)" className="sp-ua" />
-              <span>Added by {adder.name || "a guest"}</span>
-            </div>
-          )}
           <div className="sp-wave">
             <WaveScrubber seed={song.queueId || song.ID || song.Name} position={this.position()} duration={durationMs / 1000} ticking={this.state.status === "playing"} onSeek={() => {}} />
           </div>
-          {this.props.tv && this.renderControls()}
         </div>
       </div>
     );
@@ -245,7 +246,7 @@ class Speaker extends Component {
       <aside className="sp-side">
         {tv && party && (
           <>
-            <JoinCard qrSvg={party.qrSvg} label="Scan to add songs" />
+            <JoinCard url={party.joinUrl} label="Scan to add songs" />
             <JoinUrl url={party.joinUrl} />
           </>
         )}
@@ -264,7 +265,7 @@ class Speaker extends Component {
         <h1 className="sp-hero-name">{party?.name || "Macrobeat"}</h1>
         {party && (
           <>
-            <JoinCard qrSvg={party.qrSvg} label="Scan to start the party" large />
+            <JoinCard url={party.joinUrl} label="Scan to start the party" large />
             <JoinUrl url={party.joinUrl} large />
           </>
         )}
@@ -277,7 +278,7 @@ class Speaker extends Component {
     const { party } = this.state;
     return (
       <div className="sp-qr-full" onClick={() => this.setState({ qrOpen: false })}>
-        <JoinCard qrSvg={party.qrSvg} label="Scan to add songs" large />
+        <JoinCard url={party.joinUrl} label="Scan to add songs" large />
         <JoinUrl url={party.joinUrl} large />
       </div>
     );

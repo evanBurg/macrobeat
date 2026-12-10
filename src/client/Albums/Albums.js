@@ -1,63 +1,56 @@
 import React, { Component } from "react";
 import { IoDisc } from "react-icons/io5";
-import { Masonry, SearchField, Box } from "../Components/ui";
-import { Page, Row } from "../Components/Page";
+import { Page } from "../Components/Page";
 import { AppContext } from "../AppContext";
-import { StandaloneItem } from "../Components/ItemGroup";
-import Loader from "../Components/Loader";
 import Empty from "../Components/Empty";
-const TallItem = props => <StandaloneItem {...props} type="album" wide />;
+import { Tools } from "../Library/Tools";
+import { AlbumTile, TileSkeletons } from "../Library/Tiles";
+import { ALBUM_SORTS, plural, sortAlbums } from "../Library/libraryTools";
+import "../Library/library.css";
+
+// Songs with no album end up under "Unknown", which isn't worth a tile
+const real = album => album.Name && album.Name.trim().toLowerCase() !== "unknown";
 
 class Albums extends Component {
-  constructor(props) {
-    super(props);
+  state = { search: "", sort: "recent" };
 
-    this.state = {
-      search: ""
-    };
-  }
-
-  getBody = context => {
+  getBody = (context, albums) => {
     const { search } = this.state;
-    const albums = context.Library ? context.Library.Albums : {};
-    const names = Object.keys(albums).filter(name => name.toLowerCase().includes(search.toLowerCase()));
 
-    if (names.length === 0) {
-      return <Empty icon={IoDisc} title={search ? "No matching albums" : "No albums yet"} hint={search ? "" : "Songs you add to the library show up here"} />;
+    if (albums.length === 0) {
+      return <Empty icon={IoDisc} title={search ? "No matching albums" : "No albums yet"} hint={search ? "Try a different title or artist" : "Songs with album details show up here"} />;
     }
 
-    return <Masonry comp={TallItem} items={names.map(name => albums[name])} />;
-  }
+    return (
+      <div className="lb-grid lb-grid-albums">
+        {albums.map(album => <AlbumTile key={album.Name} album={album} onOpen={context.openCollection} />)}
+      </div>
+    );
+  };
 
   render() {
     const { embedded } = this.props;
+    const { search, sort } = this.state;
+    const needle = search.trim().toLowerCase();
 
     return (
       <AppContext.Consumer>
         {context => {
+          const waiting = context.loading || !context.Library;
+          const all = waiting ? [] : Object.values(context.Library.Albums).filter(real);
+          const albums = sortAlbums(all.filter(album => album.Name.toLowerCase().includes(needle) || String(album.Artist).toLowerCase().includes(needle)), sort);
           const body = (
             <>
-              <Row>
-                <Box
-                  alignItems="center"
-                  justifyContent="center"
-                  display="flex"
-                  flex="grow"
-                  paddingY={3}
-                  paddingX={5}
-                >
-                  <SearchField
-                    accessibilityLabel="Search albums"
-                    id="searchField"
-                    onChange={({ value }) => this.setState({ search: value })}
-                    placeholder="Search albums.."
-                    value={this.state.search}
-                  />
-                </Box>
-              </Row>
-              <Row style={{ justifyContent: "center", alignItems: "center" }}>
-                {context.loading ? <Box padding={6}><Loader /></Box> : this.getBody(context)}
-              </Row>
+              <Tools
+                label="albums"
+                search={search}
+                onSearch={search => this.setState({ search })}
+                options={ALBUM_SORTS}
+                sort={sort}
+                onSort={sort => this.setState({ sort })}
+                summary={waiting ? "" : plural(all.length, "album")}
+              />
+              {waiting ? <div className="lb-grid lb-grid-albums"><TileSkeletons count={8} /></div> : this.getBody(context, albums)}
             </>
           );
 

@@ -1,33 +1,49 @@
 import React, { Component } from "react";
 import { IoMic } from "react-icons/io5";
-import { Masonry, SearchField, Box } from "../Components/ui";
-import { Page, Row } from "../Components/Page";
+import { Page } from "../Components/Page";
 import { AppContext } from "../AppContext";
-import { StandaloneItem } from "../Components/ItemGroup";
-import Loader from "../Components/Loader";
 import Empty from "../Components/Empty";
-const TallItem = props => <StandaloneItem {...props} type="artist" tall skinny />;
+import { Tools } from "../Library/Tools";
+import { ArtistTile, TileSkeletons } from "../Library/Tiles";
+import { ARTIST_SORTS, plural, sortArtists } from "../Library/libraryTools";
+import "../Library/library.css";
 
 class Artists extends Component {
-  constructor(props) {
-    super(props);
+  state = { search: "", sort: null, plays: new Map() };
 
-    this.state = {
-      search: ""
-    };
+  unmounted = false;
+
+  componentDidMount() {
+    fetch("/api/stats")
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(`Stats ${res.status}`))))
+      .then(stats => !this.unmounted && this.setState({ plays: new Map((stats.topArtists || []).map(artist => [artist.name, artist.plays])) }))
+      .catch(() => {});
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
   }
 
   getBody = context => {
-    const { search } = this.state;
-    const artists = context.Library ? context.Library.Artists : {};
-    const names = Object.keys(artists).filter(name => name.toLowerCase().includes(search.toLowerCase()));
+    const { search, plays } = this.state;
+    const sort = this.sort();
+    const all = Object.values(context.Library ? context.Library.Artists : {});
+    const artists = sortArtists(all.filter(artist => artist.Name.toLowerCase().includes(search.trim().toLowerCase())), sort, plays);
 
-    if (names.length === 0) {
-      return <Empty icon={IoMic} title={search ? "No matching artists" : "No artists yet"} hint={search ? "" : "Songs you add to the library show up here"} />;
+    if (artists.length === 0) {
+      return <Empty icon={IoMic} title={search ? "No matching artists" : "No artists yet"} hint={search ? "Try a different name" : "Songs you add to the library show up here"} />;
     }
 
-    return <Masonry comp={TallItem} items={names.map(name => artists[name])} />;
-  }
+    return (
+      <div className="lb-grid">
+        {artists.map(artist => <ArtistTile key={artist.Name} artist={artist} onOpen={context.openCollection} />)}
+      </div>
+    );
+  };
+
+  hasPlays = () => [...this.state.plays.values()].some(count => count > 0);
+
+  sort = () => this.state.sort || (this.hasPlays() ? "plays" : "az");
 
   render() {
     const { embedded } = this.props;
@@ -35,29 +51,20 @@ class Artists extends Component {
     return (
       <AppContext.Consumer>
         {context => {
+          const waiting = context.loading || !context.Library;
+          const count = waiting ? 0 : Object.keys(context.Library.Artists).length;
           const body = (
             <>
-              <Row>
-                <Box
-                  alignItems="center"
-                  justifyContent="center"
-                  display="flex"
-                  flex="grow"
-                  paddingY={3}
-                  paddingX={5}
-                >
-                  <SearchField
-                    accessibilityLabel="Search artists"
-                    id="searchField"
-                    onChange={({ value }) => this.setState({ search: value })}
-                    placeholder="Search artists.."
-                    value={this.state.search}
-                  />
-                </Box>
-              </Row>
-              <Row style={{ justifyContent: "center", alignItems: "center" }}>
-                {context.loading ? <Box padding={6}><Loader /></Box> : this.getBody(context)}
-              </Row>
+              <Tools
+                label="artists"
+                search={this.state.search}
+                onSearch={search => this.setState({ search })}
+                options={this.hasPlays() ? ARTIST_SORTS : ARTIST_SORTS.filter(option => option.key === "az")}
+                sort={this.sort()}
+                onSort={sort => this.setState({ sort })}
+                summary={waiting ? "" : plural(count, "artist")}
+              />
+              {waiting ? <div className="lb-grid"><TileSkeletons round /></div> : this.getBody(context)}
             </>
           );
 

@@ -1,0 +1,7 @@
+.jq { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: calc(var(--space-6) + env(safe-area-inset-top, 0px)) var(--space-4) calc(var(--space-6) + var(--safe-b)); background: radial-gradient(120% 50% at 50% 0%, rgba(var(--accent-rgb), 0.28), transparent 70%), var(--bg); }
+.jq-body { width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; }
+.jq-title { font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.02em; }
+.jq-hint { margin-top: calc(var(--space-2) * -1); font-size: var(--fs-md); color: var(--text-3); }
+.jq-code { width: min(100%, 300px); margin: var(--space-3) 0; }
+.jq-url { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: var(--fs-lg); font-weight: 700; word-break: break-all; }
+.jq-wait { min-height: 120px; display: flex; align-items: center; color: var(--text-3); }

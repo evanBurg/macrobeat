@@ -8,12 +8,12 @@ const luminance = ([r, g, b]) => {
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 };
 
-const contrast = (a, b) => {
+export const contrast = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
 
-const toHsl = ([r, g, b]) => {
+export const toHsl = ([r, g, b]) => {
   r /= 255; g /= 255; b /= 255;
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
@@ -28,7 +28,7 @@ const toHsl = ([r, g, b]) => {
   return [(h * 60 + 360) % 360, s, l];
 };
 
-const fromHsl = (h, s, l) => {
+export const fromHsl = (h, s, l) => {
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
   const m = l - c / 2;

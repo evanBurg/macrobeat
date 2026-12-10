@@ -1,11 +1,22 @@
-import { IoChevronBack, IoEllipsisHorizontal, IoList } from "react-icons/io5";
+import { IoChevronBack, IoEllipsisHorizontal, IoMusicalNotes } from "react-icons/io5";
 import React, { Component } from "react";
 import { AppContext } from "../AppContext";
 import Loader from "./Loader";
 import { motion } from "motion/react";
 import { Header } from "../Components/WrapperComponents";
 import SongRow from "./SongRow";
+import CollectionActions from "./CollectionActions";
+import { albumLine } from "./songText";
+import { formatDuration, formatLength, plural, totalSeconds } from "../Library/libraryTools";
 import "./collection.css";
+
+const statsLine = (item, type) => {
+  const songs = item.Songs;
+  const albums = type === "artist" ? Object.keys(item.Albums).filter(name => name.toLowerCase() !== "unknown").length : 0;
+  return [plural(songs.length, "song"), albums > 0 && plural(albums, "album"), formatDuration(totalSeconds(songs))].filter(Boolean).join(" · ");
+};
+
+const rowSubtitle = (song, type) => (type === "album" ? formatLength(song.Length) : [albumLine(song), formatLength(song.Length)].filter(Boolean).join(" · "));
 
 class CollectionView extends Component {
   constructor(props) {
@@ -80,11 +91,8 @@ class CollectionView extends Component {
       return <React.Fragment />;
     }
 
-    let sub = item.Artist;
-
-    if (type === "artist") sub = "";
-
     const image = this.state.image || item.Image;
+    const sub = type === "album" ? item.Artist : "";
 
     return (
       <AppContext.Consumer>
@@ -118,15 +126,20 @@ class CollectionView extends Component {
                     style={{ backgroundImage: `url("${image}")` }}
                     key={image}
                   />
-                  <Header className="cv-name">{item.Name}</Header>
-                  {sub && <div className="cv-sub">{sub}</div>}
-                  <button type="button" className="mb-button mb-button-primary cv-add" onClick={() => context.Queue && context.Queue.AddSongsToQueue(item.Songs)}>
-                    <IoList /> Add all to queue
-                  </button>
+                  <div className="cv-meta">
+                    <div className="cv-kind">{type === "artist" ? "Artist" : "Album"}</div>
+                    <Header className="cv-name">{item.Name}</Header>
+                    {sub && <div className="cv-sub">{sub}</div>}
+                    <div className="cv-stats">{statsLine(item, type)}</div>
+                    <CollectionActions songs={item.Songs} queue={context.Queue} notify={context.notify} />
+                  </div>
                 </div>
                 <div className="cv-songs">
+                  {item.Songs.length === 0 && (
+                    <div className="cv-empty"><IoMusicalNotes /> No songs left here</div>
+                  )}
                   {item.Songs.map((song, index) => (
-                    <SongRow key={index} song={song} type="song" />
+                    <SongRow key={index} song={song} type="song" number={type === "album" ? index + 1 : undefined} subtitle={rowSubtitle(song, type)} />
                   ))}
                 </div>
               </div>
