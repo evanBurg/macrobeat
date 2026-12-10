@@ -17,12 +17,43 @@ export class SpeakerClient {
     this.blocked = false;
     this.started = false;
     this.timer = null;
+    this.volume = 100;
+    this.ctx = null;
+    this.gain = null;
+  }
+
+  // iOS Safari ignores audio.volume, so route through a GainNode when Web Audio exists
+  setupGain() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || this.ctx) return;
+    try {
+      this.ctx = new Ctx();
+      this.gain = this.ctx.createGain();
+      this.ctx.createMediaElementSource(this.audio).connect(this.gain);
+      this.gain.connect(this.ctx.destination);
+    } catch (err) {
+      this.ctx = null;
+      this.gain = null;
+    }
+  }
+
+  applyVolume(level) {
+    this.volume = Math.max(0, Math.min(100, Number(level) || 0));
+    const v = this.volume / 100;
+    if (this.gain) {
+      this.gain.gain.value = v;
+      this.audio.volume = 1;
+    } else {
+      this.audio.volume = v;
+    }
   }
 
   start() {
     if (this.started) return;
     this.started = true;
     const { socket, audio } = this;
+    this.setupGain();
+    this.applyVolume(this.volume);
 
     const register = () => socket.emit("speaker:register", { name: this.name });
     socket.on("connect", register);
@@ -30,6 +61,7 @@ export class SpeakerClient {
 
     socket.on("speaker:load", ({ url, queueId, positionMs = 0, autoplay = true }) => {
       this.queueId = queueId;
+      this.applyVolume(this.volume);
       audio.src = url;
       const onMeta = () => {
         if (positionMs > 0) audio.currentTime = positionMs / 1000;
@@ -43,9 +75,7 @@ export class SpeakerClient {
     socket.on("speaker:seek", ({ positionMs }) => {
       audio.currentTime = positionMs / 1000;
     });
-    socket.on("speaker:volume", ({ level }) => {
-      audio.volume = Math.max(0, Math.min(1, level / 100));
-    });
+    socket.on("speaker:volume", ({ level }) => this.applyVolume(level));
 
     audio.addEventListener("ended", () => socket.emit("speaker:ended", { queueId: this.queueId }));
     audio.addEventListener("error", () =>
@@ -66,6 +96,7 @@ export class SpeakerClient {
 
   async play() {
     try {
+      if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
       await this.audio.play();
       this.setBlocked(false);
     } catch (err) {

@@ -1,11 +1,12 @@
-import { IoChevronDown, IoRepeat, IoShuffle } from "react-icons/io5";
-import React, { useState } from "react";
-import { FixedSizeList as List, areEqual } from "react-window";
+import { IoChevronDown, IoClose, IoMusicalNotes, IoReorderTwo, IoRepeat, IoShuffle } from "react-icons/io5";
+import React, { useEffect, useState } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
-import { Song } from "../Components/CollectionView";
-import Text from "../Components/WrapperComponents";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
+import { avatarUrl } from "../Components/avatar";
+import { DEFAULT_ACCENT, getAccent } from "../Components/accent";
+import Equalizer from "../Components/Equalizer";
+import "./PlayingQueue.css";
 
 const reorder = (list, startIndex, endIndex) => {
   const result = Array.from(list);
@@ -13,63 +14,6 @@ const reorder = (list, startIndex, endIndex) => {
   result.splice(endIndex, 0, removed);
 
   return result;
-};
-
-const styles = {
-  container: {
-    zIndex: 29,
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
-    position: "fixed",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0
-  },
-  innerContainer: {
-    zIndex: 29,
-    display: "flex",
-    flexDirection: "column",
-    backgroundColor: "#fff",
-    justifyContent: "flex-start",
-    alignItems: "flex-start",
-    position: "fixed",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderTopLeftRadius: 15,
-    borderTopRightRadius: 15,
-    height: "60vh"
-  },
-  headerContainer: {
-    display: "flex",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: "100%",
-    background: "#efefef",
-    borderTopLeftRadius: 15,
-    borderTopRightRadius: 15,
-    paddingTop: 4,
-    paddingBottom: 4
-  },
-  headerIcons: {
-    display: "flex",
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center"
-  },
-  headerText: {
-    fontSize: "1.6em",
-    fontWeight: "500",
-    padding: "1.3rem"
-  },
-  headerIcon: {
-    padding: "1.3rem"
-  },
-  songWrapper: {
-    width: "100%",
-    padding: 4
-  }
 };
 
 const container = {
@@ -98,44 +42,87 @@ const inner = {
 
 const Playing = (ctx, song) => {
   const curSong = ctx.Queue.CurrentSong;
-  return curSong.queueId === song.queueId;
+  return !!curSong && curSong.queueId === song.queueId;
 };
 
-const Row = React.memo(({ data: songs, index, style }) => {
-  const song = songs[index];
+const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) => {
+  const adder = song.addedBy && (ctx.users || []).find(u => u.id === song.addedBy);
   return (
-    <AppContext.Consumer key={song.queueId}>
-      {ctx => (
-        <Draggable
-          draggableId={song.queueId}
-          index={index}
-          style={style}
-          key={song.queueId}
-        >
-          {(provided, snapshot) => (
-            <div
-              style={{ ...styles.songWrapper, margin: 0, ...style }}
-              ref={provided.innerRef}
-              {...provided.draggableProps}
-              {...provided.dragHandleProps}
-            >
-              <Song
-                song={song}
-                playing={Playing(ctx, song)}
-                index={index}
-                type="queue"
-                isDragging={snapshot.isDragging}
-                isGroupedOver={Boolean(snapshot.combineTargetFor)}
-              />
-            </div>
-          )}
-        </Draggable>
+    <div
+      className={`pq-row ${isPlaying ? "pq-current" : ""} ${snapshot.isDragging ? "pq-dragging" : ""}`}
+      ref={provided.innerRef}
+      {...provided.draggableProps}
+      {...provided.dragHandleProps}
+      onClick={e => {
+        e.stopPropagation();
+        ctx.openContextMenu(song, "queue");
+      }}
+    >
+      <div className="pq-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
+        {!song.Image && <IoMusicalNotes />}
+        {isPlaying && (
+          <div className="pq-art-eq"><Equalizer active={playing} size={16} /></div>
+        )}
+      </div>
+      <div className="pq-info">
+        <div className="pq-name">{song.Name}</div>
+        <div className="pq-artist">{song.Artist}</div>
+      </div>
+      {adder && (
+        <img className="pq-adder" src={avatarUrl(adder.id, adder.avatarVersion)} alt={`Added by ${adder.name || adder.user || "a guest"}`} title={`Added by ${adder.name || adder.user || "a guest"}`} />
       )}
-    </AppContext.Consumer>
+      <button
+        type="button"
+        className="pq-btn"
+        aria-label={`Remove ${song.Name}`}
+        onClick={e => {
+          e.stopPropagation();
+          ctx.Queue.RemoveFromQueue(song);
+        }}
+        onMouseDown={e => e.stopPropagation()}
+        onTouchStart={e => e.stopPropagation()}
+        onKeyDown={e => e.stopPropagation()}
+      >
+        <IoClose />
+      </button>
+      <IoReorderTwo className="pq-handle" aria-hidden="true" />
+    </div>
   );
-}, areEqual);
+};
+
+const Row = ({ song, index, playing }) => (
+  <AppContext.Consumer>
+    {ctx => (
+      <Draggable draggableId={song.queueId} index={index}>
+        {(provided, snapshot) => (
+          <QueueRow
+            ctx={ctx}
+            song={song}
+            index={index}
+            playing={playing}
+            isPlaying={Playing(ctx, song)}
+            provided={provided}
+            snapshot={snapshot}
+          />
+        )}
+      </Draggable>
+    )}
+  </AppContext.Consumer>
+);
 
 function App(props) {
+  const [accent, setAccent] = useState(DEFAULT_ACCENT);
+  const current = props.queue && props.queue.CurrentSong;
+  const image = current ? current.Image : "";
+
+  useEffect(() => {
+    let live = true;
+    getAccent(image).then(a => live && setAccent(a));
+    return () => {
+      live = false;
+    };
+  }, [image]);
+
   function onDragEnd(result) {
     if (!result.destination) {
       return;
@@ -152,17 +139,24 @@ function App(props) {
     props.reorderQueue(newSongs);
   }
 
+  const style = {
+    "--accent": accent.color,
+    "--accent-rgb": accent.rgb.join(", "),
+    "--on-accent": accent.text
+  };
+
   return (
     <motion.div
       onClick={props.close}
-      style={styles.container}
+      className="pq-overlay"
       variants={container}
       initial="hidden"
       animate="visible"
       exit="hidden"
     >
       <motion.div
-        style={styles.innerContainer}
+        className="pq-sheet"
+        style={style}
         variants={inner}
         onClick={e => e.stopPropagation()}
         initial="hidden"
@@ -174,51 +168,57 @@ function App(props) {
       >
         <AppContext.Consumer>
           {ctx => (
-            <div style={styles.headerContainer} onClick={props.close}>
-              <Text style={styles.headerText}>Up Next</Text>
-              <div style={styles.headerIcons}>
-                <div style={styles.headerIcon}>
-                  <IoRepeat fontSize="1.7em"  onClick={(e) => {
+            <div className="pq-header" onClick={props.close}>
+              <div className="pq-grabber" />
+              <div className="pq-title">Up Next</div>
+              <div className="pq-header-icons">
+                <button
+                  type="button"
+                  className={`pq-btn ${ctx.repeatState ? "pq-on" : ""}`}
+                  aria-label="Repeat"
+                  onClick={e => {
                     e.stopPropagation();
-                    ctx.socket.emit('repeat')
-                  }} color={ctx.repeatState === false ? "#9a9a9a" : ctx.repeatState === "queue" ? "black" : "#4174d0"} />
-                </div>
-                <div style={styles.headerIcon}>
-                  <IoShuffle fontSize="1.7em" onClick={(e) => {
+                    ctx.socket.emit("repeat");
+                  }}
+                >
+                  <IoRepeat />
+                  {ctx.repeatState === "song" && <span className="pq-badge">1</span>}
+                </button>
+                <button
+                  type="button"
+                  className="pq-btn"
+                  aria-label="Shuffle"
+                  onClick={e => {
                     e.stopPropagation();
-                    ctx.socket.emit('shuffle')
-                  }} color="black" />
-                </div>
-                <div style={styles.headerIcon}>
-                  <IoChevronDown fontSize="1.7em" color="black" />
-                </div>
+                    ctx.socket.emit("shuffle");
+                  }}
+                >
+                  <IoShuffle />
+                </button>
+                <button type="button" className="pq-btn" aria-label="Close queue">
+                  <IoChevronDown />
+                </button>
               </div>
             </div>
           )}
         </AppContext.Consumer>
-        <div style={{ width: '100%' }}>
+        <div className="pq-list">
           <DragDropContext onDragEnd={onDragEnd}>
             <Droppable
               droppableId="droppable"
               mode="list"
               renderClone={(provided, snapshot, rubric) => (
-                <AppContext.Consumer key={props.queue.Array[rubric.source.index].queueId}>
+                <AppContext.Consumer>
                   {ctx => (
-                    <div
-                      style={styles.songWrapper}
-                      ref={provided.innerRef}
-                      {...provided.draggableProps}
-                      {...provided.dragHandleProps}
-                    >
-                      <Song
-                        song={props.queue.Array[rubric.source.index]}
-                        style={{ margin: 0 }}
-                        type="queue"
-                        isDragging={snapshot.isDragging}
-                        index={rubric.source.index}
-                        playing={Playing(ctx, props.queue.Array[rubric.source.index])}
-                      />
-                    </div>
+                    <QueueRow
+                      ctx={ctx}
+                      song={props.queue.Array[rubric.source.index]}
+                      index={rubric.source.index}
+                      playing={props.playing}
+                      isPlaying={Playing(ctx, props.queue.Array[rubric.source.index])}
+                      provided={provided}
+                      snapshot={snapshot}
+                    />
                   )}
                 </AppContext.Consumer>
               )}
@@ -226,25 +226,13 @@ function App(props) {
               {droppableProvided => (
                 <AppContext.Consumer>
                   {ctx => (
-                    <React.Fragment>
-                      {ctx.Queue.Array ? (
-                        <div
-                          {...droppableProvided.droppableProps}
-                          ref={droppableProvided.innerRef}
-                          style={{ width: '100%', height: '50vh', overflowX: 'hidden', overflowY: 'auto' }}
-                        >
-                          {ctx.Queue.Array.map((song, idx) => {
-                            return <Row key={song.queueId}
-                              data={ctx.Queue.Array}
-                              index={idx}
-                            />
-                          })}
-                        </div>
-                      ) : (
-                          <React.Fragment />
-                        )}
+                    <div {...droppableProvided.droppableProps} ref={droppableProvided.innerRef}>
+                      {ctx.Queue.Array.length === 0 && <div className="pq-empty">The queue is empty</div>}
+                      {ctx.Queue.Array.map((song, idx) => (
+                        <Row key={song.queueId} song={song} index={idx} playing={props.playing} />
+                      ))}
                       {droppableProvided.placeholder}
-                    </React.Fragment>
+                    </div>
                   )}
                 </AppContext.Consumer>
               )}

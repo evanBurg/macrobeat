@@ -1,0 +1,28 @@
+.pq-overlay { position: fixed; inset: 0; z-index: 29; background: rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); font-family: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.pq-sheet { position: fixed; z-index: 29; left: 0; right: 0; bottom: 0; height: 70dvh; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; box-sizing: border-box; border-radius: 22px 22px 0 0; background: #12141d; color: #fff; --accent: #7c9cff; --on-accent: #0b0d14; --accent-rgb: 124, 156, 255; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); }
+.pq-sheet::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(100% 40% at 50% 0%, rgba(var(--accent-rgb), 0.22), transparent 80%); transition: background 0.6s; }
+.pq-header { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 6px 20px; flex: none; }
+.pq-grabber { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
+.pq-title { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+.pq-header-icons { display: flex; }
+.pq-btn { position: relative; width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: 50%; background: transparent; color: rgba(255, 255, 255, 0.7); font-size: 24px; cursor: pointer; }
+.pq-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.pq-btn:focus-visible { outline: 2px solid var(--accent); }
+.pq-on { color: var(--accent); }
+.pq-badge { position: absolute; top: 10px; right: 8px; font-size: 10px; font-weight: 800; }
+.pq-list { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 4px 8px calc(12px + env(safe-area-inset-bottom)); }
+.pq-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 4px 8px 8px; margin-bottom: 4px; box-sizing: border-box; border-radius: 14px; background: transparent; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.pq-row:hover { background: rgba(255, 255, 255, 0.05); }
+.pq-current { background: rgba(var(--accent-rgb), 0.18); box-shadow: inset 3px 0 0 var(--accent); }
+.pq-dragging { background: #232738; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6); }
+.pq-art { position: relative; width: 48px; height: 48px; flex: none; border-radius: 10px; overflow: hidden; background: #232738 center / cover; display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, 0.4); font-size: 22px; }
+.pq-art-eq { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); color: var(--accent); }
+.pq-info { flex: 1; min-width: 0; }
+.pq-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pq-current .pq-name { color: var(--accent); }
+.pq-artist { font-size: 13px; color: rgba(255, 255, 255, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pq-adder { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; }
+.pq-row .pq-btn { font-size: 20px; }
+.pq-handle { flex: none; font-size: 22px; margin-right: 8px; color: rgba(255, 255, 255, 0.35); }
+.pq-empty { padding: 32px; text-align: center; color: rgba(255, 255, 255, 0.5); }
+@media (prefers-reduced-motion: reduce) { .pq-sheet::before { transition: none; } }

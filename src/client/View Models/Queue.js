@@ -58,6 +58,10 @@ class Queue {
     this._Socket.emit("playpause");
   }
 
+  Seek(seconds){
+    this._Socket.emit("scrub", { positionMs: Math.round(seconds * 1000) });
+  }
+
   AddToQueue(Song){
     this._Socket.emit("queue", this.JSONCopy(Song));
   }
