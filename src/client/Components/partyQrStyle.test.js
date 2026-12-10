@@ -11,7 +11,7 @@ const LONG = "https://macrobeat.example.com:8443/join?party=friday-night";
 // Default blue, a very light and a very dark accent, a pure white and black, and loud ones
 const ACCENTS = { blue: [124, 156, 255], pale: [255, 247, 170], white: [255, 255, 255], navy: [8, 12, 40], black: [0, 0, 0], yellow: [255, 214, 10], red: [255, 69, 58] };
 // Phone, TV card and TV fullscreen sizes at 1080p
-const SIZES = [260, 422, 653];
+const SIZES = [260, 384, 422, 576, 653];
 
 const decode = async (variant, url, accent, size) => {
   const qr = new QRCodeStyling({ jsdom: JSDOM, nodeCanvas: canvas, ...qrOptions(variant, { data: url, size, accent }) });

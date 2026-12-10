@@ -27,6 +27,7 @@ import { AnimatePresence, motion } from "motion/react";
 import ContextMenu from "./Components/ContextMenu";
 import CollectionView from "./Components/CollectionView";
 import People from "./People/People";
+import PartySettings from "./Settings/PartySettings";
 import Removed from "./People/Removed";
 import { canEditSong, isHostRole } from "./Components/permissions";
 import PlayingQueue from "./NowPlaying/PlayingQueueDragnDrop";
@@ -118,6 +119,7 @@ class App extends Component {
       users: [],
       speakers: [],
       peopleOpen: false,
+      partyOpen: false,
       joinQrOpen: false,
       userID: null,
       kicked: false,
@@ -406,7 +408,7 @@ class App extends Component {
     this.setState(state => {
       const me = users.find(u => u.id === state.userID);
       const User = me && state.User && me.role !== state.User.role ? { ...state.User, role: me.role } : state.User;
-      return { users, User, peopleOpen: state.peopleOpen && isHostRole(User && User.role) };
+      return { users, User, peopleOpen: state.peopleOpen && isHostRole(User && User.role), partyOpen: state.partyOpen && isHostRole(User && User.role) };
     });
 
   // The position is only a snapshot: NowPlaying adds the time since positionReceivedAt while playing
@@ -850,6 +852,8 @@ class App extends Component {
 
   setPeopleOpen = peopleOpen => this.setState({ peopleOpen });
 
+  setPartyOpen = partyOpen => this.setState({ partyOpen });
+
   setJoinQrOpen = joinQrOpen => this.setState({ joinQrOpen });
 
   setSettingsState = state => {
@@ -891,6 +895,7 @@ class App extends Component {
       users,
       speakers,
       peopleOpen,
+      partyOpen,
       status,
       positionMs,
       positionReceivedAt,
@@ -912,7 +917,7 @@ class App extends Component {
       skipVotes
     } = this.state;
 
-    const overlayOpen = nowPlayingOpen || contextOpen || collectionOpen || queueOpen || peopleOpen || this.state.settingsOpen || this.state.joinQrOpen || this.state.firstLoginOpen || !!profileId || !!pickerTracks;
+    const overlayOpen = nowPlayingOpen || contextOpen || collectionOpen || queueOpen || peopleOpen || partyOpen || this.state.settingsOpen || this.state.joinQrOpen || this.state.firstLoginOpen || !!profileId || !!pickerTracks;
 
     const context = {
       User,
@@ -925,6 +930,7 @@ class App extends Component {
       openQueue: this.openQueue,
       isHost: isHostRole(User && User.role),
       openPeople: () => this.setPeopleOpen(true),
+      openPartySettings: () => this.setPartyOpen(true),
       openJoinQr: () => this.setJoinQrOpen(true),
       speakers,
       socket: this.state.socket,
@@ -1042,6 +1048,7 @@ class App extends Component {
           <AnimatePresence>
             {this.state.settingsOpen && <Settings key="settings" />}
             {peopleOpen && <People key="people" close={() => this.setPeopleOpen(false)} />}
+            {partyOpen && <PartySettings key="party" close={() => this.setPartyOpen(false)} />}
             {this.state.joinQrOpen && <JoinQr key="joinqr" close={() => this.setJoinQrOpen(false)} />}
             {this.state.firstLoginOpen && <NewUser key="welcom" />}
           </AnimatePresence>

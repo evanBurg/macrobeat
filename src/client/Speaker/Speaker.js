@@ -5,7 +5,8 @@ import { DEFAULT_ACCENT, applyAccent, getAccent } from "../Components/accent";
 import { UserAvatar } from "../Components/avatar";
 import { AutoPick, PICKED, isAutoPick } from "../Components/AutoPick";
 import FloatingReactions from "../Reactions/FloatingReactions";
-import TvLyrics from "../Lyrics/TvLyrics";
+import { motion } from "motion/react";
+import TvLyrics, { WithLyrics } from "../Lyrics/TvLyrics";
 import { DEFAULT_SETTINGS, hostVoteLabel, votesFor } from "../Party/partyTools";
 import { artistLine, albumLine } from "../Components/songText";
 import { Backdrop, Stage } from "../Components/Stage";
@@ -21,7 +22,8 @@ import { IoPlay, IoPause, IoQrCode } from "react-icons/io5";
 import "../Components/ui.css";
 import "./Speaker.css";
 
-const NEXT_COUNT = 5;
+const NEXT_COUNT = 3;
+const NEXT_COUNT_WITH_URL = 2;
 const SONG_NOTICE_MS = 4000;
 const JOIN_NOTICE_MS = 3000;
 const CONTROLS_MS = 6000;
@@ -226,17 +228,26 @@ class Speaker extends Component {
   }
 
   renderSong(song) {
+    const { tv } = this.props;
+    const { settings } = this.state;
+    if (!tv) return this.renderNow(song, null);
+    return <WithLyrics song={song} enabled={settings.lyrics}>{rows => this.renderNow(song, rows && rows.length > 0 ? rows : null)}</WithLyrics>;
+  }
+
+  renderNow(song, rows) {
     const { users, playing, durationMs } = this.state;
     const adder = song.addedBy && users.find(u => u.id === song.addedBy);
     return (
-      <div className={`sp-now ${this.props.tv && this.state.settings.lyrics ? "sp-now-lyrics" : ""}`}>
-        <div className="sp-stage-wrap">
-          <Stage image={song.Image} spinning={durationMs > 0 && playing} />
+      <div className={`sp-now ${rows ? "sp-now-lyrics" : ""}`}>
+        <motion.div layout="position" className="sp-stage-wrap">
+          <motion.div layout className="sp-stage-box">
+            <Stage image={song.Image} spinning={durationMs > 0 && playing} />
+          </motion.div>
           {this.props.tv && this.renderControls()}
-        </div>
-        <div className="sp-details">
+        </motion.div>
+        <motion.div layout="position" className="sp-details">
           <div className="sp-label">
-            Now playing
+            {!this.props.tv && "Now playing"}
             {adder && (
               <span className="sp-chip">
                 <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size="calc(var(--u) * 2.2)" className="sp-ua" />
@@ -252,29 +263,30 @@ class Speaker extends Component {
           </div>
           <Marquee className="sp-song">{song.Name || "Unknown track"}</Marquee>
           {artistLine(song) && <Marquee className="sp-artist">{artistLine(song)}</Marquee>}
-          {albumLine(song) && <Marquee className="sp-album">{albumLine(song)}</Marquee>}
-          {this.props.tv && <TvLyrics song={song} enabled={this.state.settings.lyrics} seconds={this.position()} />}
-          <div className="sp-wave">
-            <WaveScrubber seed={song.queueId || song.ID || song.Name} position={this.position()} duration={durationMs / 1000} ticking={this.state.status === "playing"} onSeek={() => {}} />
-            {this.props.tv && this.renderSkipVotes(song)}
-          </div>
-        </div>
+          {!this.props.tv && albumLine(song) && <Marquee className="sp-album">{albumLine(song)}</Marquee>}
+        </motion.div>
+        {rows && <TvLyrics rows={rows} seconds={this.position()} />}
+        <motion.div layout="position" className="sp-wave">
+          <WaveScrubber seed={song.queueId || song.ID || song.Name} position={this.position()} duration={durationMs / 1000} ticking={this.state.status === "playing"} onSeek={() => {}} />
+          {this.props.tv && this.renderSkipVotes(song)}
+        </motion.div>
       </div>
     );
   }
 
   renderSide() {
     const { tv } = this.props;
-    const { party, queue, currentSong, users } = this.state;
+    const { party, queue, currentSong, users, settings } = this.state;
+    const count = settings.showJoinUrl ? NEXT_COUNT_WITH_URL : NEXT_COUNT;
     return (
       <aside className="sp-side">
         {tv && party && (
           <>
             <JoinCard url={party.joinUrl} label="Scan to add songs" />
-            <JoinUrl url={party.joinUrl} />
+            {settings.showJoinUrl && <JoinUrl url={party.joinUrl} />}
           </>
         )}
-        <UpNext songs={queue.slice(currentSong + 1, currentSong + 1 + NEXT_COUNT)} users={users} />
+        <UpNext songs={queue.slice(currentSong + 1, currentSong + 1 + count)} more={Math.max(0, queue.length - currentSong - 1 - count)} users={users} />
         <Here users={users} />
       </aside>
     );
@@ -282,7 +294,7 @@ class Speaker extends Component {
 
   renderIdle() {
     const { tv } = this.props;
-    const { party } = this.state;
+    const { party, settings } = this.state;
     if (!tv) return <h2 className="sp-idle">Nothing playing. Queue a song from your phone.</h2>;
     return (
       <div className="sp-hero">
@@ -290,7 +302,7 @@ class Speaker extends Component {
         {party && (
           <>
             <JoinCard url={party.joinUrl} label="Scan to start the party" large />
-            <JoinUrl url={party.joinUrl} large />
+            {settings.showJoinUrl && <JoinUrl url={party.joinUrl} large />}
           </>
         )}
         <Here users={this.state.users} />
@@ -299,11 +311,11 @@ class Speaker extends Component {
   }
 
   renderQr() {
-    const { party } = this.state;
+    const { party, settings } = this.state;
     return (
       <div className="sp-qr-full" onClick={() => this.setState({ qrOpen: false })}>
         <JoinCard url={party.joinUrl} label="Scan to add songs" large />
-        <JoinUrl url={party.joinUrl} large />
+        {settings.showJoinUrl && <JoinUrl url={party.joinUrl} large />}
       </div>
     );
   }

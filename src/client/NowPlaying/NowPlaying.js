@@ -1,8 +1,9 @@
 import {
-  IoChevronDown, IoChevronForward, IoList, IoMic, IoMusicalNotes, IoPause, IoPlay,
+  IoChevronDown, IoChevronForward, IoEllipsisHorizontal, IoList, IoMic, IoMusicalNotes, IoPause, IoPlay,
   IoPlaySkipBack, IoPlaySkipForward, IoRepeat, IoShuffle, IoVolumeMedium
 } from "react-icons/io5";
 import React, { Component } from "react";
+import { AnimatePresence } from "motion/react";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
 import { UserAvatar } from "../Components/avatar";
@@ -13,9 +14,9 @@ import VolumeSlider from "../Components/VolumeSlider";
 import { Backdrop, Stage } from "../Components/Stage";
 import WaveScrubber from "../Components/WaveScrubber";
 import { AutoPick, PICKED, isAutoPick } from "../Components/AutoPick";
-import SkipVote from "../Party/SkipVote";
+import MoreSheet from "./MoreSheet";
+import { votesFor } from "../Party/partyTools";
 import { LyricsPanel } from "../Lyrics/LyricsView";
-import ReactionBar from "../Reactions/ReactionBar";
 import FloatingReactions from "../Reactions/FloatingReactions";
 import "./NowPlaying.css";
 
@@ -29,7 +30,7 @@ class NowPlaying extends Component {
   constructor(props) {
     super(props);
 
-    this.state = { timestamp: this.getTimestamp(), lyricsOpen: false };
+    this.state = { timestamp: this.getTimestamp(), lyricsOpen: false, moreOpen: false };
   }
 
   // Server position plus the time since it arrived, so the bar moves between heartbeats
@@ -175,8 +176,10 @@ class NowPlaying extends Component {
   }
 
   renderTools(context) {
-    const { lyricsOpen } = this.state;
+    const { lyricsOpen, moreOpen } = this.state;
     const lyrics = context.settings.lyrics;
+    const song = context.Queue.CurrentSong;
+    const votes = context.settings.voteSkip && song ? votesFor(context.skipVotes, song.queueId).votes.length : 0;
     return (
       <div className="np-tools">
         {lyrics && (
@@ -185,7 +188,13 @@ class NowPlaying extends Component {
             <span>Lyrics</span>
           </motion.button>
         )}
-        <SkipVote />
+        <motion.button type="button" className="np-pill np-more-pill" aria-label={votes ? `More. ${votes} skip votes` : "More"} whileTap={{ scale: 0.96 }} onClick={() => this.setState({ moreOpen: true })}>
+          <IoEllipsisHorizontal />
+          {votes > 0 && <span className="np-more-badge">{votes}</span>}
+        </motion.button>
+        <AnimatePresence>
+          {moreOpen && <MoreSheet key="more" socket={context.socket} onClose={() => this.setState({ moreOpen: false })} />}
+        </AnimatePresence>
       </div>
     );
   }
@@ -217,7 +226,6 @@ class NowPlaying extends Component {
           />
           {this.renderControls(context)}
           {this.renderTools(context)}
-          <ReactionBar socket={context.socket} />
           {context.isHost && (
             <div className="np-volume">
               <VolumeSlider value={Number(this.props.volume) || 0} onChange={v => this.setVolume(context, v)} />

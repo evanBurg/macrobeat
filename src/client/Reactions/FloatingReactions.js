@@ -1,5 +1,6 @@
 import React, { Component } from "react";
 import { UserAvatar } from "../Components/avatar";
+import BlobEmoji from "./BlobEmoji";
 import { FLOAT_MS, floatOf, withReaction } from "./reactionTools";
 import "./reactions.css";
 
@@ -39,7 +40,7 @@ class FloatingReactions extends Component {
           const user = tv && userById ? userById(item.userId) : null;
           return (
             <span key={item.id} className="rx-item" style={{ left: `${item.left}%`, "--drift": `${item.drift}px`, animationDelay: `${item.delay}ms` }}>
-              <span className="rx-emoji">{item.emoji}</span>
+              <BlobEmoji className="rx-emoji" emoji={item.emoji} size="var(--rx-size)" />
               {tv && user && <UserAvatar id={user.id} name={user.name} version={user.avatarVersion} size="calc(var(--u, 1vw) * 1.8)" className="rx-ua" />}
             </span>
           );

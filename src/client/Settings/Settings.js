@@ -1,5 +1,5 @@
 import React, { Component } from "react";
-import { IoClose, IoPeople, IoQrCode } from "react-icons/io5";
+import { IoClose, IoOptions, IoPeople, IoQrCode } from "react-icons/io5";
 import { Header, Text, Button } from "../Components/WrapperComponents";
 import { TextField } from "../Components/ui";
 import { motion } from "motion/react";
@@ -8,7 +8,6 @@ import { UserAvatar } from "../Components/avatar";
 import AvatarPicker, { AvatarCredits } from "../Components/AvatarPicker";
 import { HostBadge } from "../People/HostBadge";
 import StatusEditor from "../Status/StatusEditor";
-import PartySettings from "./PartySettings";
 import "./Settings.css";
 
 class Settings extends Component {
@@ -100,9 +99,13 @@ class Settings extends Component {
               <Button onClick={ctx.openPeople}><IoPeople /> Manage</Button>
             </div>
           )}
+          {isHost && (
+            <div className="se-row">
+              <Text className="se-label">Party settings</Text>
+              <Button onClick={ctx.openPartySettings}><IoOptions /> Manage</Button>
+            </div>
+          )}
         </div>
-
-        {isHost && <PartySettings />}
 
         <div className="se-title">Your status</div>
         <StatusEditor />
@@ -117,6 +120,7 @@ class Settings extends Component {
           </div>
         </div>
         <AvatarCredits className="se-credits" />
+        <p className="se-credits">Emoji: Blobmoji (Apache 2.0)</p>
       </motion.div>
     );
   }

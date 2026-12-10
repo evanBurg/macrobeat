@@ -1,8 +1,11 @@
 import React, { Component } from "react";
-import { IoAdd, IoRemove } from "react-icons/io5";
+import { IoAdd, IoClose, IoRemove } from "react-icons/io5";
+import { motion } from "motion/react";
+import { Header } from "../Components/WrapperComponents";
 import { AppContext } from "../AppContext";
 import SpeakerPicker from "../NowPlaying/SpeakerPicker";
 import { percentLabel } from "../Party/partyTools";
+import "../People/People.css";
 
 const TOGGLES = [
   { key: "fairQueue", label: "Fair queue", hint: "Songs from different people take turns." },
@@ -10,7 +13,8 @@ const TOGGLES = [
   { key: "lyrics", label: "Lyrics", hint: "Show synced lyrics on Now Playing and the TV." },
   { key: "autoplaySimilar", label: "Similar songs when the queue ends", hint: "Keep the music going with a related song." },
   { key: "normalizeVolume", label: "Even out volume", hint: "Quiet and loud songs play at a similar level." },
-  { key: "blockDuplicates", label: "Block duplicates", hint: "Guests can't add a song that's already coming up." }
+  { key: "blockDuplicates", label: "Block duplicates", hint: "Guests can't add a song that's already coming up." },
+  { key: "showJoinUrl", label: "Show join link on the TV", hint: "Show the address as text under the QR code." }
 ];
 
 const SLIDER_DELAY = 300;
@@ -89,8 +93,11 @@ class PartySettings extends Component {
     const { settings, capabilities, setSetting, speakers, socket } = this.context;
     const loudnessOff = !capabilities.loudness;
     return (
-      <>
-        <div className="se-title">Party settings</div>
+      <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} className="pp">
+        <button type="button" className="se-close" aria-label="Close party settings" onClick={this.props.close}>
+          <IoClose />
+        </button>
+        <Header className="pp-title">Party settings</Header>
         <div className="se-group">
           {TOGGLES.map(({ key, label, hint }) => {
             const disabled = key === "normalizeVolume" && loudnessOff;
@@ -107,7 +114,7 @@ class PartySettings extends Component {
             </div>
           )}
         </div>
-      </>
+      </motion.div>
     );
   }
 }

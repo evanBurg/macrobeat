@@ -3,7 +3,7 @@ import { UserAvatar } from "../Components/avatar";
 import { artistLine } from "../Components/songText";
 import { AutoPick, isAutoPick } from "../Components/AutoPick";
 
-export const UpNext = ({ songs, users }) => (
+export const UpNext = ({ songs, users, more = 0 }) => (
   <div className="sp-next">
     <div className="sp-next-label">Up next</div>
     {songs.length === 0 ? (
@@ -24,6 +24,7 @@ export const UpNext = ({ songs, users }) => (
             </div>
           );
         })}
+        {more > 0 && <div className="sp-next-more">+{more} more</div>}
       </div>
     )}
   </div>

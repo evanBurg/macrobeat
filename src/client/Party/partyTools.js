@@ -6,7 +6,8 @@ export const DEFAULT_SETTINGS = {
   lyrics: false,
   autoplaySimilar: false,
   normalizeVolume: true,
-  blockDuplicates: true
+  blockDuplicates: true,
+  showJoinUrl: false
 };
 
 export const percentLabel = percent => (percent === 50 ? "50% (majority)" : `${percent}%`);
