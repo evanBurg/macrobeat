@@ -175,7 +175,7 @@ describe(`loudness and queue end`, () => {
     expect(loudness.schedule).toHaveBeenCalledWith(`k1`, `/f.m4a`);
   });
 
-  it(`pushes the gain to the speaker when the measurement finishes later`, async () => {
+  it(`keeps the level steady when a measurement finishes mid-song`, async () => {
     const { player, speaker, loudness } = setup();
     const [item] = player.engine.addMany([track]);
     player.afterAdd([item]);
@@ -183,7 +183,7 @@ describe(`loudness and queue end`, () => {
     loudness.gainFor.mockReturnValue(3);
     loudness.emit(`measured`, { key: `other`, lufs: -17 });
     loudness.emit(`measured`, { key: `k1`, lufs: -17 });
-    expect(speaker.emit.mock.calls.filter(([event]) => event === `speaker:gain`)).toEqual([[`speaker:gain`, { queueId: item.queueId, gainDb: 3 }]]);
+    expect(speaker.emit.mock.calls.filter(([event]) => event === `speaker:gain`)).toEqual([]);
   });
 
   it(`announces the song that played last when the queue runs out`, async () => {

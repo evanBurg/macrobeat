@@ -31,7 +31,7 @@ export class Playback extends EventEmitter {
     this._failures = 0;
     this._badTracks = new Set();
     engine.on(`change`, () => this._prefetch());
-    loudness?.on(`measured`, ({ key }) => key === this._loaded?.key && this.refreshGain());
+    // A measurement that lands mid-song applies from the next play, so the level never jumps during a track
   }
 
   // ---- speakers ----

@@ -1,5 +1,5 @@
-const MIN_DB = -12;
-const MAX_DB = 6;
+const MIN_DB = -6;
+const MAX_DB = 0;
 
 // Volume (0-100) times the loudness correction, never above full scale so it can't clip
 export const speakerGain = (volume, gainDb = 0) => {

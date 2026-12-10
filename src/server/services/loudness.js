@@ -4,9 +4,11 @@ import os from "node:os";
 import { AudioCache } from "../models/index.js";
 import { log } from "../utilities/util.js";
 
-export const TARGET_LUFS = -14;
-const MIN_GAIN_DB = -12;
-const MAX_GAIN_DB = 6;
+// Only turn the loudest masters down to a typical modern level: the TV can lower the volume but never raise it,
+// so aiming lower (or boosting) left the whole party quieter
+export const TARGET_LUFS = -10;
+const MIN_GAIN_DB = -6;
+const MAX_GAIN_DB = 0;
 
 /** Gain that brings a file to the target loudness, limited so a bad measurement can't blast or mute a song. */
 export const gainFor = lufs => {

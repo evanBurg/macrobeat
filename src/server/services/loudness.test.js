@@ -14,16 +14,16 @@ const output = (input_i = `-9.52`) => `size=N/A time=00:00:10 speed=50x
 `;
 
 describe(`gainFor`, () => {
-  it(`aims at -14 LUFS`, () => {
-    expect(gainFor(-20)).toBe(6);
-    expect(gainFor(-16.5)).toBe(2.5);
-    expect(gainFor(-9.52)).toBe(-4.5);
+  it(`turns masters louder than -10 LUFS down and leaves the rest alone`, () => {
+    expect(gainFor(-20)).toBe(0);
+    expect(gainFor(-10)).toBe(0);
+    expect(gainFor(-7.52)).toBe(-2.5);
   });
 
-  it(`clamps to -12 and +6 dB`, () => {
-    expect(gainFor(-30)).toBe(6);
-    expect(gainFor(0)).toBe(-12);
-    expect(gainFor(10)).toBe(-12);
+  it(`never boosts and cuts at most 6 dB`, () => {
+    expect(gainFor(-30)).toBe(0);
+    expect(gainFor(0)).toBe(-6);
+    expect(gainFor(10)).toBe(-6);
   });
 
   it(`is 0 when unknown`, () => {
@@ -88,8 +88,8 @@ describe(`Loudness`, () => {
     expect(measure).toHaveBeenCalledTimes(2);
     expect(seen).toEqual([{ key: `k1`, lufs: -20 }, { key: `k2`, lufs: -9 }]);
     expect(AudioCache.getLoudness(`k1`)).toBe(-20);
-    expect(loudness.gainFor(`k1`)).toBe(6);
-    expect(loudness.gainFor(`k2`)).toBe(-5);
+    expect(loudness.gainFor(`k1`)).toBe(0);
+    expect(loudness.gainFor(`k2`)).toBe(-1);
     loudness.schedule(`k1`, `/tmp/k1.m4a`);
     await settle();
     expect(measure).toHaveBeenCalledTimes(2);

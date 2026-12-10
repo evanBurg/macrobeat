@@ -13,7 +13,7 @@ const TOGGLES = [
   { key: "voteSkip", label: "Vote to skip", hint: "Guests can vote to skip the current song." },
   { key: "lyrics", label: "Lyrics", hint: "Show synced lyrics on Now Playing and the TV." },
   { key: "autoplaySimilar", label: "Similar songs when the queue ends", hint: "Keep the music going with a related song." },
-  { key: "normalizeVolume", label: "Even out volume", hint: "Quiet and loud songs play at a similar level." },
+  { key: "normalizeVolume", label: "Even out volume", hint: "Turns down songs that were mastered extra loud." },
   { key: "blockDuplicates", label: "Block duplicates", hint: "Guests can't add a song that's already coming up." },
   { key: "showJoinUrl", label: "Show join link on the TV", hint: "Show the address as text under the QR code." }
 ];
