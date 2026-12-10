@@ -18,6 +18,7 @@ Stored on the server in `party_settings`; hosts change them, everyone reads them
 | `autoplaySimilar` | boolean | `false` | When the queue runs out, queue a related song |
 | `normalizeVolume` | boolean | `true` | Send a loudness `gainDb` to the speaker (needs ffmpeg on the server) |
 | `blockDuplicates` | boolean | `true` | Guests can't queue a song that is already coming up |
+| `showJoinUrl` | boolean | `false` | Show the join link as text under the QR on the TV |
 
 - `GET /api/settings` (public): `{ settings: { ...all keys }, capabilities: { loudness: boolean } }`.
   `capabilities.loudness` is false when ffmpeg wasn't found, in which case `normalizeVolume` has no effect.

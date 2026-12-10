@@ -11,7 +11,8 @@ export const SCHEMA = {
   lyrics: toggle(false),
   autoplaySimilar: toggle(false),
   normalizeVolume: toggle(true),
-  blockDuplicates: toggle(true)
+  blockDuplicates: toggle(true),
+  showJoinUrl: toggle(false)
 };
 
 export const KEYS = Object.keys(SCHEMA);

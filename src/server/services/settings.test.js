@@ -15,7 +15,8 @@ describe(`settings`, () => {
       lyrics: false,
       autoplaySimilar: false,
       normalizeVolume: true,
-      blockDuplicates: true
+      blockDuplicates: true,
+      showJoinUrl: false
     });
   });
 
