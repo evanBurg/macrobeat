@@ -4,10 +4,11 @@ import { Page } from "../Components/Page";
 import Artists from "../Artists/Artists";
 import Albums from "../Albums/Albums";
 import Songs from "../Songs/Songs";
+import PlaylistsTab from "../Playlists/PlaylistsTab";
 
-const SECTIONS = ["Artists", "Albums", "Songs"];
+const SECTIONS = ["Artists", "Albums", "Songs", "Playlists"];
 
-// Artists, Albums and Songs behind one segmented control
+// Artists, Albums, Songs and Playlists behind one segmented control
 class LibraryScreen extends Component {
   state = { section: 0 };
 
@@ -17,8 +18,10 @@ class LibraryScreen extends Component {
         return <Artists embedded />;
       case 1:
         return <Albums embedded />;
-      default:
+      case 2:
         return <Songs embedded />;
+      default:
+        return <PlaylistsTab />;
     }
   };
 

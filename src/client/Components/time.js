@@ -13,7 +13,12 @@ export const createTimeFormats = locale => {
   // Calendar days apart, so late-night plays still count as "yesterday"
   const daysAgo = (ms, now) => Math.round((startOfDay(now) - startOfDay(ms)) / 86400000);
 
+  const weekdayDate = new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" });
+
   const formatTime = ms => clock.format(ms);
+
+  // Sat, Dec 6
+  const formatDay = ms => weekdayDate.format(ms);
 
   // Today, Yesterday, a weekday for the rest of the week, then a date
   const dayLabel = (ms, now = Date.now()) => {
@@ -26,7 +31,7 @@ export const createTimeFormats = locale => {
 
   const formatWhen = (ms, now = Date.now()) => `${dayLabel(ms, now)} ${formatTime(ms)}`;
 
-  return { formatTime, dayLabel, formatWhen };
+  return { formatTime, formatDay, dayLabel, formatWhen, daysAgo };
 };
 
-export const { formatTime, dayLabel, formatWhen } = createTimeFormats(undefined);
+export const { formatTime, formatDay, dayLabel, formatWhen, daysAgo } = createTimeFormats(undefined);

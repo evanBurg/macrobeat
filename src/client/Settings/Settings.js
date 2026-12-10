@@ -7,6 +7,7 @@ import { AppContext } from "../AppContext";
 import { UserAvatar } from "../Components/avatar";
 import AvatarPicker, { AvatarCredits } from "../Components/AvatarPicker";
 import { HostBadge } from "../People/HostBadge";
+import StatusEditor from "../Status/StatusEditor";
 import "./Settings.css";
 
 class Settings extends Component {
@@ -99,6 +100,9 @@ class Settings extends Component {
             </div>
           )}
         </div>
+
+        <div className="se-title">Your status</div>
+        <StatusEditor />
 
         <div className="se-title">Edit profile</div>
         <div className="se-group se-edit">

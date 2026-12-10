@@ -28,7 +28,7 @@ const Meta = ({ item }) => (
   <div className="hs-meta">
     {item.skipped && <IoPlaySkipForward className="hs-skip" title="Skipped" aria-label="Skipped" />}
     {item.addedBy && (
-      <UserAvatar className="hs-adder" id={item.addedBy.id} name={item.addedBy.name} version={item.addedBy.avatarVersion} size={24} title={`Added by ${item.addedBy.name}`} />
+      <UserAvatar profile className="hs-adder" id={item.addedBy.id} name={item.addedBy.name} version={item.addedBy.avatarVersion} size={24} title={`Added by ${item.addedBy.name}`} />
     )}
     <span className="hs-time">{formatTime(item.startedAt)}</span>
   </div>

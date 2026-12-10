@@ -131,7 +131,7 @@ class CollectionView extends Component {
                     <Header className="cv-name">{item.Name}</Header>
                     {sub && <div className="cv-sub">{sub}</div>}
                     <div className="cv-stats">{statsLine(item, type)}</div>
-                    <CollectionActions songs={item.Songs} queue={context.Queue} notify={context.notify} />
+                    <CollectionActions songs={item.Songs} queue={context.Queue} notify={context.notify} onPlaylist={songs => context.openAddToPlaylist(songs)} />
                   </div>
                 </div>
                 <div className="cv-songs">

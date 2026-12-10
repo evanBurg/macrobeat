@@ -78,7 +78,8 @@ Server to client:
 
 REST (**member**):
 
-- `GET /api/chat/room?before=<ms>&limit=50` returns `{ items: Message[], nextBefore: number|null }`. The timeline is the
+- `GET /api/chat/room?before=<ms>&limit=50` returns `{ items: Message[], nextBefore: number|null, users: [{ id, name, avatarVersion }] }` (`users` names everyone
+  in the page, including people who have since left). The timeline is the
   room messages plus the whispers you sent or received, interleaved by time. `items` are oldest first within the page,
   taken from the newest messages older than `before`. To load older history, pass `nextBefore` as `before`; `null` means
   you reached the start. `limit` defaults to 50, max 100.

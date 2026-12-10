@@ -63,7 +63,7 @@ class People extends Component {
     return (
       <div className={`pp-row ${person.banned ? "pp-banned" : ""}`} key={person.id}>
         <div className="pp-avatar">
-          <UserAvatar id={person.id} name={person.name} version={person.avatarVersion} size={44} />
+          <UserAvatar profile id={person.id} name={person.name} version={person.avatarVersion} size={44} />
           {person.online && <i className="pp-dot" title="Online" />}
         </div>
         <div className="pp-info">

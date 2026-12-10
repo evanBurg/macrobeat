@@ -11,3 +11,7 @@
 .ua-initials { display: inline-flex; align-items: center; justify-content: center; color: var(--text); font-weight: 700; letter-spacing: 0.02em; user-select: none; }
 .ap-credits { box-sizing: border-box; padding: var(--space-2) var(--space-4); font-size: var(--fs-xs); color: var(--text-4); line-height: 1.5; }
 .ap-credits a { color: var(--text-3); }
+.ua-open { display: inline-flex; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.ua-wiggle { animation: ua-wiggle 0.7s ease-in-out 2; }
+@keyframes ua-wiggle { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-14deg) scale(1.08); } 45% { transform: rotate(12deg) scale(1.08); } 75% { transform: rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .ua-wiggle { animation: none; outline: 2px solid var(--accent); } }

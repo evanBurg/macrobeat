@@ -1,4 +1,4 @@
-import { IoAddCircleOutline, IoDisc, IoList, IoMic, IoMusicalNote, IoRemoveCircleOutline, IoShareSocial } from "react-icons/io5";
+import { IoAddCircleOutline, IoDisc, IoListCircle, IoList, IoMic, IoMusicalNote, IoRemoveCircleOutline, IoShareSocial } from "react-icons/io5";
 import React, { Component } from "react";
 import { createRoot } from "react-dom/client";
 import Speaker from "./Speaker/Speaker";
@@ -33,6 +33,14 @@ import PlayingQueue from "./NowPlaying/PlayingQueueDragnDrop";
 import ScrollToTop from "./Components/ScrollToTop";
 import Settings from "./Settings/Settings";
 import JoinQr from "./Party/JoinQr";
+import HostClaim from "./Party/HostClaim";
+import Chat from "./Chat/Chat";
+import ProfileSheet from "./Status/ProfileSheet";
+import PokeToast from "./Status/PokeToast";
+import AddToPlaylist from "./Playlists/AddToPlaylist";
+import { byUser, withoutExpired } from "./Status/statusTools";
+
+const CHAT_TAB = 3;
 
 //"./View Models/YouTubeSearch.json"
 
@@ -116,7 +124,17 @@ class App extends Component {
       positionReceivedAt: performance.now(),
       currentDuration: 0,
       repeatState: false,
-      volume: 100
+      volume: 100,
+      statuses: {},
+      known: {},
+      chatUnread: 0,
+      whisperTo: null,
+      profileId: null,
+      pickerTracks: null,
+      pickerTitle: undefined,
+      poke: null,
+      wiggleId: null,
+      claim: null
     };
   }
 
@@ -194,6 +212,12 @@ class App extends Component {
     this.state.socket.on("reloadLibrary", this.reloadLibrary);
     this.state.socket.on("kicked", this.attemptKick);
     this.state.socket.on("toast", this.showToast);
+    this.state.socket.on("status:changed", this.statusChanged);
+    this.state.socket.on("chat:message", this.chatMessage);
+    this.state.socket.on("poked", this.poked);
+    this.state.socket.on("host:claimed", this.hostClaimed);
+    this.state.socket.on("host:claimFailed", this.hostClaimFailed);
+    this.pruneTimer = setInterval(() => this.setState(({ statuses }) => { const live = withoutExpired(statuses); return live === statuses ? null : { statuses: live }; }), 30000);
     // Events sent on connect may have arrived before the listeners were attached
     this.state.socket.emit("getupdate");
     // After a dropped connection the server has forgotten who this is
@@ -222,8 +246,90 @@ class App extends Component {
         loading: false,
         sources: data.sources || this.state.sources
       });
+      this.loadSocial();
+      this.claimHost();
     }
   };
+
+  loadSocial = async () => {
+    try {
+      const [statuses, unread] = await Promise.all([
+        fetch("/api/statuses").then(r => (r.ok ? r.json() : [])),
+        fetch("/api/chat/unread", { headers: { "x-macrobeat-user": this.state.userID } }).then(r => (r.ok ? r.json() : { unread: 0 }))
+      ]);
+      this.setState({ statuses: byUser(statuses), chatUnread: this.state.tab === CHAT_TAB ? 0 : unread.unread });
+    } catch {
+      // Statuses and the badge are nice to have; the next event fills them in
+    }
+  };
+
+  statusChanged = ({ userId, status }) =>
+    this.setState(({ statuses }) => {
+      const next = { ...statuses };
+      if (status) next[userId] = status;
+      else delete next[userId];
+      return { statuses: next };
+    });
+
+  chatMessage = message => {
+    if (message.from === this.state.userID || (this.state.tab === CHAT_TAB && !document.hidden)) return;
+    this.setState(({ chatUnread }) => ({ chatUnread: chatUnread + 1 }));
+  };
+
+  poked = ({ from }) => {
+    clearTimeout(this.wiggleTimer);
+    this.setState({ poke: { from, key: Date.now() }, wiggleId: from });
+    this.wiggleTimer = setTimeout(() => this.setState({ wiggleId: null }), 1800);
+  };
+
+  pokeBack = () => {
+    const { poke } = this.state;
+    if (poke) this.state.socket.emit("poke", { userId: poke.from });
+    this.setState({ poke: null });
+  };
+
+  // Opening /host/<secret> claims host once this person is signed in
+  claimHost = () => {
+    const { hostSecret } = this.props;
+    if (!hostSecret || this.claimSent) return;
+    this.claimSent = true;
+    this.state.socket.emit("host:claim", { secret: hostSecret });
+  };
+
+  lastError = { message: "", at: 0 };
+
+  finishClaim = result => {
+    window.history.replaceState(null, "", "/");
+    this.setState({ claim: result });
+  };
+
+  hostClaimed = () => this.finishClaim({ ok: true });
+
+  hostClaimFailed = payload => {
+    const toast = Date.now() - this.lastError.at < 1500 ? this.lastError.message : "";
+    const message = (payload && payload.message) || toast;
+    this.finishClaim({ ok: false, message: /too|fast|moment|limit|again|wait/i.test(message) ? message : "That host link isn't valid" });
+  };
+
+  dismissClaim = () => {
+    window.history.replaceState(null, "", "/");
+    this.setState({ claim: null });
+  };
+
+  rememberUsers = users =>
+    this.setState(({ known }) => ({ known: { ...known, ...Object.fromEntries((users || []).map(u => [u.id, u])) } }));
+
+  userById = id => {
+    const { users, known, userID, User } = this.state;
+    if (id === userID && User) return { id, name: User.user, avatarVersion: User.avatarVersion, role: User.role };
+    return users.find(u => u.id === id) || known[id] || null;
+  };
+
+  openProfile = profileId => this.setState({ profileId });
+
+  openWhisper = id => this.setState({ whisperTo: id, profileId: null, tab: CHAT_TAB });
+
+  openAddToPlaylist = (tracks, title) => this.setState({ pickerTracks: tracks, pickerTitle: title, contextOpen: false });
 
   scrollEvent = e => {
     const show = this.htmlNode.scrollTop > 50;
@@ -235,7 +341,7 @@ class App extends Component {
     this.htmlNode.scrollTo(0, 0);
   };
 
-  setTab = tab => this.setState({ tab });
+  setTab = tab => this.setState({ tab, ...(tab === CHAT_TAB ? { chatUnread: 0 } : {}) });
 
   setAnimating = () => {
     document.body.style.overflow = "hidden";
@@ -247,6 +353,7 @@ class App extends Component {
     // Info toasts announce role changes; ask for fresh state in case presence was missed
     if (type === "info") this.state.socket.emit("getupdate");
     clearTimeout(this.toastTimer);
+    if (type === "error") this.lastError = { message, at: Date.now() };
     this.setState({ toast: message });
     this.toastTimer = setTimeout(() => this.setState({ toast: null }), 5000);
   };
@@ -363,6 +470,12 @@ class App extends Component {
         );
       case 3:
         return (
+          <AnimateTabChange animating={this.setAnimating} key="chat">
+            <Chat />
+          </AnimateTabChange>
+        );
+      case 4:
+        return (
           <AnimateTabChange animating={this.setAnimating} key="history">
             <History />
           </AnimateTabChange>
@@ -427,6 +540,12 @@ class App extends Component {
             icon: IoDisc
           },
           {
+            key: "playlist",
+            title: "Add to playlist…",
+            onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
+            icon: IoListCircle
+          },
+          {
             key: "share",
             title: "Share",
             onClick: () => {
@@ -481,6 +600,12 @@ class App extends Component {
             icon: IoDisc
           },
           {
+            key: "playlist",
+            title: "Add to playlist…",
+            onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
+            icon: IoListCircle
+          },
+          {
             key: "share",
             title: "Share",
             onClick: () => {
@@ -518,6 +643,12 @@ class App extends Component {
               this.closeContextMenu();
             },
             icon: IoAddCircleOutline
+          },
+          {
+            key: "playlist",
+            title: "Add to playlist…",
+            onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
+            icon: IoListCircle
           },
           {
             key: "share",
@@ -564,6 +695,12 @@ class App extends Component {
             icon: IoMic
           },
           {
+            key: "playlist",
+            title: "Add all to playlist",
+            onClick: () => this.openAddToPlaylist(this.state.contextSelection.Songs),
+            icon: IoListCircle
+          },
+          {
             key: "library",
             title: "Remove album from library",
             onClick: () => {
@@ -602,6 +739,12 @@ class App extends Component {
               this.closeContextMenu();
             },
             icon: IoList
+          },
+          {
+            key: "playlist",
+            title: "Add all to playlist",
+            onClick: () => this.openAddToPlaylist(this.state.contextSelection.Songs),
+            icon: IoListCircle
           },
           {
             key: "library",
@@ -718,8 +861,19 @@ class App extends Component {
       currentDuration,
       repeatState,
       volume,
-      toast
+      toast,
+      statuses,
+      chatUnread,
+      whisperTo,
+      profileId,
+      pickerTracks,
+      pickerTitle,
+      poke,
+      wiggleId,
+      claim
     } = this.state;
+
+    const overlayOpen = nowPlayingOpen || contextOpen || collectionOpen || queueOpen || peopleOpen || this.state.settingsOpen || this.state.joinQrOpen || this.state.firstLoginOpen || !!profileId || !!pickerTracks;
 
     const context = {
       User,
@@ -740,6 +894,18 @@ class App extends Component {
       sources,
       userID,
       users,
+      statuses,
+      known: this.state.known,
+      userById: this.userById,
+      rememberUsers: this.rememberUsers,
+      openProfile: this.openProfile,
+      openWhisper: this.openWhisper,
+      whisperTo,
+      setWhisperTo: whisperTo => this.setState({ whisperTo }),
+      setChatUnread: chatUnread => this.state.chatUnread !== chatUnread && this.setState({ chatUnread }),
+      openAddToPlaylist: this.openAddToPlaylist,
+      wiggleId,
+      overlayOpen,
       currentDuration,
       repeatState,
       volume,
@@ -821,7 +987,7 @@ class App extends Component {
                   />
                 )}
               </AnimatePresence>
-              <TabBar tab={tab} onChange={this.setTab} hidden={nowPlayingOpen} />
+              <TabBar tab={tab} onChange={this.setTab} hidden={nowPlayingOpen} badges={{ [CHAT_TAB]: chatUnread }} />
               <AnimatePresence>
                 {this.state.showScrollToTop && (
                   <ScrollToTop key={"scroller"} onClick={this.scrollToTop} />
@@ -836,6 +1002,14 @@ class App extends Component {
             {this.state.joinQrOpen && <JoinQr key="joinqr" close={() => this.setJoinQrOpen(false)} />}
             {this.state.firstLoginOpen && <NewUser key="welcom" />}
           </AnimatePresence>
+
+          <AnimatePresence>
+            {profileId && <ProfileSheet key={`profile`} userId={profileId} onClose={() => this.setState({ profileId: null })} />}
+            {pickerTracks && <AddToPlaylist key="picker" tracks={pickerTracks} title={pickerTitle} onClose={() => this.setState({ pickerTracks: null })} />}
+            {claim && <HostClaim key="claim" result={claim} onClose={this.dismissClaim} />}
+          </AnimatePresence>
+
+          {poke && <PokeToast key={poke.key} from={poke.from} user={this.userById(poke.from)} onBack={this.pokeBack} onClose={() => this.setState({ poke: null })} />}
         </AppContext.Provider>
       </div>
     );
@@ -845,6 +1019,7 @@ class App extends Component {
 const { pathname, search } = window.location;
 const speakerFlag = new URLSearchParams(search).get("speaker") === "1";
 const isTv = pathname.replace(/\/$/, "") === "/tv";
+const hostSecret = (pathname.match(/^\/host\/([^/]+)\/?$/) || [])[1];
 const root = createRoot(document.getElementById("react-root"));
 
 if (/^\/(speaker|tv)\/?$/.test(pathname)) {
@@ -853,7 +1028,7 @@ if (/^\/(speaker|tv)\/?$/.test(pathname)) {
 } else {
   // ?speaker=1 on any page also makes it the speaker
   if (speakerFlag) new SpeakerClient({ socket: io(), name: "Browser" }).start();
-  root.render(<App />);
+  root.render(<App hostSecret={hostSecret && decodeURIComponent(hostSecret)} />);
 }
 
 export { AppContext };

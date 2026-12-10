@@ -1,5 +1,5 @@
-import { IoChevronDown, IoClose, IoMusicalNotes, IoReorderTwo, IoRepeat, IoShuffle, IoTrash } from "react-icons/io5";
-import React, { useEffect, useRef, useState } from "react";
+import { IoChevronDown, IoClose, IoMusicalNotes, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
+import React, { useRef, useState } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
@@ -9,8 +9,7 @@ import { canEditSong } from "../Components/permissions";
 import SpeakerPicker from "./SpeakerPicker";
 import DragSheet from "../Components/DragSheet";
 import Equalizer from "../Components/Equalizer";
-import SwipeRow from "../Components/SwipeRow";
-import { nextAction, removeAction } from "../Components/songActions";
+import DragHandle, { SENSORS, lockToList } from "../Components/DragHandle";
 import "./PlayingQueue.css";
 
 const reorder = (list, startIndex, endIndex) => {
@@ -50,23 +49,7 @@ const Playing = (ctx, song) => {
   return !!curSong && curSong.queueId === song.queueId;
 };
 
-// Only the handle reorders, so the rest of the row is free to swipe
-const Handle = ({ dragHandleProps }) => {
-  const el = useRef(null);
-  useEffect(() => {
-    const node = el.current;
-    const stop = e => e.stopPropagation();
-    node.addEventListener("pointerdown", stop);
-    return () => node.removeEventListener("pointerdown", stop);
-  }, []);
-  return (
-    <div ref={el} className="pq-handle" aria-label="Drag to reorder" {...dragHandleProps}>
-      <IoReorderTwo />
-    </div>
-  );
-};
-
-const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) => {
+const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot, still }) => {
   const adder = song.addedBy && (ctx.users || []).find(u => u.id === song.addedBy);
   const open = () => ctx.openContextMenu(song, "queue");
   const editable = canEditSong(ctx.isHost, ctx.userID, song);
@@ -75,9 +58,10 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) 
       className={`pq-item ${snapshot.isDragging ? "pq-dragging" : ""}`}
       ref={provided.innerRef}
       {...provided.draggableProps}
+      style={lockToList(provided.draggableProps.style, ".pq-list")}
     >
-      <SwipeRow right={nextAction(ctx, song)} left={editable ? removeAction(ctx, song) : undefined} onTap={open} onLongPress={open}>
-        <div className={`pq-row ${isPlaying ? "pq-current" : ""}`}>
+      <motion.div layout={still.current ? false : "position"} layoutDependency={index} transition={{ type: "spring", damping: 28, stiffness: 320 }}>
+        <div className={`pq-row ${isPlaying ? "pq-current" : ""}`} {...provided.dragHandleProps} onClick={open} onContextMenu={e => e.preventDefault()}>
           <div className="pq-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
             {!song.Image && <IoMusicalNotes />}
             {isPlaying && (
@@ -89,7 +73,7 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) 
             <div className="pq-artist">{artistLine(song)}</div>
           </div>
           {adder && (
-            <UserAvatar className="pq-adder" id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} title={`Added by ${adder.name || "a guest"}`} />
+            <UserAvatar profile className="pq-adder" id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} title={`Added by ${adder.name || "a guest"}`} />
           )}
           {editable && (
             <button
@@ -104,14 +88,14 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, provided, snapshot }) 
               <IoClose />
             </button>
           )}
-          {editable && <Handle dragHandleProps={provided.dragHandleProps} />}
+          {editable && <DragHandle />}
         </div>
-      </SwipeRow>
+      </motion.div>
     </div>
   );
 };
 
-const Row = ({ song, index, playing }) => (
+const Row = ({ song, index, playing, still }) => (
   <AppContext.Consumer>
     {ctx => (
       <Draggable draggableId={song.queueId} index={index} isDragDisabled={!canEditSong(ctx.isHost, ctx.userID, song)}>
@@ -124,6 +108,7 @@ const Row = ({ song, index, playing }) => (
             isPlaying={Playing(ctx, song)}
             provided={provided}
             snapshot={snapshot}
+            still={still}
           />
         )}
       </Draggable>
@@ -133,8 +118,11 @@ const Row = ({ song, index, playing }) => (
 
 function App(props) {
   const [confirmClear, setConfirmClear] = useState(false);
+  // Rows slide to a new spot when the queue changes under them, but not while this person is dragging
+  const still = useRef(false);
 
   function onDragEnd(result) {
+    setTimeout(() => (still.current = false), 700);
     if (!result.destination) {
       return;
     }
@@ -218,6 +206,19 @@ function App(props) {
                     </button>
                   </>
                 )}
+                <button
+                  type="button"
+                  className="pq-btn"
+                  aria-label="Save queue as playlist"
+                  title="Save queue as playlist"
+                  disabled={ctx.Queue.Array.length === 0}
+                  onClick={e => {
+                    e.stopPropagation();
+                    ctx.openAddToPlaylist(ctx.Queue.Array, "Save queue as playlist");
+                  }}
+                >
+                  <IoSaveOutline />
+                </button>
                 <button type="button" className="pq-btn" aria-label="Close queue" onClick={props.close}>
                   <IoChevronDown />
                 </button>
@@ -249,7 +250,7 @@ function App(props) {
           )}
         </AppContext.Consumer>
         <div className="pq-list">
-          <DragDropContext onDragEnd={onDragEnd}>
+          <DragDropContext sensors={SENSORS} onDragStart={() => (still.current = true)} onDragEnd={onDragEnd}>
             <Droppable
               droppableId="droppable"
               mode="list"
@@ -264,6 +265,7 @@ function App(props) {
                       isPlaying={Playing(ctx, props.queue.Array[rubric.source.index])}
                       provided={provided}
                       snapshot={snapshot}
+                      still={still}
                     />
                   )}
                 </AppContext.Consumer>
@@ -275,7 +277,7 @@ function App(props) {
                     <div {...droppableProvided.droppableProps} ref={droppableProvided.innerRef}>
                       {ctx.Queue.Array.length === 0 && <div className="pq-empty">The queue is empty</div>}
                       {ctx.Queue.Array.map((song, idx) => (
-                        <Row key={song.queueId} song={song} index={idx} playing={props.playing} />
+                        <Row key={song.queueId} song={song} index={idx} playing={props.playing} still={still} />
                       ))}
                       {droppableProvided.placeholder}
                     </div>

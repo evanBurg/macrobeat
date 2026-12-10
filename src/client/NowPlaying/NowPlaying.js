@@ -79,7 +79,7 @@ class NowPlaying extends Component {
         {albumLine(song) && <Marquee className="np-album">{albumLine(song)}</Marquee>}
         {adder && (
           <div className="np-chip">
-            <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} />
+            <UserAvatar profile id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} />
             <span>Added by {adder.name || adder.user || "a guest"}</span>
           </div>
         )}

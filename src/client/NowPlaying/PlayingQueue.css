@@ -11,12 +11,11 @@
 .pq-on { color: var(--accent); }
 .pq-badge { position: absolute; top: 10px; right: 8px; font-size: 10px; font-weight: 800; }
 .pq-list { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 4px 8px calc(12px + env(safe-area-inset-bottom)); }
-.pq-item { margin-bottom: 4px; --sw-bg: var(--surface-1); }
-.pq-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 4px 8px 8px; box-sizing: border-box; border-radius: var(--radius-m); }
+.pq-item { margin-bottom: 4px; }
+.pq-row { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform 0.15s, box-shadow 0.15s, background 0.15s; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 4px 8px 8px; box-sizing: border-box; border-radius: var(--radius-m); }
 .pq-row:hover { background: var(--fill-1); }
 .pq-current { background: rgba(var(--accent-rgb), 0.18); box-shadow: inset 3px 0 0 var(--accent); }
-.pq-dragging { box-shadow: var(--shadow-2); }
-.pq-dragging .sw-front { background: var(--surface-3); }
+.pq-dragging .pq-row { transform: scale(1.02); background: var(--surface-3); box-shadow: var(--shadow-3); }
 .pq-art { position: relative; width: 48px; height: 48px; flex: none; border-radius: var(--radius-s); overflow: hidden; background: var(--surface-3) center / cover; display: flex; align-items: center; justify-content: center; color: var(--text-4); font-size: 22px; }
 .pq-art-eq { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); color: var(--accent); }
 .pq-info { flex: 1; min-width: 0; }

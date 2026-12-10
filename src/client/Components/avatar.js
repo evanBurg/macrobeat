@@ -1,16 +1,19 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
+import { AppContext } from "../AppContext";
 import { avatarUrl, initialsOf, hueOf } from "./avatarName";
 
 export { avatarUrl };
 
-// A person's picture, or coloured initials when it can't be loaded (old accounts have none)
-export const UserAvatar = ({ id, name, version, src: override, size = 40, className = "", title }) => {
+// A person's picture, or coloured initials when it can't be loaded (old accounts have none).
+// With `profile`, tapping it opens that person's profile sheet.
+export const UserAvatar = ({ id, name, version, src: override, size = 40, className = "", title, profile }) => {
   const src = override || avatarUrl(id, version);
   const [failed, setFailed] = useState(null);
+  const { openProfile } = useContext(AppContext);
   const style = { width: size, height: size };
 
-  if (!src || failed === src) {
-    return (
+  const face =
+    !src || failed === src ? (
       <span
         className={`ua ua-initials ${className}`}
         role="img"
@@ -20,8 +23,23 @@ export const UserAvatar = ({ id, name, version, src: override, size = 40, classN
       >
         {initialsOf(name)}
       </span>
+    ) : (
+      <img className={`ua ${className}`} src={src} alt={name || ""} title={title} style={style} onError={() => setFailed(src)} />
     );
-  }
 
-  return <img className={`ua ${className}`} src={src} alt={name || ""} title={title} style={style} onError={() => setFailed(src)} />;
+  if (!profile || !openProfile || !id) return face;
+  return (
+    <button
+      type="button"
+      className="ua-open"
+      aria-label={`${name || "Guest"}'s profile`}
+      onPointerDown={e => e.stopPropagation()}
+      onClick={e => {
+        e.stopPropagation();
+        openProfile(id);
+      }}
+    >
+      {face}
+    </button>
+  );
 };

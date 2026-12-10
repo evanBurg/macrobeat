@@ -58,7 +58,7 @@ const Hero = ({ onOpen, onSearch }) => {
           <div className="hm-hero-artist">{artistLine(song)}</div>
           {adder && (
             <div className="hm-hero-chip">
-              <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size={20} />
+              <UserAvatar profile id={adder.id} name={adder.name} version={adder.avatarVersion} size={20} />
               <span>{adder.name || "a guest"}</span>
             </div>
           )}

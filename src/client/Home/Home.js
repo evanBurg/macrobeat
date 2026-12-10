@@ -4,6 +4,7 @@ import { AppContext } from "../AppContext";
 import Hero from "./Hero";
 import UpNext from "./UpNext";
 import Presence from "./Presence";
+import Bubbles from "../Status/Bubbles";
 import { Shelf, TrackCard, ArtistCard } from "./Shelf";
 import "./Home.css";
 
@@ -74,6 +75,7 @@ class Home extends Component {
 
     return (
       <Page heading="Home">
+        <Bubbles />
         <div className="hm">
           <Hero onOpen={this.props.toggleNowPlaying} onSearch={this.props.goToSearch} />
           <UpNext />

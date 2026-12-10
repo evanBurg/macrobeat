@@ -8,28 +8,30 @@ const Row = props => {
   return <div className="mb-row" style={props.style}>{props.children}</div>;
 };
 
-const Page = props => {
-  return (
-    <AppContext.Consumer>
-      {context => (
-        <div className="mb-page" style={props.style}>
-          <div className="mb-page-head">
-            <Heading size="md" className="mb-page-title">{props.heading}</Heading>
-            {context.loading ? (
-              <Loader />
-            ) : (
-              <button type="button" className="mb-page-avatar" aria-label="Settings" onClick={() => context.settingsOpen(true)}>
-                <UserAvatar id={context.User.id} name={context.User.user} version={context.User.avatarVersion} size={40} />
-              </button>
-            )}
-          </div>
-          {props.children}
-        </div>
-      )}
-    </AppContext.Consumer>
-  );
-};
+const PageHead = ({ heading }) => (
+  <AppContext.Consumer>
+    {context => (
+      <div className="mb-page-head">
+        <Heading size="md" className="mb-page-title">{heading}</Heading>
+        {context.loading ? (
+          <Loader />
+        ) : (
+          <button type="button" className="mb-page-avatar" aria-label="Settings" onClick={() => context.settingsOpen(true)}>
+            <UserAvatar id={context.User.id} name={context.User.user} version={context.User.avatarVersion} size={40} />
+          </button>
+        )}
+      </div>
+    )}
+  </AppContext.Consumer>
+);
 
-export { Row, Page };
+const Page = props => (
+  <div className="mb-page" style={props.style}>
+    <PageHead heading={props.heading} />
+    {props.children}
+  </div>
+);
+
+export { Row, Page, PageHead };
 
 export default Page;
