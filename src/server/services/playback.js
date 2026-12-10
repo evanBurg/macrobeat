@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { PREFETCH_COUNT } from "../utilities/config.js";
+import { PREFETCH_COUNT, AUTO_SPEAKER_TV } from "../utilities/config.js";
 import { log } from "../utilities/util.js";
 
 /**
@@ -10,12 +10,13 @@ import { log } from "../utilities/util.js";
  * Emits: `change` ({ positionOnly }), `toast` ({ type, message }).
  */
 export class Playback extends EventEmitter {
-  constructor({ engine, cache, history = null, now = Date.now }) {
+  constructor({ engine, cache, history = null, now = Date.now, autoTv = AUTO_SPEAKER_TV }) {
     super();
     this.engine = engine;
     this.cache = cache;
     this.history = history;
     this._now = now;
+    this.autoTv = autoTv;
     this.status = `idle`; // idle | loading | playing | paused | ended
     this.wantPlay = true;
     this.positionMs = 0;
@@ -36,13 +37,16 @@ export class Playback extends EventEmitter {
     return this.speakers.find(s => s.id === this.activeId) ?? null;
   }
 
-  // The first speaker becomes active; later ones wait on standby until a host selects them
-  registerSpeaker(socket, name) {
+  // The first speaker becomes active; later ones wait on standby until a host selects them.
+  // A TV takes over from a plain browser speaker, because at a party the TV should win.
+  registerSpeaker(socket, name, kind) {
     const previous = this.speaker;
+    const isTv = kind === `tv`;
     this.speakers = this.speakers.filter(s => s.id !== socket.id);
-    this.speakers.push({ id: socket.id, name: name || `Speaker`, socket });
-    log(`speaker registered: ${name || socket.id}`);
-    if (previous && previous.id !== socket.id) return this._changed();
+    this.speakers.push({ id: socket.id, name: name || `Speaker`, kind: isTv ? `tv` : `browser`, socket });
+    log(`speaker registered: ${name || socket.id}${isTv ? ` (tv)` : ``}`);
+    const tvTakeover = this.autoTv && isTv && previous?.kind !== `tv`;
+    if (previous && previous.id !== socket.id && !tvTakeover) return this._changed();
     this.activeId = socket.id;
     this._speakerChanged(previous);
   }
@@ -100,7 +104,7 @@ export class Playback extends EventEmitter {
       volume: this.volume,
       speaker: this.speaker?.name ?? null,
       speakerCount: this.speakers.length,
-      speakers: this.speakers.map(({ id, name }) => ({ id, name, active: id === this.activeId }))
+      speakers: this.speakers.map(({ id, name, kind }) => ({ id, name, kind, active: id === this.activeId }))
     };
   }
 
@@ -165,7 +169,7 @@ export class Playback extends EventEmitter {
   _failed(item, err) {
     log(`failed to load ${item.track.Type}:${item.track.Name}: ${err.message}`);
     this._badTracks.add(`${item.track.Type}:${item.track.ID}`);
-    this._toast(`Couldn't play "${item.track.Name}": ${err.message}`);
+    this._toast(`Couldn't play "${item.track.Name}", skipping it`);
     this._failures += 1;
     if (this._failures > this.engine.length) {
       this.status = `ended`;

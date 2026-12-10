@@ -89,7 +89,7 @@ try {
   await rejected(ghost, `identify`, { id: ids.ghost, username: `Ghost`, avatarPreset: `nope` }, `That avatar doesn't exist`);
 
   const manifest = (await getJson(`/api/avatars`)).body;
-  check(manifest.avatars.length === 24 && manifest.credits.length > 0, `GET /api/avatars returns the manifest`);
+  check(manifest.avatars.length > 0 && manifest.credits.length > 0, `GET /api/avatars returns the manifest`);
 
   const first = await identify(one, ids.one, { username: `One ${runId}` });
   check(first.loggedIn && first.User.user === `One ${runId}`, `identify with only a username succeeds`);

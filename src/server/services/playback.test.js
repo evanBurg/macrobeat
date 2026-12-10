@@ -16,8 +16,8 @@ describe(`speakers`, () => {
     player.registerSpeaker(b, `TV`);
     expect(player.speaker.id).toBe(`a`);
     expect(player.state().speakers).toEqual([
-      { id: `a`, name: `Living room`, active: true },
-      { id: `b`, name: `TV`, active: false }
+      { id: `a`, name: `Living room`, kind: `browser`, active: true },
+      { id: `b`, name: `TV`, kind: `browser`, active: false }
     ]);
     expect(player.state().speakerCount).toBe(2);
   });
@@ -75,5 +75,37 @@ describe(`speakers`, () => {
     player.removeSpeaker(`a`);
     player.registerSpeaker(socket(`a2`), `A`);
     expect(player.speaker.id).toBe(`a2`);
+  });
+});
+
+describe(`speaker kind`, () => {
+  const makeTv = autoTv => {
+    const cache = { ensure: vi.fn(), resolve: vi.fn(), prefetch: vi.fn(), setPinned: vi.fn() };
+    return new Playback({ engine: new QueueEngine(), cache, autoTv });
+  };
+
+  it(`lets a TV take over from a browser speaker and passes kind through`, () => {
+    const player = makeTv(true);
+    const [a, tv] = [socket(`a`), socket(`tv`)];
+    player.registerSpeaker(a, `Laptop`);
+    player.registerSpeaker(tv, `TV`, `tv`);
+    expect(player.speaker.id).toBe(`tv`);
+    expect(a.emit).toHaveBeenCalledWith(`speaker:pause`);
+    expect(player.state().speakers.map(s => s.kind)).toEqual([`browser`, `tv`]);
+  });
+
+  it(`keeps an active TV when a browser or another TV joins`, () => {
+    const player = makeTv(true);
+    player.registerSpeaker(socket(`tv`), `TV`, `tv`);
+    player.registerSpeaker(socket(`b`), `Laptop`);
+    player.registerSpeaker(socket(`tv2`), `TV 2`, `tv`);
+    expect(player.speaker.id).toBe(`tv`);
+  });
+
+  it(`stays on standby when AUTO_SPEAKER_TV is off`, () => {
+    const player = makeTv(false);
+    player.registerSpeaker(socket(`a`), `Laptop`);
+    player.registerSpeaker(socket(`tv`), `TV`, `tv`);
+    expect(player.speaker.id).toBe(`a`);
   });
 });

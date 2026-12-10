@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { Server as SocketServer } from "socket.io";
-import { searchroutes, userroutes, mediaroutes, historyroutes } from "./src/server/routes/index.js";
+import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
 import {
   spotifyservice,
@@ -20,8 +20,11 @@ import {
   updateYtdlpInBackground,
   fetchInfo,
   permissions,
-  identity
+  identity,
+  createParty,
+  advertiseMdns
 } from "./src/server/services/index.js";
+import pkg from "./package.json" with { type: "json" };
 import { util, config } from "./src/server/utilities/index.js";
 
 const app = express();
@@ -33,12 +36,14 @@ cache.registerResolver(`spotify`, resolveToYouTube, rematchToYouTube);
 cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
 const history = new HistoryRecorder({ onChange: () => emitHistoryChanged(), onLibraryChange: () => emitLibraryChanged() });
 const Player = new Playback({ engine, cache, history });
+const party = createParty();
 
 app.use(express.json({ limit: `5mb` }));
 
 app.use(`/api/search`, searchroutes);
 app.use(`/api`, userroutes({ isOnline: id => onlineIds.has(id) }));
 app.use(`/api`, historyroutes);
+app.use(`/api`, partyroutes(party));
 app.use(`/media`, mediaroutes(cache));
 
 const indexHtml = path.join(config.DIST_DIR, `index.html`);
@@ -408,7 +413,7 @@ io.on(`connection`, socket => {
     if (!Player.selectSpeaker(speakerId)) toast(socket, `That speaker isn't connected`);
   });
 
-  on(`speaker:register`, ({ name } = {}) => Player.registerSpeaker(socket, name));
+  on(`speaker:register`, ({ name, kind } = {}) => Player.registerSpeaker(socket, name, kind));
 
   on(`speaker:position`, data => Player.onPosition(socket.id, data));
 
@@ -436,6 +441,15 @@ ensureYtdlp()
 cache.evict();
 spotifyservice.probe();
 
+party.watch(() => io.emit(`party:changed`));
+
 server.listen(port, () => {
   util.log(`listening on port ${port}`);
+  const stopMdns = advertiseMdns({ port, version: pkg.version });
+  const shutdown = () => {
+    stopMdns();
+    setTimeout(() => process.exit(0), 300).unref();
+  };
+  process.on(`SIGINT`, shutdown);
+  process.on(`SIGTERM`, shutdown);
 });

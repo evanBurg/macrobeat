@@ -1,0 +1,45 @@
+import QRCode from "qrcode";
+import { config, util } from "../utilities/index.js";
+import { pickLanAddress, buildJoinUrl } from "./lan-address.js";
+
+const CHECK_MS = 60 * 1000;
+
+// Dark modules on a white background; the client frames it as a rounded white card
+const qrSvg = url => QRCode.toString(url, { type: `svg`, margin: 1, errorCorrectionLevel: `M`, color: { dark: `#000000ff`, light: `#ffffffff` } });
+
+export const createParty = ({
+  getAddress = () => pickLanAddress(),
+  publicUrl = config.PUBLIC_URL,
+  port = config.PUBLIC_PORT,
+  name = config.PARTY_NAME
+} = {}) => {
+  let cached = null;
+  let cachedFor = null;
+
+  const joinUrl = () => buildJoinUrl({ publicUrl, address: getAddress(), port });
+
+  const info = async () => {
+    const url = joinUrl();
+    if (cachedFor !== url) {
+      cached = { joinUrl: url, qrSvg: await qrSvg(url), hostPin: null, name };
+      cachedFor = url;
+    }
+    return cached;
+  };
+
+  // Calls onChange when the join address changes; returns a stop function
+  const watch = (onChange, every = CHECK_MS) => {
+    let last = joinUrl();
+    const timer = setInterval(() => {
+      const next = joinUrl();
+      if (next === last) return;
+      last = next;
+      util.log(`join address changed: ${next}`);
+      onChange(next);
+    }, every);
+    timer.unref?.();
+    return () => clearInterval(timer);
+  };
+
+  return { info, watch };
+};
