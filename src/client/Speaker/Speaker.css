@@ -108,3 +108,23 @@ html:has(.sp) { overflow: hidden; }
 .sp-recap { font-size: calc(var(--u) * 1.5); font-weight: 600; color: var(--text-2); }
 @media (prefers-reduced-motion: reduce) { .sp-pick { animation: none; } }
 .sp-end .sp-join-large .sp-qr { width: calc(var(--u) * 21); }
+
+/* Chat bubbles drifting up the TV, slower than reactions so they can be read */
+.tc { position: fixed; inset: 0; z-index: 7; overflow: hidden; pointer-events: none; --u: min(1vw, 1.7778vh); }
+.tc-item { position: absolute; bottom: calc(var(--u) * 4); display: flex; align-items: flex-end; gap: calc(var(--u) * 0.8); max-width: calc(var(--u) * 34); opacity: 0; will-change: transform, opacity; animation: tc-float 7s ease-out forwards; }
+.tc-ua { flex: none; box-shadow: 0 0 0 calc(var(--u) * 0.15) var(--bg); }
+.tc-bubble { min-width: 0; padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2); border-radius: calc(var(--u) * 1.2) calc(var(--u) * 1.2) calc(var(--u) * 1.2) calc(var(--u) * 0.3); background: rgba(16, 18, 28, 0.82); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 calc(var(--u) * 0.6) calc(var(--u) * 2) rgba(0, 0, 0, 0.35); }
+.tc-name { font-size: calc(var(--u) * 1); font-weight: 700; color: var(--accent, #f25f5c); margin-bottom: calc(var(--u) * 0.2); }
+.tc-text { font-size: calc(var(--u) * 1.5); line-height: 1.3; color: #fff; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tc-draw { display: block; width: calc(var(--u) * 14); height: auto; margin-top: calc(var(--u) * 0.4); background: #fff; border-radius: calc(var(--u) * 0.5); }
+
+@keyframes tc-float {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.9); }
+  6% { opacity: 1; transform: translate(calc(var(--drift) * 0.1), -4dvh) scale(1); }
+  80% { opacity: 1; transform: translate(calc(var(--drift) * 0.8), -52dvh); }
+  100% { opacity: 0; transform: translate(var(--drift), -64dvh); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-item { animation-name: rx-fade; animation-duration: 7s; }
+}

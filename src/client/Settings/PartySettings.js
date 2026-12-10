@@ -15,7 +15,8 @@ const TOGGLES = [
   { key: "autoplaySimilar", label: "Similar songs when the queue ends", hint: "Keep the music going with a related song." },
   { key: "normalizeVolume", label: "Even out volume", hint: "Turns down songs that were mastered extra loud." },
   { key: "blockDuplicates", label: "Block duplicates", hint: "Guests can't add a song that's already coming up." },
-  { key: "showJoinUrl", label: "Show join link on the TV", hint: "Show the address as text under the QR code." }
+  { key: "showJoinUrl", label: "Show join link on the TV", hint: "Show the address as text under the QR code." },
+  { key: "chatOnTv", label: "Chat on the TV", hint: "Chat messages float up the TV screen. Whispers never show." }
 ];
 
 const SLIDER_DELAY = 300;

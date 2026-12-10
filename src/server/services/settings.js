@@ -12,7 +12,8 @@ export const SCHEMA = {
   autoplaySimilar: toggle(false),
   normalizeVolume: toggle(true),
   blockDuplicates: toggle(true),
-  showJoinUrl: toggle(false)
+  showJoinUrl: toggle(false),
+  chatOnTv: toggle(true)
 };
 
 export const KEYS = Object.keys(SCHEMA);

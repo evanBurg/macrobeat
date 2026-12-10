@@ -16,7 +16,8 @@ describe(`settings`, () => {
       autoplaySimilar: false,
       normalizeVolume: true,
       blockDuplicates: true,
-      showJoinUrl: false
+      showJoinUrl: false,
+      chatOnTv: true
     });
   });
 

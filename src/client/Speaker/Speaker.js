@@ -5,6 +5,7 @@ import { DEFAULT_ACCENT, applyAccent, getAccent } from "../Components/accent";
 import { UserAvatar } from "../Components/avatar";
 import { AutoPick, PICKED, isAutoPick } from "../Components/AutoPick";
 import FloatingReactions from "../Reactions/FloatingReactions";
+import FloatingChat from "./FloatingChat";
 import { AnimatePresence, motion } from "motion/react";
 import { overlay } from "../Components/motion";
 import TvLyrics, { WithLyrics } from "../Lyrics/TvLyrics";
@@ -418,6 +419,7 @@ class Speaker extends Component {
           )}
         </div>
         {tv && <Notices items={notices} />}
+        {tv && this.state.settings.chatOnTv && <FloatingChat socket={this.socket} userById={this.userById} />}
         {tv && <FloatingReactions socket={this.socket} variant="tv" userById={this.userById} />}
         {qrOpen && party && this.renderQr()}
         {blocked && (
