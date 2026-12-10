@@ -89,9 +89,9 @@ class Settings extends Component {
             </div>
             <div style={styles.row}>
               <Text style={styles.text}>
-                {ctx.spotifyAccess
+                {ctx.sources.spotify.on
                   ? "Spotify search is on."
-                  : "Spotify search is off. The host can turn it on by setting SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in .env."}
+                  : `Spotify search is off. ${ctx.sources.spotify.reason || ""}`}
               </Text>
             </div>
             <div style={styles.bottomRow}>

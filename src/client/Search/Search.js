@@ -70,6 +70,9 @@ const styles = {
   }
 };
 
+// Deezer is plain "Music" to guests, and the bundled Font Awesome has no Deezer logo
+const iconFor = service => (service === "deezer" ? "fas fa-music" : `fab fa-${service}`);
+
 class CustomSong extends Component {
   constructor(props) {
     super(props);
@@ -130,17 +133,43 @@ class Search extends Component {
       search: "",
       debounceTimer: null,
       customOpen: false,
-      selectedServices: ["youtube", "soundcloud", "bandcamp", "spotify"]
+      selectedServices: ["deezer", "youtube", "soundcloud", "bandcamp", "spotify"]
     };
   }
 
-  getResults = async context => {
-    let { results, search, selectedServices } = this.state;
+  // Spotify can be off for reasons the server knows (no keys, app owner without premium)
+  isAvailable = (source, context) => source !== "spotify" || context.sources.spotify.on;
 
-    let filter = encodeURIComponent(JSON.stringify(selectedServices));
+  // Interleaves the sources that have answered so far, always in chip order
+  merge = bySource => {
+    const lists = this.services.map(srv => bySource[srv.value] || []);
+    const longest = Math.max(0, ...lists.map(list => list.length));
+    const merged = [];
+    for (let i = 0; i < longest; i++) {
+      lists.forEach(list => i < list.length && merged.push(list[i]));
+    }
+    return merged;
+  };
+
+  fetchSource = async (source, search, signal) => {
+    const filter = encodeURIComponent(JSON.stringify([source]));
+    try {
+      const response = await fetch(`/api/search/${encodeURIComponent(search)}?services=${filter}`, { signal });
+      if (!response.ok) return [];
+      return (await response.json()).map(song => new Song(song, song.source));
+    } catch (e) {
+      if (e.name === "AbortError") throw e;
+      return [];
+    }
+  };
+
+  getResults = async context => {
+    const { search, selectedServices } = this.state;
+
+    // Only the newest search may update the results; this cancels every request still in flight
+    this.controller?.abort();
 
     if (!search) {
-      this.controller?.abort();
       return this.setState({
         results: [],
         resultItems: [],
@@ -148,79 +177,80 @@ class Search extends Component {
       });
     }
 
-    // Only the newest request may update the results
-    this.controller?.abort();
     const controller = new AbortController();
     this.controller = controller;
 
-    try {
-      const response = await fetch(`/api/search/${encodeURIComponent(search)}?services=${filter}`, {
-        signal: controller.signal
-      });
-      if (response.ok) {
-        results = (await response.json()).map(
-          song => new Song(song, song.source)
-        );
+    const sources = selectedServices.filter(source => this.isAvailable(source, context));
+    const bySource = {};
+    let pending = sources.length;
+    if (!pending) return this.setState({ results: [], resultItems: [], loading: false });
+
+    // One request per source, shown as each one arrives
+    sources.forEach(async source => {
+      try {
+        bySource[source] = await this.fetchSource(source, search, controller.signal);
+      } catch {
+        return;
       }
-    } catch (e) {
-      if (e.name === "AbortError") return;
-      results = [];
-    }
-    if (controller.signal.aborted) return;
-
-    this.setState({
-      results,
-      resultItems: results.map((result, idx) => {
-        const backgroundStyles = {
-          backgroundColor: "rgba(0, 0, 0, 0.45)",
-          backgroundImage: `url(${result.Image})`,
-          backgroundPosition: "center",
-          backgroundSize: "cover",
-          backgroundRepeat: "no-repeat"
-        };
-
-        return (
-          <div
-            key={`search-${idx}`}
-            style={styles.resultRow}
-            onClick={() => context.openContextMenu(result, "searchSong")}
-          >
-            <div style={{ display: "flex" }}>
-              <div
-                style={{
-                  ...styles.resultImage,
-                  ...backgroundStyles
-                }}
-                key={result.Image}
-              />
-              <div style={styles.resultInfo}>
-                <Header
-                  style={{
-                    fontSize: "1em",
-                    fontWeight: "bold"
-                  }}
-                >
-                  {result.Name}
-                </Header>
-                <Text
-                  style={{
-                    fontSize: "0.9em"
-                  }}
-                >
-                  Song • {result.Artist} • {result.Album}
-                </Text>
-              </div>
-            </div>
-
-            <i
-              style={{ paddingLeft: 10, paddingTop: 3 }}
-              className={`fab fa-${result.Type.toLowerCase()}`}
-            />
-          </div>
-        );
-      }),
-      loading: false
+      if (controller.signal.aborted) return;
+      pending -= 1;
+      const results = this.merge(bySource);
+      this.setState({
+        results,
+        resultItems: results.map(this.renderResult(context)),
+        loading: pending > 0 && results.length === 0
+      });
     });
+  };
+
+  renderResult = context => (result, idx) => {
+    const backgroundStyles = {
+      backgroundColor: "rgba(0, 0, 0, 0.45)",
+      backgroundImage: `url(${result.Image})`,
+      backgroundPosition: "center",
+      backgroundSize: "cover",
+      backgroundRepeat: "no-repeat"
+    };
+
+    return (
+      <div
+        key={`search-${idx}`}
+        style={styles.resultRow}
+        onClick={() => context.openContextMenu(result, "searchSong")}
+      >
+        <div style={{ display: "flex" }}>
+          <div
+            style={{
+              ...styles.resultImage,
+              ...backgroundStyles
+            }}
+            key={result.Image}
+          />
+          <div style={styles.resultInfo}>
+            <Header
+              style={{
+                fontSize: "1em",
+                fontWeight: "bold"
+              }}
+            >
+              {result.Name}
+            </Header>
+            <Text
+              style={{
+                fontSize: "0.9em"
+              }}
+            >
+              Song • {result.Artist} • {result.Album}
+            </Text>
+          </div>
+        </div>
+
+        <i
+          style={{ paddingLeft: 10, paddingTop: 3 }}
+          className={iconFor(result.Type.toLowerCase())}
+        />
+      </div>
+    );
   };
 
   debounce = ctx => {
@@ -239,6 +269,10 @@ class Search extends Component {
   };
 
   services = [
+    {
+      label: "Music",
+      value: "deezer"
+    },
     {
       label: "YouTube",
       value: "youtube"
@@ -293,7 +327,7 @@ class Search extends Component {
                 flex="grow"
                 overflow="scrollX"
               >
-                {this.services.map(srv => {
+                {this.services.filter(srv => this.isAvailable(srv.value, context)).map(srv => {
                   let selected = this.state.selectedServices.includes(
                     srv.value
                   );
@@ -311,7 +345,7 @@ class Search extends Component {
                       {srv.label}
                       <i
                         style={{ paddingLeft: 6, paddingTop: 3 }}
-                        className={`fab fa-${srv.value}`}
+                        className={iconFor(srv.value)}
                       />
                     </Text>
                   );

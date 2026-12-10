@@ -130,7 +130,7 @@ class App extends Component {
         user: undefined,
         avatarVersion: undefined
       },
-      spotifyAccess: false,
+      sources: { deezer: true, spotify: { on: false } },
       Queue: null,
       Library: null,
       loading: false,
@@ -250,9 +250,7 @@ class App extends Component {
           ? new Library(data.library, [])
           : this.state.Library,
         loading: false,
-        spotifyAccess: data.hasOwnProperty("spotify")
-          ? data.spotify
-          : this.state.spotifyAccess
+        sources: data.sources || this.state.sources
       });
     }
   };
@@ -318,19 +316,20 @@ class App extends Component {
   }
 
   richMediaNotification = () => {
-    if (this.audioTag && navigator.mediaSession) {
+    if (this.audioTag && navigator.mediaSession && window.MediaMetadata) {
 
       let { playing } = this.state;
       playing ? this.audioTag.play().catch(() => {}) : this.audioTag.pause()
       let song = this.state.Queue && this.state.Queue.CurrentSong;
       
       if (song && (!navigator.mediaSession.metadata || song.Name !== navigator.mediaSession.metadata.title)) {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: song.Name,
-          artist: song.Artist,
-          album: song.Album,
-          artwork: [{ src: song.Image }]
-        });
+        try {
+          const meta = { title: song.Name || "", artist: song.Artist || "", album: song.Album || "" };
+          if (song.Image) meta.artwork = [{ src: new URL(song.Image, window.location.href).href }];
+          navigator.mediaSession.metadata = new MediaMetadata(meta);
+        } catch (err) {
+          navigator.mediaSession.metadata = null;
+        }
 
         navigator.mediaSession.playbackState = playing ? "playing" : "paused"
 
@@ -767,7 +766,7 @@ class App extends Component {
       collectionItem,
       collectionType,
       queueOpen,
-      spotifyAccess,
+      sources,
       userID,
       users,
       status,
@@ -791,7 +790,7 @@ class App extends Component {
       identify: this.openWelcomePage,
       socket: this.state.socket,
       settingsOpen: this.setSettingsState,
-      spotifyAccess,
+      sources,
       userID,
       users,
       currentDuration,
@@ -840,6 +839,7 @@ class App extends Component {
                 close={this.closeQueue}
                 reorderQueue={this.reorderQueue}
                 queue={this.state.Queue}
+                playing={playing}
               />
             )}
           </AnimatePresence>

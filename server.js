@@ -9,6 +9,8 @@ import { User, Song } from "./src/server/models/index.js";
 import {
   spotifyservice,
   resolveToYouTube,
+  rematchToYouTube,
+  lookupTrackFields,
   enrichSong,
   QueueEngine,
   Playback,
@@ -24,7 +26,8 @@ const port = config.PORT;
 
 const engine = new QueueEngine();
 const cache = new AudioCache();
-cache.registerResolver(`spotify`, resolveToYouTube);
+cache.registerResolver(`spotify`, resolveToYouTube, rematchToYouTube);
+cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
 const Player = new Playback({ engine, cache });
 
 app.use(express.json({ limit: `5mb` }));
@@ -52,7 +55,7 @@ const HEARTBEAT_MS = 5000;
 let users = [];
 
 const TRACK_FIELDS = [`ID`, `Type`, `Name`, `Artist`, `Album`, `Image`, `ArtistImage`, `Length`];
-const PLAYABLE = [`youtube`, `soundcloud`, `bandcamp`, `spotify`, `url`];
+const PLAYABLE = [`youtube`, `soundcloud`, `bandcamp`, `spotify`, `deezer`, `url`];
 
 const cleanTrack = song => {
   if (!song || !song.ID || !PLAYABLE.includes(song.Type)) return null;
@@ -65,21 +68,32 @@ const cleanTrack = song => {
 };
 
 // Custom URL tracks arrive with the URL as their name; fill in the real details from yt-dlp
-const enrichUrlTracks = items =>
-  items
-    .filter(item => item.track.Type === `url` && item.track.Name === item.track.ID)
-    .forEach(async item => {
-      try {
-        const info = await fetchInfo(item.track.ID);
-        item.track.Name = info.title || item.track.Name;
-        item.track.Artist = info.uploader || info.channel || item.track.Artist;
-        item.track.Length = Math.round(info.duration || 0);
-        item.track.Image = info.thumbnail || item.track.Image;
-        emitQueue();
-      } catch (e) {
-        util.log(`url metadata lookup failed: ${e.message}`);
-      }
+const enrichUrlTrack = async item => {
+  if (item.track.Type !== `url` || item.track.Name !== item.track.ID) return;
+  try {
+    const info = await fetchInfo(item.track.ID);
+    engine.updateTrack(item.queueId, {
+      Name: info.title || item.track.Name,
+      Artist: info.uploader || info.channel || item.track.Artist,
+      Length: Math.round(info.duration || 0),
+      Image: info.thumbnail || item.track.Image
     });
+  } catch (e) {
+    util.log(`url metadata lookup failed: ${e.message}`);
+  }
+};
+
+// YouTube and URL titles are messy: swap in clean title, artist, album and square cover when a catalog agrees
+const enrichQueueItems = items =>
+  items.forEach(async item => {
+    try {
+      await enrichUrlTrack(item);
+      const fields = await lookupTrackFields(item.track);
+      if (fields) engine.updateTrack(item.queueId, fields);
+    } catch (e) {
+      util.log(`queue metadata lookup failed: ${e.message}`);
+    }
+  });
 
 const cleanTracks = songs => (Array.isArray(songs) ? songs.map(cleanTrack).filter(Boolean) : []);
 
@@ -167,7 +181,7 @@ io.on(`connection`, socket => {
     User: toClientUser(guest),
     loggedIn: true,
     library: getLibrary(),
-    spotify: spotifyservice.isLoggedIn()
+    sources: { deezer: true, spotify: spotifyservice.status() }
   });
 
   socket.on(`init`, ({ id } = {}) => {
@@ -214,13 +228,15 @@ io.on(`connection`, socket => {
     if (!track) return socket.emit(`queueError`);
     const items = [engine.add(track, socket.userId)];
     Player.afterAdd(items);
-    enrichUrlTracks(items);
+    enrichQueueItems(items);
   });
 
   socket.on(`queueMultiple`, songArray => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`queueError`);
-    Player.afterAdd(engine.addMany(tracks, socket.userId));
+    const items = engine.addMany(tracks, socket.userId);
+    Player.afterAdd(items);
+    enrichQueueItems(items);
   });
 
   socket.on(`playNext`, song => {
@@ -228,13 +244,15 @@ io.on(`connection`, socket => {
     if (!track) return socket.emit(`playNextError`);
     const items = [engine.playNext(track, socket.userId)];
     Player.afterAdd(items);
-    enrichUrlTracks(items);
+    enrichQueueItems(items);
   });
 
   socket.on(`playNextMultiple`, songArray => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`playNextError`);
-    Player.afterAdd(engine.playNextMany(tracks, socket.userId));
+    const items = engine.playNextMany(tracks, socket.userId);
+    Player.afterAdd(items);
+    enrichQueueItems(items);
   });
 
   socket.on(`removeFromQueue`, song => {
@@ -349,6 +367,7 @@ ensureYtdlp()
   .catch(err => util.log(`yt-dlp unavailable, playback will fail: ${err.message}`));
 
 cache.evict();
+spotifyservice.probe();
 
 server.listen(port, () => {
   util.log(`listening on port ${port}`);

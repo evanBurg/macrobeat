@@ -1,30 +1,21 @@
-import { SpotifyCache, ArtistImage } from "../models/index.js";
-import { QUERY_LIMIT } from "../utilities/config.js";
+import { MetadataCache, ArtistImage } from "../models/index.js";
+import { QUERY_LIMIT, SEARCH_TTL, LOOKUP_TTL, MISS_TTL } from "../utilities/config.js";
+import { CooldownError, createRequestGate } from "../utilities/request-gate.js";
 import { log } from "../utilities/util.js";
 
 const TOKEN_URL = `https://accounts.spotify.com/api/token`;
 const SEARCH_URL = `https://api.spotify.com/v1/search`;
-const MAX_CONCURRENT = 2;
 const MIN_QUERY_LENGTH = 3;
-const SEARCH_TTL = 24 * 3600;
-const ARTIST_TTL = 30 * 24 * 3600;
-const ARTIST_MISS_TTL = 24 * 3600;
+const PREMIUM_COOLDOWN_S = 3600;
+const NOT_CONFIGURED = `Not set up. The host can add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in .env.`;
 
-export class SpotifyCooldownError extends Error {
-  constructor(seconds) {
-    super(`Spotify is rate limited, retrying in ${seconds}s`);
-    this.name = `SpotifyCooldownError`;
-  }
-}
+export const SpotifyCooldownError = CooldownError;
+
+const gate = createRequestGate({ name: `spotify`, concurrency: 2 });
 
 let token = null;
 let tokenExpiry = 0;
 let tokenPromise = null;
-let cooldownUntil = 0;
-let active = 0;
-let apiCalls = 0;
-const waiting = [];
-const inflight = new Map();
 
 // Catalog only (client credentials). Enabled when both app credentials are set.
 const isLoggedIn = () => {
@@ -32,22 +23,18 @@ const isLoggedIn = () => {
   return !!id && !!secret && !id.startsWith(`{`);
 };
 
-const countedFetch = (url, options) => {
-  apiCalls += 1;
-  log(`spotify api calls: ${apiCalls}`);
-  return fetch(url, options);
-};
-
-const checkCooldown = () => {
-  const left = Math.ceil((cooldownUntil - Date.now()) / 1000);
-  if (left > 0) throw new SpotifyCooldownError(left);
+/** `{ on, reason }` for the client. Off while the app is configured wrongly (e.g. owner has no premium). */
+const status = () => {
+  if (!isLoggedIn()) return { on: false, reason: NOT_CONFIGURED };
+  const { reason } = gate.status();
+  return reason ? { on: false, reason } : { on: true };
 };
 
 const getToken = async () => {
   if (token && Date.now() < tokenExpiry - 60000) return token;
   tokenPromise ??= (async () => {
     const { SPOTIFY_CLIENT_ID: id, SPOTIFY_CLIENT_SECRET: secret } = process.env;
-    const res = await countedFetch(TOKEN_URL, {
+    const res = await gate.fetch(TOKEN_URL, {
       method: `POST`,
       headers: {
         Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString(`base64`)}`,
@@ -64,58 +51,42 @@ const getToken = async () => {
   return tokenPromise;
 };
 
-const acquire = () => {
-  if (active < MAX_CONCURRENT) {
-    active += 1;
-    return Promise.resolve();
+// The app's owner needs premium: every call fails the same way, so stop calling for a while
+const checkPremium = async res => {
+  const text = await res.text();
+  if (!/premium/i.test(text)) throw new Error(`Spotify search failed: 403`);
+  let reason = text;
+  try {
+    reason = JSON.parse(text).error?.message ?? text;
+  } catch {
+    // not JSON, keep the text
   }
-  return new Promise(resolve => waiting.push(resolve));
-};
-
-const release = () => {
-  const next = waiting.shift();
-  if (next) next();
-  else active -= 1;
+  gate.cooldown(PREMIUM_COOLDOWN_S, reason);
+  log(`spotify is off for ${PREMIUM_COOLDOWN_S / 3600}h: ${reason}`);
+  gate.check();
 };
 
 const apiGet = async (url, retried = false) => {
-  const res = await countedFetch(url, { headers: { Authorization: `Bearer ${await getToken()}` } });
+  const res = await gate.fetch(url, { headers: { Authorization: `Bearer ${await getToken()}` } });
   if (res.status === 401 && !retried) {
     token = null;
     return apiGet(url, true);
   }
-  if (res.status === 429) {
-    const seconds = Math.max(parseInt(res.headers.get(`Retry-After`), 10) || 1, 1);
-    cooldownUntil = Date.now() + seconds * 1000;
-    log(`spotify rate limited, pausing for ${seconds}s`);
-    throw new SpotifyCooldownError(seconds);
-  }
+  if (res.status === 403) await checkPremium(res);
   if (!res.ok) throw new Error(`Spotify search failed: ${res.status}`);
   return res.json();
 };
 
-const request = async (type, query) => {
-  checkCooldown();
-  await acquire();
-  try {
-    checkCooldown();
-    return await apiGet(`${SEARCH_URL}?${new URLSearchParams({ q: query, type, limit: String(QUERY_LIMIT) })}`);
-  } finally {
-    release();
-  }
-};
-
-// Identical lookups that are already running share one promise
-const dedupe = (key, fn) => {
-  if (!inflight.has(key)) inflight.set(key, fn().finally(() => inflight.delete(key)));
-  return inflight.get(key);
+const request = (type, query) => {
+  gate.check();
+  return apiGet(`${SEARCH_URL}?${new URLSearchParams({ q: query, type, limit: String(QUERY_LIMIT) })}`);
 };
 
 const cached = async (key, type, query, ttl) => {
-  let body = SpotifyCache.get(key);
+  let body = MetadataCache.get(key);
   if (!body) {
     body = await request(type, query);
-    SpotifyCache.put(key, body, ttl(body));
+    MetadataCache.put(key, body, ttl(body));
   }
   return body;
 };
@@ -123,8 +94,8 @@ const cached = async (key, type, query, ttl) => {
 const search = async searchQuery => {
   const query = searchQuery.trim();
   if (query.length < MIN_QUERY_LENGTH) return [];
-  const key = `search:${query.toLowerCase()}`;
-  const body = await dedupe(key, () => cached(key, `track`, query, () => SEARCH_TTL));
+  const key = `spotify:search:${query.toLowerCase()}`;
+  const body = await gate.dedupe(key, () => cached(key, `track`, query, () => SEARCH_TTL));
   return formatResults(body);
 };
 
@@ -144,9 +115,9 @@ const attemptFindArtistImage = async artist => {
   if (known) return known;
   if (!isLoggedIn()) return false;
   try {
-    const key = `artist:${artist.toLowerCase()}`;
-    const body = await dedupe(key, () =>
-      cached(key, `artist`, artist, found => (found.artists?.items?.[0] ? ARTIST_TTL : ARTIST_MISS_TTL))
+    const key = `spotify:artist:${artist.toLowerCase()}`;
+    const body = await gate.dedupe(key, () =>
+      cached(key, `artist`, artist, found => (found.artists?.items?.[0] ? LOOKUP_TTL : MISS_TTL))
     );
     const match = body.artists?.items?.[0];
     const image = match?.images?.[0]?.url;
@@ -154,9 +125,12 @@ const attemptFindArtistImage = async artist => {
     ArtistImage.setImage(artist, match.id, image);
     return image;
   } catch (e) {
-    log(`spotify artist image lookup failed:`, e.message);
+    if (!(e instanceof CooldownError)) log(`spotify artist image lookup failed:`, e.message);
     return false;
   }
 };
 
-export { search, isLoggedIn, attemptFindArtistImage };
+// One call at startup so the clients know early whether Spotify works
+const probe = () => (isLoggedIn() ? search(`spotify`).catch(() => {}) : Promise.resolve());
+
+export { search, isLoggedIn, status, probe, attemptFindArtistImage };

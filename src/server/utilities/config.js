@@ -8,3 +8,7 @@ export const PORT = parseInt(process.env.PORT, 10) || 5000;
 export const QUERY_LIMIT = parseInt(process.env.QUERY_LIMIT, 10) || 15;
 export const AUDIO_CACHE_MB = parseInt(process.env.AUDIO_CACHE_MB, 10) || 2048;
 export const PREFETCH_COUNT = 2;
+export const USER_AGENT = `Macrobeat/2.0`;
+export const SEARCH_TTL = 24 * 3600;
+export const LOOKUP_TTL = 30 * 24 * 3600;
+export const MISS_TTL = 24 * 3600;

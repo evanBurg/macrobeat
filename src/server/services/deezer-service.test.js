@@ -1,0 +1,121 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const json = body => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": `application/json` } });
+
+const track = (id, title, album, rank, artist = `M83`) => ({
+  id,
+  title,
+  rank,
+  duration: 244,
+  isrc: `ISRC${id}`,
+  artist: { name: artist, picture_xl: `http://artist/${artist}` },
+  album: { title: album, cover_xl: `http://cover/${id}/1000x1000.jpg` }
+});
+
+let service;
+let fetchMock;
+
+const mockDeezer = api => {
+  fetchMock = vi.fn(async url => json(api(new URL(url))));
+  vi.stubGlobal(`fetch`, fetchMock);
+};
+
+beforeEach(async () => {
+  vi.resetModules();
+  vi.spyOn(console, `log`).mockImplementation(() => {});
+  service = await import(`./deezer-service.js`);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe(`deezer search`, () => {
+  it(`prefers the original album over a more popular remix EP`, async () => {
+    mockDeezer(() => ({
+      data: [
+        track(1, `Midnight City`, `Midnight City (Remix EP)`, 909964),
+        track(2, `Midnight City`, `Hurry up, We're Dreaming`, 634195),
+        track(3, `Midnight City (Eric Prydz Private Remix)`, `Midnight City (Eric Prydz Private Remix)`, 471475)
+      ]
+    }));
+    const results = await service.search(`m83 midnight city`);
+    expect(results[0]).toEqual({
+      id: `2`,
+      title: `Midnight City`,
+      artist: `M83`,
+      album: `Hurry up, We're Dreaming`,
+      image: `http://cover/2/1000x1000.jpg`,
+      lengthS: 244,
+      source: `deezer`
+    });
+    expect(results.map(r => r.id)).toEqual([`2`, `3`]);
+  });
+
+  it(`does not rank down a release whose own title says remix, live or single`, async () => {
+    mockDeezer(() => ({
+      data: [
+        track(1, `Song`, `Greatest Hits`, 900),
+        track(2, `Song (Live)`, `Live in Paris`, 100),
+        track(3, `Other`, `Other (Single)`, 500, `Someone`),
+        track(4, `Song`, `Studio Album`, 50)
+      ]
+    }));
+    const results = await service.search(`song`);
+    expect(results.map(r => r.id)).toEqual([`4`, `2`, `3`]);
+  });
+
+  it(`uses the Deezer rank between equally original releases`, async () => {
+    mockDeezer(() => ({ data: [track(1, `Song`, `Album A`, 100), track(2, `Song`, `Album B`, 900)] }));
+    expect((await service.search(`song`)).map(r => r.id)).toEqual([`2`]);
+  });
+
+  it(`keeps Deezer's relevance order across different songs`, async () => {
+    mockDeezer(() => ({
+      data: [track(1, `First`, `A`, 1), track(2, `Second`, `B`, 999999), track(3, `Third`, `C`, 5)]
+    }));
+    expect((await service.search(`q`)).map(r => r.title)).toEqual([`First`, `Second`, `Third`]);
+  });
+
+  it(`caches searches and shares identical in-flight ones`, async () => {
+    mockDeezer(() => ({ data: [track(1, `Song`, `Album`, 1)] }));
+    await Promise.all([service.search(`Cache me`), service.search(`cache me`)]);
+    await service.search(`cache me`);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it(`sends a user agent`, async () => {
+    mockDeezer(() => ({ data: [] }));
+    await service.search(`anything`);
+    expect(fetchMock.mock.calls[0][1].headers[`User-Agent`]).toBe(`Macrobeat/2.0`);
+  });
+
+  it(`backs off after a quota error`, async () => {
+    mockDeezer(() => ({ error: { type: `Exception`, message: `Quota limit exceeded`, code: 4 } }));
+    await expect(service.search(`one`)).rejects.toThrow(`Quota`);
+    await expect(service.search(`two`)).rejects.toThrow(`rate limited`);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe(`deezer artist images`, () => {
+  it(`returns picture_xl of the matching artist and remembers it`, async () => {
+    mockDeezer(() => ({
+      data: [
+        { name: `Daft Punk Tribute`, picture_xl: `http://wrong` },
+        { name: `Daft Punk`, picture_xl: `http://right/1000x1000.jpg` }
+      ]
+    }));
+    expect(await service.findArtistImage(`Daft Punk`)).toBe(`http://right/1000x1000.jpg`);
+    expect(await service.findArtistImage(`daft punk`)).toBe(`http://right/1000x1000.jpg`);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it(`ignores placeholder pictures and remembers misses`, async () => {
+    mockDeezer(() => ({ data: [{ name: `Nobody`, picture_xl: `https://cdn-images.dzcdn.net/images/artist//1000x1000-000000-80-0-0.jpg` }] }));
+    expect(await service.findArtistImage(`Nobody`)).toBe(false);
+    expect(await service.findArtistImage(`Nobody`)).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

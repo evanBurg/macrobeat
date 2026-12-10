@@ -65,7 +65,21 @@ export const MIGRATIONS = [
         if (image) set.run(image.data, image.mime, unique_id);
       });
     db.exec(`ALTER TABLE users DROP COLUMN profile_pic`);
-  }
+  },
+  // Metadata comes from several providers: cache keys are prefixed by provider and resolutions keyed `<type>:<id>`
+  `
+  ALTER TABLE spotify_cache RENAME TO metadata_cache;
+  UPDATE metadata_cache SET key = 'spotify:' || key;
+  CREATE TABLE track_resolutions_new (
+    track_key TEXT PRIMARY KEY,
+    youtube_id TEXT NOT NULL,
+    resolved_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  INSERT INTO track_resolutions_new (track_key, youtube_id, resolved_at)
+    SELECT 'spotify:' || spotify_id, youtube_id, resolved_at FROM track_resolutions;
+  DROP TABLE track_resolutions;
+  ALTER TABLE track_resolutions_new RENAME TO track_resolutions;
+  `
 ];
 
 export const migrate = db => {

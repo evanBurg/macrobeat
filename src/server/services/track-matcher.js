@@ -1,6 +1,7 @@
 import yts from "yt-search";
-import { SpotifyCache } from "../models/index.js";
+import { MetadataCache } from "../models/index.js";
 import { diceCoefficient, log } from "../utilities/util.js";
+import * as youtubemusicservice from "./youtube-music-service.js";
 
 const EXACT_SECONDS = 5;
 const MAX_SECONDS = 30;
@@ -26,17 +27,46 @@ export const scoreCandidate = (track, video) => {
   return similarity + durationBonus(track.Length, video.seconds) - penalty;
 };
 
+const searchYouTube = async (track, exclude) => {
+  const { videos } = await yts(`${track.Artist} - ${track.Name}`);
+  const best = videos
+    .filter(video => !exclude.includes(video.videoId))
+    .map(video => ({ video, score: scoreCandidate(track, video) }))
+    .sort((a, b) => b.score - a.score)[0];
+  return best && best.score >= MIN_SCORE ? best.video.videoId : null;
+};
+
+const searchYouTubeMusic = async (track, exclude) => {
+  try {
+    return await youtubemusicservice.findSong({ artist: track.Artist, title: track.Name, durationS: track.Length, exclude });
+  } catch (e) {
+    log(`youtube music match failed, trying youtube: ${e.message}`);
+    return null;
+  }
+};
+
+/** Best YouTube video for a generic `{ Artist, Name, Length }`: YouTube Music first, then plain YouTube. */
+export const matchToYouTube = async (track, exclude = []) =>
+  (await searchYouTubeMusic(track, exclude)) ?? (await searchYouTube(track, exclude));
+
+/** Playable YouTube URL for any non-YouTube catalog track (`Type` + `ID`), remembering the match. */
 export const resolveToYouTube = async track => {
-  let id = SpotifyCache.getResolution(track.ID);
+  let id = MetadataCache.getResolution(track.Type, track.ID);
   if (!id) {
-    const { videos } = await yts(`${track.Artist} - ${track.Name}`);
-    const best = videos
-      .map(video => ({ video, score: scoreCandidate(track, video) }))
-      .sort((a, b) => b.score - a.score)[0];
-    if (!best || best.score < MIN_SCORE) return null;
-    id = best.video.videoId;
-    SpotifyCache.setResolution(track.ID, id);
+    id = await matchToYouTube(track);
+    if (!id) return null;
+    MetadataCache.setResolution(track.Type, track.ID, id);
     log(`matched ${track.Artist} - ${track.Name} to youtube:${id}`);
   }
+  return `https://www.youtube.com/watch?v=${id}`;
+};
+
+/** Another match after the download of `failedUrl` didn't work out (some uploads have no downloadable audio). */
+export const rematchToYouTube = async (track, failedUrl) => {
+  const failed = new URL(failedUrl).searchParams.get(`v`);
+  const id = await matchToYouTube(track, [failed]);
+  if (!id) return null;
+  MetadataCache.setResolution(track.Type, track.ID, id);
+  log(`rematched ${track.Artist} - ${track.Name} to youtube:${id}`);
   return `https://www.youtube.com/watch?v=${id}`;
 };

@@ -89,6 +89,15 @@ export class QueueEngine extends EventEmitter {
     return { item, wasCurrent };
   }
 
+  /** Merges new track fields (cleaner title, artwork...) into one item. Returns the item or null if unknown. */
+  updateTrack(queueId, fields) {
+    const item = this.items.find(it => it.queueId === queueId);
+    if (!item) return null;
+    item.track = { ...item.track, ...fields };
+    this._changed(`update`);
+    return item;
+  }
+
   clear() {
     this.items = [];
     this.index = -1;

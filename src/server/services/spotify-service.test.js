@@ -133,4 +133,32 @@ describe(`spotify service`, () => {
     expect(await service.attemptFindArtistImage(`Someone`)).toBe(`http://artist`);
     expect(fetchMock.mock.calls).toHaveLength(calls);
   });
+
+  it(`turns itself off for an hour when the app owner has no premium`, async () => {
+    const reason = `Active premium subscription required for the owner of the app`;
+    mockSpotify(() => json({ error: { status: 403, message: reason } }, 403));
+    expect(service.status()).toEqual({ on: true });
+    await expect(service.search(`first`)).rejects.toThrow(reason);
+    expect(service.status()).toEqual({ on: false, reason });
+    const calls = fetchMock.mock.calls.length;
+
+    await expect(service.search(`second`)).rejects.toThrow(service.SpotifyCooldownError);
+    await expect(service.attemptFindArtistImage(`Someone`)).resolves.toBe(false);
+    expect(fetchMock.mock.calls).toHaveLength(calls);
+    expect(console.log.mock.calls.filter(([, ...rest]) => rest.join(` `).includes(`artist image lookup failed`))).toHaveLength(0);
+
+    vi.setSystemTime(Date.now() + 3601 * 1000);
+    expect(service.status()).toEqual({ on: true });
+  });
+
+  it(`treats other 403s as plain failures`, async () => {
+    mockSpotify(() => json({ error: { message: `Forbidden` } }, 403));
+    await expect(service.search(`first`)).rejects.toThrow(`403`);
+    expect(service.status()).toEqual({ on: true });
+  });
+
+  it(`explains when credentials are missing`, async () => {
+    delete process.env.SPOTIFY_CLIENT_ID;
+    expect(service.status()).toMatchObject({ on: false, reason: expect.stringContaining(`SPOTIFY_CLIENT_ID`) });
+  });
 });

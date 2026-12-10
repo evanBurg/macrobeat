@@ -163,3 +163,21 @@ describe("QueueEngine", () => {
     expect(e.upcoming(2).map(i => i.track.Name)).toEqual(["Song 2", "Song 3"]);
   });
 });
+
+describe(`updateTrack`, () => {
+  it(`merges fields into one item and announces the change`, () => {
+    const engine = new QueueEngine();
+    const [a, b] = engine.addMany([{ ID: `1`, Name: `Raw (Official Video)` }, { ID: `2`, Name: `Other` }]);
+    const changes = [];
+    engine.on(`change`, change => changes.push(change.type));
+    expect(engine.updateTrack(a.queueId, { Name: `Raw`, Image: `sq.jpg` })).toBe(a);
+    expect(engine.items[0].track).toEqual({ ID: `1`, Name: `Raw`, Image: `sq.jpg` });
+    expect(engine.items[1]).toBe(b);
+    expect(changes).toEqual([`update`]);
+  });
+
+  it(`ignores items that are gone`, () => {
+    const engine = new QueueEngine();
+    expect(engine.updateTrack(`missing`, { Name: `x` })).toBeNull();
+  });
+});

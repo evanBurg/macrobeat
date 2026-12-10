@@ -1,8 +1,12 @@
 import * as spotifyservice from "./spotify-service.js";
+import * as deezerservice from "./deezer-service.js";
+import * as itunesservice from "./itunes-service.js";
+import * as youtubemusicservice from "./youtube-music-service.js";
 import * as youtubeservice from "./youtube-service.js";
 import * as bandcampservice from "./bandcamp-service.js";
 import * as soundcloudservice from "./soundcloud-service.js";
-import { resolveToYouTube } from "./track-matcher.js";
+import { resolveToYouTube, rematchToYouTube } from "./track-matcher.js";
+import { lookupTrackFields } from "./metadata-lookup.js";
 import { enrichSong } from "./library-enrichment.js";
 import { QueueEngine } from "./queue-engine.js";
 import { Playback } from "./playback.js";
@@ -11,10 +15,15 @@ import { ensureYtdlp, updateYtdlpInBackground, fetchInfo } from "./ytdlp.js";
 
 export {
   youtubeservice,
+  deezerservice,
+  itunesservice,
+  youtubemusicservice,
   soundcloudservice,
   bandcampservice,
   spotifyservice,
   resolveToYouTube,
+  rematchToYouTube,
+  lookupTrackFields,
   enrichSong,
   QueueEngine,
   Playback,

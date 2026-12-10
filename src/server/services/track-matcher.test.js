@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock(`yt-search`, () => ({ default: vi.fn() }));
+vi.mock(`./youtube-music-service.js`, () => ({ findSong: vi.fn() }));
 
 const { default: yts } = await import(`yt-search`);
-const { SpotifyCache } = await import(`../models/index.js`);
-const { scoreCandidate, resolveToYouTube } = await import(`./track-matcher.js`);
+const { findSong } = await import(`./youtube-music-service.js`);
+const { MetadataCache } = await import(`../models/index.js`);
+const { scoreCandidate, resolveToYouTube, matchToYouTube, rematchToYouTube } = await import(`./track-matcher.js`);
 
 const track = { ID: `sp1`, Type: `spotify`, Name: `Midnight City`, Artist: `M83`, Length: 244 };
 const video = (videoId, title, seconds) => ({ videoId, title, seconds });
@@ -18,6 +20,9 @@ const candidates = [
 ];
 
 beforeEach(() => {
+  vi.spyOn(console, `log`).mockImplementation(() => {});
+  findSong.mockReset();
+  findSong.mockResolvedValue(null);
   yts.mockReset();
   yts.mockResolvedValue({ videos: candidates });
 });
@@ -47,26 +52,67 @@ describe(`scoreCandidate`, () => {
 });
 
 describe(`resolveToYouTube`, () => {
-  it(`searches, stores the winner and returns its URL`, async () => {
+  it(`falls back to a YouTube search, stores the winner and returns its URL`, async () => {
     expect(await resolveToYouTube(track)).toBe(`https://www.youtube.com/watch?v=right`);
+    expect(findSong).toHaveBeenCalledWith({ artist: `M83`, title: `Midnight City`, durationS: 244, exclude: [] });
     expect(yts).toHaveBeenCalledWith(`M83 - Midnight City`);
-    expect(SpotifyCache.getResolution(`sp1`)).toBe(`right`);
+    expect(MetadataCache.getResolution(`spotify`, `sp1`)).toBe(`right`);
+  });
+
+  it(`prefers the YouTube Music match and skips the YouTube search`, async () => {
+    findSong.mockResolvedValue(`ytm1`);
+    expect(await resolveToYouTube({ ...track, Type: `deezer`, ID: `dz1` })).toBe(`https://www.youtube.com/watch?v=ytm1`);
+    expect(yts).not.toHaveBeenCalled();
+    expect(MetadataCache.getResolution(`deezer`, `dz1`)).toBe(`ytm1`);
+  });
+
+  it(`falls back to YouTube when YouTube Music fails`, async () => {
+    findSong.mockRejectedValue(new Error(`offline`));
+    expect(await resolveToYouTube({ ...track, ID: `err` })).toBe(`https://www.youtube.com/watch?v=right`);
+  });
+
+  it(`keeps resolutions apart by type`, async () => {
+    findSong.mockResolvedValue(`ytm2`);
+    await resolveToYouTube({ ...track, Type: `deezer`, ID: `same` });
+    expect(MetadataCache.getResolution(`spotify`, `same`)).toBeNull();
   });
 
   it(`uses a stored resolution without searching`, async () => {
-    SpotifyCache.setResolution(`known`, `abc123`);
+    MetadataCache.setResolution(`spotify`, `known`, `abc123`);
     expect(await resolveToYouTube({ ...track, ID: `known` })).toBe(`https://www.youtube.com/watch?v=abc123`);
+    expect(findSong).not.toHaveBeenCalled();
     expect(yts).not.toHaveBeenCalled();
   });
 
   it(`returns null and stores nothing when every candidate is junk`, async () => {
     yts.mockResolvedValue({ videos: [video(`a`, `Cooking pasta tutorial`, 900), video(`b`, `Cat compilation`, 30)] });
     expect(await resolveToYouTube({ ...track, ID: `junk` })).toBeNull();
-    expect(SpotifyCache.getResolution(`junk`)).toBeNull();
+    expect(MetadataCache.getResolution(`spotify`, `junk`)).toBeNull();
   });
 
   it(`returns null when nothing is found`, async () => {
     yts.mockResolvedValue({ videos: [] });
     expect(await resolveToYouTube({ ...track, ID: `none` })).toBeNull();
+  });
+});
+
+describe(`matchToYouTube`, () => {
+  it(`works on any { Artist, Name, Length }`, async () => {
+    expect(await matchToYouTube({ Artist: `M83`, Name: `Midnight City`, Length: 244 })).toBe(`right`);
+  });
+});
+
+describe(`rematchToYouTube`, () => {
+  it(`skips the failed video and stores the replacement`, async () => {
+    findSong.mockResolvedValue(`next`);
+    const url = await rematchToYouTube({ ...track, ID: `rematch` }, `https://www.youtube.com/watch?v=bad`);
+    expect(findSong).toHaveBeenCalledWith({ artist: `M83`, title: `Midnight City`, durationS: 244, exclude: [`bad`] });
+    expect(url).toBe(`https://www.youtube.com/watch?v=next`);
+    expect(MetadataCache.getResolution(`spotify`, `rematch`)).toBe(`next`);
+  });
+
+  it(`never offers the failed video again from the YouTube search`, async () => {
+    yts.mockResolvedValue({ videos: [video(`right`, `M83 - Midnight City (Official Video)`, 243)] });
+    expect(await rematchToYouTube({ ...track, ID: `rematch2` }, `https://www.youtube.com/watch?v=right`)).toBeNull();
   });
 });

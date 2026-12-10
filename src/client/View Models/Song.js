@@ -10,7 +10,7 @@ const YouTubeAdapter = song => ({
   Type: "youtube"
 });
 
-const SpotifyAdapter = song => ({
+const CatalogAdapter = (song, type) => ({
   ID: song.id,
   Artist: song.artist || "Unknown",
   Album: song.album || "Unknown",
@@ -18,7 +18,7 @@ const SpotifyAdapter = song => ({
   ArtistImage: "/img/music_placeholder.png",
   Image: song.image || "/img/music_placeholder.png",
   Length: song.lengthS || 0,
-  Type: "spotify"
+  Type: type
 });
 
 const BandcampAdapter = song => ({
@@ -75,7 +75,8 @@ class Song {
         song = YouTubeAdapter(SongJSON);
         break;
       case "spotify":
-        song = SpotifyAdapter(SongJSON);
+      case "deezer":
+        song = CatalogAdapter(SongJSON, Source);
         break;
       case "bandcamp":
         song = BandcampAdapter(SongJSON);
