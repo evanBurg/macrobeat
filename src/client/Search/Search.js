@@ -140,6 +140,7 @@ class Search extends Component {
     let filter = encodeURIComponent(JSON.stringify(selectedServices));
 
     if (!search) {
+      this.controller?.abort();
       return this.setState({
         results: [],
         resultItems: [],
@@ -147,13 +148,25 @@ class Search extends Component {
       });
     }
 
-    // TODO new search endpoint, data struct different
-    let response = await fetch(`/api/search/${encodeURIComponent(search)}?services=${filter}`);
-    if (response.ok) {
-      results = (await response.json()).map(
-        song => new Song(song, song.source)
-      );
+    // Only the newest request may update the results
+    this.controller?.abort();
+    const controller = new AbortController();
+    this.controller = controller;
+
+    try {
+      const response = await fetch(`/api/search/${encodeURIComponent(search)}?services=${filter}`, {
+        signal: controller.signal
+      });
+      if (response.ok) {
+        results = (await response.json()).map(
+          song => new Song(song, song.source)
+        );
+      }
+    } catch (e) {
+      if (e.name === "AbortError") return;
+      results = [];
     }
+    if (controller.signal.aborted) return;
 
     this.setState({
       results,
@@ -216,7 +229,7 @@ class Search extends Component {
     clearTimeout(debounceTimer);
 
     this.setState({
-      debounceTimer: setTimeout(() => this.getResults(ctx), 1500),
+      debounceTimer: setTimeout(() => this.getResults(ctx), 600),
       loading: true
     });
   };

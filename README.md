@@ -37,7 +37,8 @@ You should have no errors and see both versions
 6. On the device that should play the music (the PC, or a TV browser), open `/speaker` on the server and click "Start speaker". Audio only plays while a speaker page is open.
 
 Out of the box, Macrobeat supports YouTube, Soundcloud and Bandcamp with no configuration.
-Spotify search can be enabled by setting the `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` env variables from an application made at https://developer.spotify.com/dashboard/, but Spotify setup is changing in the next phase and Spotify songs can't be played yet.
+Spotify search can be enabled by creating an app at https://developer.spotify.com/dashboard/ and setting the `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` env variables to its Client ID and Client Secret. Nothing else is needed: no redirect URI and no user login.
+Spotify is only used for search and artwork. When a Spotify song is queued, Macrobeat finds the matching YouTube video (cached after the first time) and plays that audio, while still showing Spotify's title and art. Results and lookups are cached and rate limited, so a busy party won't get you blocked by Spotify.
 
 You should now see a print in the terminal saying it's listening on a specific port.
 If you point any browsers on your local network to the server's IP and port you should be asked for a display name and icon.

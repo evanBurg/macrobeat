@@ -8,6 +8,8 @@ import { searchroutes, userroutes, mediaroutes } from "./src/server/routes/index
 import { User, Song } from "./src/server/models/index.js";
 import {
   spotifyservice,
+  resolveToYouTube,
+  enrichSong,
   QueueEngine,
   Playback,
   AudioCache,
@@ -22,6 +24,7 @@ const port = config.PORT;
 
 const engine = new QueueEngine();
 const cache = new AudioCache();
+cache.registerResolver(`spotify`, resolveToYouTube);
 const Player = new Playback({ engine, cache });
 
 app.use(express.json({ limit: `5mb` }));
@@ -117,49 +120,15 @@ Player.on(`toast`, toast => io.emit(`toast`, toast));
 
 const getLibrary = () => Song.getLibrary();
 
-const addSongToLibrary = async song => {
-  let { Name: title, Artist: artist, Album: album, Image: image } = song;
-
-  try {
-    if (song.Type === `youtube` && spotifyservice.isLoggedIn()) {
-      //Attempt to get better album art
-      const tracks = await spotifyservice.search(title);
-      let best = null;
-      let bestScore = 0;
-      tracks.forEach(track => {
-        const score = util.diceCoefficient(title, track.title);
-        if (score > bestScore) {
-          best = track;
-          bestScore = score;
-        }
-      });
-      if (best) {
-        album = best.album;
-        image = best.image;
-      }
-    }
-  } catch (e) {
-    util.log(e.message);
-  }
-
-  let artistImage = undefined;
-  try {
-    artistImage = await spotifyservice.attemptFindArtistImage(artist);
-  } catch (e) {
-    util.log(e.message);
-  }
-
-  return {
-    id: song.ID,
-    title,
-    artist,
-    album,
-    image,
-    lengthS: song.Length,
-    source: song.Type,
-    artistImage: artistImage || undefined
-  };
-};
+const toLibraryRecord = song => ({
+  id: song.ID,
+  title: song.Name,
+  artist: song.Artist,
+  album: song.Album,
+  image: song.Image,
+  lengthS: song.Length,
+  source: song.Type
+});
 
 io.on(`connection`, socket => {
   socket.emit(`update`, getUpdate());
@@ -283,11 +252,13 @@ io.on(`connection`, socket => {
   });
 
   // ---- library ----
-  socket.on(`addToLibrary`, async song => {
+  socket.on(`addToLibrary`, song => {
     if (song && song.Type && song.ID) {
       try {
-        Song.save(await addSongToLibrary(song), socket.userId);
+        const record = toLibraryRecord(song);
+        Song.save(record, socket.userId);
         io.emit(`reloadLibrary`, getLibrary());
+        enrichSong(record, () => io.emit(`reloadLibrary`, getLibrary()));
       } catch (err) {
         util.log(err.message);
         socket.emit(`addToLibraryError`);

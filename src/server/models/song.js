@@ -7,11 +7,17 @@ const all = db.prepare(
 const upsert = db.prepare(
   `INSERT INTO library_songs (id, source, title, artist, album, image, length_s, artist_image, added_by)
    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-   ON CONFLICT (source, id) DO UPDATE SET title = excluded.title, artist = excluded.artist, album = excluded.album,
-     image = excluded.image, length_s = excluded.length_s, artist_image = excluded.artist_image`
+   ON CONFLICT (source, id) DO UPDATE SET title = excluded.title, artist = excluded.artist,
+     album = COALESCE(NULLIF(library_songs.album, 'Unknown'), excluded.album),
+     image = COALESCE(library_songs.image, excluded.image), length_s = excluded.length_s,
+     artist_image = COALESCE(library_songs.artist_image, excluded.artist_image)`
 );
 const deleteOne = db.prepare(`DELETE FROM library_songs WHERE id = ? AND source = ?`);
 const deleteById = db.prepare(`DELETE FROM library_songs WHERE id = ?`);
+const enrichOne = db.prepare(
+  `UPDATE library_songs SET album = COALESCE(?, album), image = COALESCE(?, image), artist_image = COALESCE(?, artist_image)
+   WHERE id = ? AND source = ?`
+);
 const artistImage = db.prepare(`UPDATE library_songs SET artist_image = ? WHERE artist = ?`);
 const albumImage = db.prepare(`UPDATE library_songs SET image = ? WHERE album = ?`);
 
@@ -29,6 +35,9 @@ export const save = (song, addedBy = null) =>
     song.artistImage ?? null,
     addedBy
   );
+
+export const enrich = (id, source, { album, image, artistImage }) =>
+  enrichOne.run(album ?? null, image ?? null, artistImage ?? null, id, source);
 
 export const remove = (id, source) => deleteOne.run(id, source);
 

@@ -7,6 +7,5 @@ export const AppContext = React.createContext({
     User: undefined,
     img: undefined
   },
-  spotifyAccess: false,
-  soundcloudAccess: false
+  spotifyAccess: false
 });

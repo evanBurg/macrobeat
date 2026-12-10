@@ -87,18 +87,13 @@ class Settings extends Component {
                 Update
               </Button>
             </div>
-            {/* Spotify credentials section is hidden until Spotify setup is reworked */}
-            {ctx.soundcloudAccess ? (
-              <div style={styles.row}>
-              <Text style={styles.text}>Remove SoundCloud Credentials</Text>
-              <Button style={styles.buttons}>Remove</Button>
+            <div style={styles.row}>
+              <Text style={styles.text}>
+                {ctx.spotifyAccess
+                  ? "Spotify search is on."
+                  : "Spotify search is off. The host can turn it on by setting SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in .env."}
+              </Text>
             </div>
-            ) : (
-              <div style={styles.row}>
-              <Text style={styles.text}>Add SoundCloud Credentials</Text>
-              <Button style={styles.buttons}>Add</Button>
-            </div>
-            )}
             <div style={styles.bottomRow}>
               <Text style={styles.text}>Kick User</Text>
               <Button style={styles.buttons} onClick={this.kickUser}>Choose User</Button>
