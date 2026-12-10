@@ -10,6 +10,7 @@ import { lookupTrackFields } from "./metadata-lookup.js";
 import { enrichSong } from "./library-enrichment.js";
 import { QueueEngine } from "./queue-engine.js";
 import { Playback } from "./playback.js";
+import { HistoryRecorder } from "./play-history.js";
 import { AudioCache } from "./audio-cache.js";
 import { ensureYtdlp, updateYtdlpInBackground, fetchInfo } from "./ytdlp.js";
 
@@ -27,6 +28,7 @@ export {
   enrichSong,
   QueueEngine,
   Playback,
+  HistoryRecorder,
   AudioCache,
   ensureYtdlp,
   updateYtdlpInBackground,

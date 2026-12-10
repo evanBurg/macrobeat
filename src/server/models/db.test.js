@@ -54,3 +54,21 @@ describe(`metadata cache migration`, () => {
     expect(old.prepare(`PRAGMA user_version`).get().user_version).toBe(MIGRATIONS.length);
   });
 });
+
+describe(`play history migration`, () => {
+  it(`adds the table and indexes to an existing database`, () => {
+    const old = new DatabaseSync(`:memory:`);
+    MIGRATIONS.slice(0, 3).forEach(step => (typeof step === `function` ? step(old) : old.exec(step)));
+    old.exec(`PRAGMA user_version = 3`);
+    old.prepare(`INSERT INTO users (unique_id, user_name) VALUES (?, ?)`).run(`a`, `Ann`);
+
+    migrate(old);
+
+    old.prepare(`INSERT INTO play_history (queue_id, track_key, track_json, started_at) VALUES (?, ?, ?, ?)`).run(`q`, `youtube:x`, `{}`, 5);
+    expect(old.prepare(`SELECT played_ms, completed, skipped FROM play_history`).get()).toMatchObject({ played_ms: 0, completed: 0, skipped: 0 });
+    const indexes = old.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'play_history'`).all().map(row => row.name);
+    expect(indexes).toEqual(expect.arrayContaining([`play_history_started_at`, `play_history_track_key`]));
+    expect(old.prepare(`SELECT user_name FROM users`).get().user_name).toBe(`Ann`);
+    expect(old.prepare(`PRAGMA user_version`).get().user_version).toBe(MIGRATIONS.length);
+  });
+});

@@ -53,3 +53,23 @@ export const isHttpUrl = value => {
     return false;
   }
 };
+
+// Runs fn at once, then at most once per `ms`; calls in between collapse into one trailing run
+export const throttle = (fn, ms) => {
+  let last = -Infinity;
+  let timer = null;
+  return () => {
+    if (timer) return;
+    const wait = last + ms - Date.now();
+    if (wait <= 0) {
+      last = Date.now();
+      fn();
+      return;
+    }
+    timer = setTimeout(() => {
+      timer = null;
+      last = Date.now();
+      fn();
+    }, wait);
+  };
+};

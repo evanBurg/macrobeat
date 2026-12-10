@@ -10,10 +10,11 @@ import { log } from "../utilities/util.js";
  * Emits: `change` ({ positionOnly }), `toast` ({ type, message }).
  */
 export class Playback extends EventEmitter {
-  constructor({ engine, cache, now = Date.now }) {
+  constructor({ engine, cache, history = null, now = Date.now }) {
     super();
     this.engine = engine;
     this.cache = cache;
+    this.history = history;
     this._now = now;
     this.status = `idle`; // idle | loading | playing | paused | ended
     this.wantPlay = true;
@@ -183,12 +184,14 @@ export class Playback extends EventEmitter {
     if (this.status !== `playing` && this.status !== `paused`) return;
     if (Number.isFinite(positionMs)) this._setPosition(positionMs);
     if (Number.isFinite(durationMs) && durationMs > 0) this.durationMs = durationMs;
+    if (this.status === `playing`) this.history?.progress(this.engine.current, positionMs, durationMs);
     this._changed(true);
   }
 
   onEnded(socketId, { queueId } = {}) {
     if (this.speaker?.id !== socketId) return;
     if (queueId && queueId !== this.engine.current?.queueId) return;
+    this.history?.finish(`completed`, this.engine.current);
     const next = this.engine.advance();
     if (next) this._load(0, true);
     else {
@@ -252,7 +255,9 @@ export class Playback extends EventEmitter {
   }
 
   next() {
-    if (this.engine.next()) this._load(0, true);
+    if (!this.engine.next()) return;
+    this.history?.finish(`skipped`);
+    this._load(0, true);
   }
 
   prev() {
@@ -261,11 +266,14 @@ export class Playback extends EventEmitter {
       if (this.engine.current) this.seek(0);
       return;
     }
+    this.history?.finish(`skipped`);
     this._load(0, true);
   }
 
   jumpTo(queueId) {
-    if (this.engine.jumpTo(queueId)) this._load(0, true);
+    if (!this.engine.jumpTo(queueId)) return;
+    this.history?.finish(`skipped`);
+    this._load(0, true);
   }
 
   /** Call after items were added; starts playback if nothing is playing. */
@@ -279,10 +287,13 @@ export class Playback extends EventEmitter {
 
   /** Call after engine.remove(). */
   afterRemove(result) {
-    if (result?.wasCurrent) this._load(0, this.wantPlay);
+    if (!result?.wasCurrent) return;
+    this.history?.finish(`skipped`);
+    this._load(0, this.wantPlay);
   }
 
   clear() {
+    this.history?.finish(`skipped`);
     this.engine.clear();
     this._send(`speaker:pause`);
     this._load();

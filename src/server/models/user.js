@@ -21,3 +21,13 @@ export const updateProfile = (uniqueId, userName, image) => {
 export const getAvatar = uniqueId => avatar.get(uniqueId);
 
 export const isUserNameTaken = userName => !!taken.get(userName);
+
+export const findMany = ids =>
+  ids.length
+    ? db
+        .prepare(
+          `SELECT unique_id AS id, user_name AS name, avatar_version AS avatarVersion FROM users
+           WHERE user_name IS NOT NULL AND unique_id IN (${ids.map(() => `?`).join(`,`)})`
+        )
+        .all(...ids)
+    : [];

@@ -79,6 +79,23 @@ export const MIGRATIONS = [
     SELECT 'spotify:' || spotify_id, youtube_id, resolved_at FROM track_resolutions;
   DROP TABLE track_resolutions;
   ALTER TABLE track_resolutions_new RENAME TO track_resolutions;
+  `,
+  // Every play that lasted a few seconds
+  `
+  CREATE TABLE play_history (
+    id INTEGER PRIMARY KEY,
+    queue_id TEXT,
+    track_key TEXT NOT NULL,
+    track_json TEXT NOT NULL,
+    added_by TEXT,
+    started_at INTEGER NOT NULL,
+    played_ms INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0,
+    skipped INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX play_history_started_at ON play_history (started_at);
+  CREATE INDEX play_history_track_key ON play_history (track_key);
   `
 ];
 

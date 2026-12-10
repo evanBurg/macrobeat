@@ -1,0 +1,162 @@
+{
+  "credits": [
+    {
+      "style": "Lorelei",
+      "artist": "Lisa Wischofsky",
+      "license": "CC0 1.0",
+      "source": "https://www.dicebear.com"
+    },
+    {
+      "style": "Notionists",
+      "artist": "Zoish",
+      "license": "CC0 1.0",
+      "source": "https://www.dicebear.com"
+    }
+  ],
+  "avatars": [
+    {
+      "id": "lorelei-riff",
+      "name": "Riff",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-riff.svg"
+    },
+    {
+      "id": "lorelei-disco",
+      "name": "Disco",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-disco.svg"
+    },
+    {
+      "id": "lorelei-vinyl",
+      "name": "Vinyl",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-vinyl.svg"
+    },
+    {
+      "id": "lorelei-groove",
+      "name": "Groove",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-groove.svg"
+    },
+    {
+      "id": "lorelei-encore",
+      "name": "Encore",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-encore.svg"
+    },
+    {
+      "id": "lorelei-tempo",
+      "name": "Tempo",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-tempo.svg"
+    },
+    {
+      "id": "lorelei-synth",
+      "name": "Synth",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-synth.svg"
+    },
+    {
+      "id": "lorelei-echo",
+      "name": "Echo",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-echo.svg"
+    },
+    {
+      "id": "lorelei-chorus",
+      "name": "Chorus",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-chorus.svg"
+    },
+    {
+      "id": "lorelei-bassline",
+      "name": "Bassline",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-bassline.svg"
+    },
+    {
+      "id": "lorelei-jukebox",
+      "name": "Jukebox",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-jukebox.svg"
+    },
+    {
+      "id": "lorelei-remix",
+      "name": "Remix",
+      "style": "Lorelei",
+      "file": "/img/avatars/lorelei-remix.svg"
+    },
+    {
+      "id": "notionists-ballad",
+      "name": "Ballad",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-ballad.svg"
+    },
+    {
+      "id": "notionists-cadence",
+      "name": "Cadence",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-cadence.svg"
+    },
+    {
+      "id": "notionists-drop",
+      "name": "Drop",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-drop.svg"
+    },
+    {
+      "id": "notionists-fader",
+      "name": "Fader",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-fader.svg"
+    },
+    {
+      "id": "notionists-hook",
+      "name": "Hook",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-hook.svg"
+    },
+    {
+      "id": "notionists-lyric",
+      "name": "Lyric",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-lyric.svg"
+    },
+    {
+      "id": "notionists-mixtape",
+      "name": "Mixtape",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-mixtape.svg"
+    },
+    {
+      "id": "notionists-octave",
+      "name": "Octave",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-octave.svg"
+    },
+    {
+      "id": "notionists-reverb",
+      "name": "Reverb",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-reverb.svg"
+    },
+    {
+      "id": "notionists-sample",
+      "name": "Sample",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-sample.svg"
+    },
+    {
+      "id": "notionists-treble",
+      "name": "Treble",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-treble.svg"
+    },
+    {
+      "id": "notionists-verse",
+      "name": "Verse",
+      "style": "Notionists",
+      "file": "/img/avatars/notionists-verse.svg"
+    }
+  ]
+}

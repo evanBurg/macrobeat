@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { Server as SocketServer } from "socket.io";
-import { searchroutes, userroutes, mediaroutes } from "./src/server/routes/index.js";
+import { searchroutes, userroutes, mediaroutes, historyroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
 import {
   spotifyservice,
@@ -14,6 +14,7 @@ import {
   enrichSong,
   QueueEngine,
   Playback,
+  HistoryRecorder,
   AudioCache,
   ensureYtdlp,
   updateYtdlpInBackground,
@@ -28,12 +29,14 @@ const engine = new QueueEngine();
 const cache = new AudioCache();
 cache.registerResolver(`spotify`, resolveToYouTube, rematchToYouTube);
 cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
-const Player = new Playback({ engine, cache });
+const history = new HistoryRecorder({ onChange: () => emitHistoryChanged(), onLibraryChange: () => emitLibraryChanged() });
+const Player = new Playback({ engine, cache, history });
 
 app.use(express.json({ limit: `5mb` }));
 
 app.use(`/api/search`, searchroutes);
 app.use(`/api/user`, userroutes);
+app.use(`/api`, historyroutes);
 app.use(`/media`, mediaroutes(cache));
 
 const indexHtml = path.join(config.DIST_DIR, `index.html`);
@@ -51,6 +54,7 @@ const server = http.createServer(app);
 const io = new SocketServer(server, { maxHttpBufferSize: 4e6 });
 
 const HEARTBEAT_MS = 5000;
+const BROADCAST_EVERY_MS = 2000;
 
 let users = [];
 
@@ -164,15 +168,9 @@ Player.on(`toast`, toast => io.emit(`toast`, toast));
 
 const getLibrary = () => Song.getLibrary();
 
-const toLibraryRecord = song => ({
-  id: song.ID,
-  title: song.Name,
-  artist: song.Artist,
-  album: song.Album,
-  image: song.Image,
-  lengthS: song.Length,
-  source: song.Type
-});
+// Songs get added to the library as they play, so tell everyone at most once per BROADCAST_EVERY_MS
+const emitHistoryChanged = util.throttle(() => io.emit(`history:changed`), BROADCAST_EVERY_MS);
+const emitLibraryChanged = util.throttle(() => io.emit(`reloadLibrary`, getLibrary()), BROADCAST_EVERY_MS);
 
 io.on(`connection`, socket => {
   emitAll(socket);
@@ -292,7 +290,7 @@ io.on(`connection`, socket => {
   socket.on(`addToLibrary`, song => {
     if (song && song.Type && song.ID) {
       try {
-        const record = toLibraryRecord(song);
+        const record = Song.toRecord(song);
         Song.save(record, socket.userId);
         io.emit(`reloadLibrary`, getLibrary());
         enrichSong(record, () => io.emit(`reloadLibrary`, getLibrary()));

@@ -9,3 +9,10 @@ const upsert = db.prepare(
 export const getImage = name => find.get(name)?.image_link ?? null;
 
 export const setImage = (name, spotifyId, imageLink) => upsert.run(name, spotifyId, imageLink);
+
+export const getImages = names =>
+  names.length
+    ? db
+        .prepare(`SELECT string_name AS name, image_link AS image FROM artist_images WHERE string_name IN (${names.map(() => `?`).join(`,`)})`)
+        .all(...names)
+    : [];
