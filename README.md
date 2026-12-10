@@ -1,97 +1,124 @@
 # Macrobeat
 
-Macrobeat is an all in one cloud streaming interface for YouTube, Soundcloud, Bandcamp, Spotify and more to come soon.
-It allows users to search all services inside the interface and add to a global playing queue and the music will play out of whichever device has the speaker page open
-It requires minimal setup and has a great interface.
+A LAN party jukebox. Guests join from their phones by scanning a QR code, search YouTube, Music (Deezer), SoundCloud, Bandcamp and Spotify (optional, see below), and everyone queues songs into one shared queue. The audio plays on a speaker device: any browser open at `/speaker`, or the Android TV app, which also shows a party screen at `/tv`.
 
-## Getting Started
+<!-- TODO: add a screenshot at docs/screenshot.png and embed it here -->
 
-These instructions will get you a copy of the project up and running on your local machine.
+## Features
 
+* **Host role.** The first person to join is a host. A secret host link lets someone else take over. Hosts can manage people (promote, demote, remove).
+* **Party settings.** Hosts toggle these any time:
+  * Fair queue (guests' songs take turns)
+  * Vote to skip (adjustable percentage and minimum votes)
+  * Lyrics (synced, from LRCLIB)
+  * Similar songs (autoplay a related track when the queue runs out)
+  * Even out volume (needs ffmpeg)
+  * Block duplicates
+  * Show join link (on the TV)
+* **Social.** Statuses with drawings, one chat room with whispers and doodles, pokes, and emoji reactions.
+* **Playlists.** Shared playlists, plus daily playlists.
+* **History.** What played, when and who added it.
+* **Self-filling library.** Everything played is kept and enriched with artwork and metadata, ready to browse and search.
+* **Paste a link.** YouTube playlists (up to 100 songs), YouTube, SoundCloud and Bandcamp links, and Spotify tracks.
+* **Avatars.** Pick a preset avatar or draw your own.
 
-### Prerequisites
+Spotify is optional and only used for search and artwork. Because it needs a Premium account on the app owner's side, a queued Spotify song plays the matching YouTube audio (cached after the first lookup) while still showing Spotify's title and art.
 
-You must have NodeJS 22 or newer and pnpm installed for this project to function.
+## Requirements
 
-NodeJS is offered on their [site](https://nodejs.org/en/download/), and pnpm can be installed with `npm install -g pnpm` (see [pnpm.io](https://pnpm.io/installation))
+* Node 22 or newer and [pnpm](https://pnpm.io/installation)
+* [yt-dlp](https://github.com/yt-dlp/yt-dlp), found via `YTDLP_PATH`, then your PATH. If neither has it, the server downloads it to `data/bin` and keeps it updated.
+* Optional: [ffmpeg](https://ffmpeg.org/) for "Even out volume" (`FFMPEG_PATH`, or on PATH). Without it that toggle does nothing.
 
-Macrobeat uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) to fetch audio. It is found automatically: first the `YTDLP_PATH` env variable, then your PATH, and if neither has it the server downloads the standalone binary into `data/bin` on first run (and keeps that copy updated).
-If you'd rather install it yourself, Windows users can run `winget install yt-dlp.yt-dlp`.
+On Windows: `winget install yt-dlp.yt-dlp` and `winget install Gyan.FFmpeg`.
 
-No MPV and no MongoDB are needed anymore. Songs and the library are stored in a local SQLite file at `data/macrobeat.db`.
+No MongoDB and no mpv. Everything is stored in a local SQLite file at `data/macrobeat.db`.
 
-Test installation by issuing these commands:
+## Install and run
+
 ```
-node -v
-pnpm -v
+pnpm install
+cp .env.example .env    # optional, the defaults are fine
+pnpm build
+pnpm start
 ```
-You should have no errors and see both versions
 
-### Installing
+The console prints the join URL (the address guests open) and the private host link. Then open `/speaker` on the device that should play music and click "Start speaker", or launch the [Android TV app](android-tv/README.md). Audio only plays while a speaker is connected.
 
-1. Clone the repo
-2. Run `pnpm install` to install the node packages
-3. Copy `.env.example` to `.env` (the defaults are fine)
-4. Run `pnpm build`
-5. Run `pnpm start` (or `pnpm dev` while developing, which runs the server and the Vite dev server together)
-6. On the device that should play the music (the PC, or a TV browser), open `/speaker` on the server and click "Start speaker". Audio only plays while a speaker page is open.
+For development run `pnpm dev`, which runs the server and the Vite dev server together. Vite serves the app on 5173 and proxies to the server, so set `PUBLIC_PORT=5173` in `.env` to make the join URL and QR code point at it.
 
-Out of the box, Macrobeat supports YouTube, Soundcloud and Bandcamp with no configuration.
-Spotify search can be enabled by creating an app at https://developer.spotify.com/dashboard/ and setting the `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` env variables to its Client ID and Client Secret. Nothing else is needed: no redirect URI and no user login.
-Spotify is only used for search and artwork. When a Spotify song is queued, Macrobeat finds the matching YouTube video (cached after the first time) and plays that audio, while still showing Spotify's title and art. Results and lookups are cached and rate limited, so a busy party won't get you blocked by Spotify.
+## Configuration
 
-You should now see a print in the terminal saying it's listening on a specific port.
-If you point any browsers on your local network to the server's IP and port you should be asked for a display name and icon.
+Set these in `.env` (see [.env.example](.env.example)).
 
-### Host link
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `5000` | Port the server listens on |
+| `QUERY_LIMIT` | `15` | Results per search source |
+| `BANDCAMP_MAX_PAGE` | `5` | Most Bandcamp result pages to scan |
+| `YTDLP_PATH` | (auto) | Path to yt-dlp; otherwise PATH, then `data/bin` |
+| `FFMPEG_PATH` | (PATH) | Path to ffmpeg, for "Even out volume" |
+| `AUDIO_CACHE_MB` | `2048` | Max size of the downloaded audio cache |
+| `SPOTIFY_CLIENT_ID` | empty | Spotify app Client ID; enables Spotify search |
+| `SPOTIFY_CLIENT_SECRET` | empty | Spotify app Client Secret (no redirect URI or login needed) |
+| `PUBLIC_URL` | (auto LAN IP) | Full address shown in the QR code, overrides detection |
+| `PUBLIC_PORT` | `PORT` | Port guests reach the app on (5173 in dev) |
+| `PARTY_NAME` | `Macrobeat` | Party name shown in the app and advertised over mDNS |
+| `HOST_SECRET` | generated | Secret for the host link; empty generates one into `data/host-secret.txt` |
+| `MDNS` | `on` | `off` stops advertising `_macrobeat._tcp` for the Android TV app |
+| `AUTO_SPEAKER_TV` | `on` | A TV takes over from a browser speaker; `off` is first come, first served |
+| `DATA_DIR` | `./data` | Where the database, cache, host secret and yt-dlp live |
+| `DB_FILE` | `<DATA_DIR>/macrobeat.db` | SQLite file override (`:memory:` in tests) |
 
-The first person to join becomes the host. If someone else needs the keys (say you're on the couch and the PC is across the room), the server prints a secret host link when it starts:
+Spotify: create an app at https://developer.spotify.com/dashboard and copy its Client ID and Secret.
+
+## Host link
+
+The server prints a secret host link at startup:
 
 ```
 host link (keep private): http://192.168.1.20:5173/host/aB3dE5gH7jK9mN2p
 ```
 
-Open it on a phone, after setting a name, and you're a host. The secret is saved in `data/host-secret.txt` so the link survives restarts. To pick your own, set `HOST_SECRET` in `.env` (3 characters or more). Anyone with the link can become a host, so only share it with people you trust. It's convenience-level security for a LAN party, not real authentication.
+Open it on a phone, after setting a name, and you're a host. The secret is saved in `data/host-secret.txt` so the link survives restarts; set `HOST_SECRET` (3 characters or more) to pick your own. Anyone with the link can become a host, so only share it with people you trust. It's convenience-level security for a LAN party, not real authentication.
 
-### Party toggles
+## Android TV app
 
-Hosts switch these on and off at any time (stored on the server). Details for developers are in [docs/party-features-api.md](docs/party-features-api.md).
+A thin native shell that finds the server over mDNS, then shows the `/tv` party screen full screen and plays the audio. It supports remote keys (play/pause, next, previous) and can be sideloaded over adb wireless pairing. Build and install steps are in [android-tv/README.md](android-tv/README.md).
 
-* **Fair queue** (off): guests' songs take turns instead of piling up behind one person.
-* **Vote to skip** (on): guests vote, and the song skips when enough of the people online agree (50% and at least 2 by default, both adjustable).
-* **Lyrics** (off): synced lyrics from LRCLIB for the TV and Now Playing.
-* **Autoplay similar** (off): when the queue runs out, a related song from YouTube Music is added.
-* **Even out volume** (on): measures each song's loudness with ffmpeg and evens it out on the speaker. Needs ffmpeg on PATH or `FFMPEG_PATH`.
-* **Block duplicates** (on): a song that is already coming up can't be queued twice by guests.
+## Development
 
-Emoji reactions are always on, and guests can paste a YouTube playlist link (up to 100 songs), a YouTube, SoundCloud or Bandcamp link, or a Spotify song link to queue it.
+```
+pnpm test    # vitest, uses an in-memory database
+pnpm lint    # eslint
+```
 
+CI runs lint, test and build on every push and pull request, plus an Android debug build.
 
-## Built With
+End-to-end scripts talk to a running server: `node scripts/e2e-<name>.mjs <baseUrl>`. Run them against a **fresh** server with its own `DATA_DIR` (the first person to join becomes the host), for example `DATA_DIR=/tmp/mb-e2e PORT=5055 pnpm start`. Some need yt-dlp, network access or ffmpeg on the server; see the header of each script.
 
-* React - Front end framework
-* NodeJS & Express - Back end framework
-* MPV - Audio playback from the command line
-* YoutubeDL - Expose streams for the audio playback
+Layout:
 
+* `server.js` startup, sockets and HTTP
+* `src/server/{models,routes,services,utilities}` SQLite models, Express routes, party logic, helpers (tests sit next to the code)
+* `src/client/<feature folders>` the React app (Home, Search, Speaker, Party, Settings, ...)
+* `docs/` API contracts: [social and playlists](docs/social-and-playlists-api.md), [party features](docs/party-features-api.md)
+* `scripts/` e2e scripts and `brand/` icon generator
+* `android-tv/` the Android TV shell
 
 ## Credits
 
 * App icon: Phosphor Icons (MIT), see [scripts/brand/LICENSE-phosphor.txt](scripts/brand/LICENSE-phosphor.txt)
-
+* Avatars: Lorelei by Lisa Wischofsky and Notionists by Zoish (CC0 1.0, via [DiceBear](https://www.dicebear.com)); Croodles by Vijay Verma (CC BY 4.0)
+* Emoji: [Blobmoji](https://github.com/C1710/blobmoji) by C1710, based on Google Noto Emoji (Apache-2.0)
+* Synced lyrics: [LRCLIB](https://lrclib.net)
+* Search and artwork: the Deezer and iTunes APIs
+* Audio: [yt-dlp](https://github.com/yt-dlp/yt-dlp)
 
 ## Authors
 
-* **Evan Burgess** - *Front End UI/UX and Player Logic* - [evanBurg](https://github.com/evanBurg)
-
+* **Evan Burgess** - original version: front end UI/UX and player logic - [evanBurg](https://github.com/evanBurg)
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details
-
-
-## Acknowledgments
-
-* Hat tip to anyone whose code was used
-* Inspiration
-* etc
+This project is licensed under the MIT License, see the [LICENSE](LICENSE) file for details.
