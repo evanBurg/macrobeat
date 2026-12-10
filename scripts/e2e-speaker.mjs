@@ -3,7 +3,8 @@
 // Registers as a speaker, queues the first YouTube result and checks /media Range support.
 import { io } from "socket.io-client";
 
-const base = process.argv[2] || "http://localhost:5000";
+// Defaults to the e2e port, never the dev server on 5000
+const base = process.argv[2] || "http://localhost:5088";
 const query = process.argv[3] || "short test tone";
 
 const search = await (await fetch(`${base}/api/search/${encodeURIComponent(query)}?services=${encodeURIComponent('["youtube"]')}`)).json();
@@ -39,11 +40,12 @@ speaker.on("speaker:pause", () => console.log("speaker:pause"));
 guest.on("toast", t => console.log("toast", t));
 guest.on("connect", () => {
   guest.emit("init", { id: "e2e-user" });
-  setTimeout(
-    () =>
+  guest.once("init", () => {
+    guest.emit("identify", { id: "e2e-user", username: "e2e-user" });
+    guest.once("init", () =>
       guest.emit("queue", {
         ID: song.id, Type: "youtube", Name: song.title, Artist: song.artist, Album: "Unknown", Image: song.image, Length: song.lengthS
-      }),
-    500
-  );
+      })
+    );
+  });
 });

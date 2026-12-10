@@ -96,6 +96,17 @@ export const MIGRATIONS = [
   );
   CREATE INDEX play_history_started_at ON play_history (started_at);
   CREATE INDEX play_history_track_key ON play_history (track_key);
+  `,
+  // Roles are host or user; the old admin becomes host and everyone else a user
+  `
+  UPDATE users SET account_type = CASE account_type WHEN 'admin' THEN 'host' ELSE 'user' END;
+  `,
+  // Preset avatars live in public/img/avatars; an upload and a preset never coexist
+  `
+  ALTER TABLE users ADD COLUMN avatar_preset TEXT;
+  `,
+  `
+  ALTER TABLE users ADD COLUMN last_seen INTEGER;
   `
 ];
 

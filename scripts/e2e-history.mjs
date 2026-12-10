@@ -4,7 +4,8 @@
 // then checks history:changed, /api/history, reloadLibrary and /api/stats.
 import { io } from "socket.io-client";
 
-const base = process.argv[2] || "http://localhost:5000";
+// Defaults to the e2e port, never the dev server on 5000
+const base = process.argv[2] || "http://localhost:5088";
 const query = process.argv[3] || "short test tone";
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

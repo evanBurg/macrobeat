@@ -22,7 +22,8 @@ export class Playback extends EventEmitter {
     this.durationMs = 0;
     this.atServerTime = now();
     this.volume = 100;
-    this.speakers = []; // registered order; last one is active
+    this.speakers = []; // registered order
+    this.activeId = null;
     this._loadToken = 0;
     this._failures = 0;
     this._badTracks = new Set();
@@ -32,23 +33,40 @@ export class Playback extends EventEmitter {
   // ---- speakers ----
 
   get speaker() {
-    return this.speakers[this.speakers.length - 1] ?? null;
+    return this.speakers.find(s => s.id === this.activeId) ?? null;
   }
 
+  // The first speaker becomes active; later ones wait on standby until a host selects them
   registerSpeaker(socket, name) {
-    this.speakers = this.speakers.filter(s => s.id !== socket.id);
     const previous = this.speaker;
+    this.speakers = this.speakers.filter(s => s.id !== socket.id);
     this.speakers.push({ id: socket.id, name: name || `Speaker`, socket });
     log(`speaker registered: ${name || socket.id}`);
+    if (previous && previous.id !== socket.id) return this._changed();
+    this.activeId = socket.id;
     this._speakerChanged(previous);
   }
 
+  selectSpeaker(id) {
+    const next = this.speakers.find(s => s.id === id);
+    if (!next) return false;
+    if (next.id === this.activeId) return true;
+    const previous = this.speaker;
+    this.activeId = next.id;
+    this._speakerChanged(previous);
+    return true;
+  }
+
   removeSpeaker(socketId) {
-    const wasActive = this.speaker?.id === socketId;
+    const wasActive = this.activeId === socketId;
+    const before = this.speakers.length;
     this.speakers = this.speakers.filter(s => s.id !== socketId);
     if (wasActive) {
+      this.activeId = this.speakers[this.speakers.length - 1]?.id ?? null;
       log(`active speaker left; ${this.speaker ? `falling back to ` + this.speaker.name : `none connected`}`);
       this._speakerChanged(null);
+    } else if (this.speakers.length !== before) {
+      this._changed();
     }
   }
 
@@ -81,7 +99,8 @@ export class Playback extends EventEmitter {
       durationMs: this.durationMs,
       volume: this.volume,
       speaker: this.speaker?.name ?? null,
-      speakerCount: this.speakers.length
+      speakerCount: this.speakers.length,
+      speakers: this.speakers.map(({ id, name }) => ({ id, name, active: id === this.activeId }))
     };
   }
 

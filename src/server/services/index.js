@@ -34,3 +34,5 @@ export {
   updateYtdlpInBackground,
   fetchInfo
 };
+export * as permissions from "./permissions.js";
+export * as identity from "./identity.js";

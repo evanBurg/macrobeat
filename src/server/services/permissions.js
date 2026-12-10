@@ -1,0 +1,87 @@
+export const HOST = `host`;
+export const USER = `user`;
+export const ROLES = [HOST, USER];
+
+const OPEN = `open`;
+const MEMBER = `member`;
+const HOST_ONLY = `host`;
+
+// Every socket event a guest can send. `action` completes "Only hosts can ..."
+export const RULES = {
+  init: { access: OPEN },
+  identify: { access: OPEN },
+  getupdate: { access: OPEN },
+  // Speakers are devices (a PC page or the TV app) with no profile
+  "speaker:register": { access: OPEN },
+  "speaker:position": { access: OPEN },
+  "speaker:ended": { access: OPEN },
+  "speaker:error": { access: OPEN },
+
+  queue: { access: MEMBER },
+  queueMultiple: { access: MEMBER },
+  playNext: { access: MEMBER },
+  playNextMultiple: { access: MEMBER },
+  removeFromQueue: { access: MEMBER, action: `remove songs others added`, ownership: true },
+  reorder: { access: MEMBER, action: `reorder songs others added`, ownership: true },
+  play: { access: MEMBER },
+  playpause: { access: MEMBER },
+  addToLibrary: { access: MEMBER },
+  removeFromLibrary: { access: MEMBER },
+  removeArtistFromLibrary: { access: MEMBER },
+  removeAlbumFromLibrary: { access: MEMBER },
+  setArtistImage: { access: MEMBER },
+  setAlbumImage: { access: MEMBER },
+
+  repeat: { access: HOST_ONLY, action: `change repeat` },
+  shuffle: { access: HOST_ONLY, action: `shuffle the queue` },
+  nextTrack: { access: HOST_ONLY, action: `skip tracks` },
+  prevTrack: { access: HOST_ONLY, action: `skip tracks` },
+  jumpTo: { access: HOST_ONLY, action: `jump to a song` },
+  scrub: { access: HOST_ONLY, action: `seek` },
+  volume: { access: HOST_ONLY, action: `change the volume` },
+  clearQueue: { access: HOST_ONLY, action: `clear the queue` },
+  kickuser: { access: HOST_ONLY, action: `kick people` },
+  "user:unban": { access: HOST_ONLY, action: `unban people` },
+  "user:setRole": { access: HOST_ONLY, action: `change roles` },
+  "speaker:select": { access: HOST_ONLY, action: `choose the speaker` }
+};
+
+export const isHost = user => !!user && user.account_type === HOST && !user.banned;
+
+export const isIdentified = user => !!user && typeof user.user_name === `string` && user.user_name.trim() !== ``;
+
+const deny = message => ({ ok: false, message });
+
+// `user` is the database row for the socket's user, or null/undefined
+export const authorize = (event, user) => {
+  const rule = RULES[event];
+  if (!rule) return deny(`Unknown action`);
+  if (rule.access === OPEN) return { ok: true };
+  if (!isIdentified(user)) return deny(`Set up your profile first`);
+  if (rule.access === HOST_ONLY && !isHost(user)) return deny(`Only hosts can ${rule.action}`);
+  return { ok: true };
+};
+
+const addedByUser = (user, item) => !!item.addedBy && item.addedBy === user.unique_id;
+
+export const canRemove = (user, item) =>
+  isHost(user) || addedByUser(user, item) ? { ok: true } : deny(`Only hosts can ${RULES.removeFromQueue.action}`);
+
+// `before` and `after` are queue items. A guest may only move their own songs, so everyone
+// else's songs must keep their relative order.
+export const canReorder = (user, before, after) => {
+  if (isHost(user)) return { ok: true };
+  const others = items => items.filter(item => !addedByUser(user, item)).map(item => item.queueId);
+  const a = others(before);
+  const b = others(after);
+  const unchanged = a.length === b.length && a.every((id, i) => id === b[i]);
+  return unchanged ? { ok: true } : deny(`Only hosts can ${RULES.reorder.action}`);
+};
+
+// A role change must leave at least one host
+export const canSetRole = (target, role, hostCount) => {
+  if (!ROLES.includes(role)) return deny(`Unknown role`);
+  if (!isIdentified(target)) return deny(`That person hasn't joined yet`);
+  if (target.account_type === HOST && role !== HOST && hostCount <= 1) return deny(`There must always be at least one host`);
+  return { ok: true };
+};

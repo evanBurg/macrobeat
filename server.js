@@ -18,9 +18,11 @@ import {
   AudioCache,
   ensureYtdlp,
   updateYtdlpInBackground,
-  fetchInfo
+  fetchInfo,
+  permissions,
+  identity
 } from "./src/server/services/index.js";
-import { util, config, avatar } from "./src/server/utilities/index.js";
+import { util, config } from "./src/server/utilities/index.js";
 
 const app = express();
 const port = config.PORT;
@@ -35,7 +37,7 @@ const Player = new Playback({ engine, cache, history });
 app.use(express.json({ limit: `5mb` }));
 
 app.use(`/api/search`, searchroutes);
-app.use(`/api/user`, userroutes);
+app.use(`/api`, userroutes({ isOnline: id => onlineIds.has(id) }));
 app.use(`/api`, historyroutes);
 app.use(`/media`, mediaroutes(cache));
 
@@ -56,7 +58,7 @@ const io = new SocketServer(server, { maxHttpBufferSize: 4e6 });
 const HEARTBEAT_MS = 5000;
 const BROADCAST_EVERY_MS = 2000;
 
-let users = [];
+const onlineIds = new Set();
 
 const TRACK_FIELDS = [`ID`, `Type`, `Name`, `Artist`, `Album`, `Image`, `ArtistImage`, `Length`];
 const PLAYABLE = [`youtube`, `soundcloud`, `bandcamp`, `spotify`, `deezer`, `url`];
@@ -115,7 +117,7 @@ const getQueueState = () => ({
   repeat: engine.repeat
 });
 
-const getPresence = () => ({ users });
+const getPresence = () => ({ users: User.findPresent([...onlineIds]) });
 
 const getPlayback = () => {
   const state = Player.state();
@@ -127,8 +129,8 @@ const emitQueue = (to = io) => to.emit(`queue:state`, getQueueState());
 const emitPresence = (to = io) => to.emit(`presence`, getPresence());
 
 // Everything except the position decides whether a speaker tick is worth broadcasting
-const playbackKey = ({ status, playing, durationMs, volume, speaker, speakerCount }) =>
-  JSON.stringify([status, playing, durationMs, volume, speaker, speakerCount]);
+const playbackKey = ({ status, playing, durationMs, volume, speaker, speakerCount, speakers }) =>
+  JSON.stringify([status, playing, durationMs, volume, speaker, speakerCount, speakers]);
 
 let lastPlaybackKey = ``;
 
@@ -144,13 +146,28 @@ const emitAll = socket => {
   emitPlayback(socket);
 };
 
-const setUser = guest => {
-  users = users.filter(usr => usr.id !== guest.id);
-  users.push(guest);
+const setOnline = id => {
+  onlineIds.add(id);
   emitPresence();
 };
 
-const toClientUser = ({ id, name, avatarVersion }) => ({ id, user: name, avatarVersion });
+const toClientUser = user => ({
+  id: user.unique_id,
+  user: user.user_name,
+  avatarVersion: user.avatar_version,
+  avatarPreset: user.avatar_preset,
+  role: user.account_type
+});
+
+const socketsOf = userId => [...io.sockets.sockets.values()].filter(s => s.userId === userId);
+
+const toast = (to, message, type = `error`) => to.emit(`toast`, { type, message });
+
+const dropBanned = (socket, userId) => {
+  socket.emit(`kicked`, { userKicked: userId, Kicker: null });
+  socket.disconnect(true);
+};
+
 
 engine.on(`change`, () => emitQueue());
 
@@ -182,15 +199,28 @@ io.on(`connection`, socket => {
     sources: { deezer: true, spotify: spotifyservice.status() }
   });
 
-  socket.on(`init`, ({ id } = {}) => {
-    if (!id) return;
+  // Every event goes through the permission rules, checked against the user's current role
+  const on = (event, handler) => {
+    if (!permissions.RULES[event]) throw new Error(`no permission rule for ${event}`);
+    socket.on(event, data => {
+      const user = socket.userId ? User.findUser(socket.userId) : null;
+      if (user?.banned) return dropBanned(socket, user.unique_id);
+      const verdict = permissions.authorize(event, user);
+      if (!verdict.ok) return toast(socket, verdict.message);
+      handler(data, user);
+    });
+  };
+
+  on(`init`, ({ id } = {}) => {
+    if (!id || typeof id !== `string`) return;
     socket.userId = id;
     const user = User.findOrCreate(id);
+    if (user.banned) return dropBanned(socket, id);
 
-    if (user.user_name && user.user_name.trim() && user.avatar_version > 0) {
-      const guest = { id, name: user.user_name, avatarVersion: user.avatar_version };
-      socket.username = guest.name;
-      setUser(guest);
+    if (permissions.isIdentified(user)) {
+      const guest = identity.electHost(user);
+      User.touch(id);
+      setOnline(id);
       socket.emit(`init`, loggedIn(guest));
     } else {
       //Notify the front end that the user needs to identify themselves
@@ -201,27 +231,51 @@ io.on(`connection`, socket => {
     }
   });
 
-  socket.on(`kickuser`, ({ userKicked, Kicker }) => {
-    //if(Kicker is admin)
-    io.emit(`kicked`, { userKicked, Kicker });
+  // A name is enough; the avatar stays as it is unless a preset or an upload is sent
+  on(`identify`, (data = {}) => {
+    const id = socket.userId || data.id;
+    if (!id || typeof id !== `string`) return toast(socket, `Couldn't tell who you are. Refresh and try again`);
+    const profile = identity.parseIdentify(data);
+    if (profile.error) return toast(socket, profile.error);
+    const existing = User.findOrCreate(id);
+    if (existing.banned) return dropBanned(socket, id);
+    socket.userId = id;
+    const user = identity.electHost(identity.applyProfile(id, profile));
+    User.touch(id);
+    setOnline(id);
+    socket.emit(`init`, loggedIn(user));
   });
 
-  socket.on(`identify`, (data = {}) => {
-    const id = socket.userId || data.id;
-    const name = typeof data.username === `string` ? data.username.trim() : ``;
-    if (!name || !data.icon || !id) return;
-    const image = avatar.decodeDataUrl(data.icon);
-    if (!image) return socket.emit(`toast`, { type: `error`, message: `Profile picture must be a PNG, JPEG, WebP or GIF under 2 MB` });
-    User.findOrCreate(id);
-    const user = User.updateProfile(id, name, image);
-    const guest = { id, name, avatarVersion: user.avatar_version };
-    socket.username = name;
-    setUser(guest);
-    socket.emit(`init`, loggedIn(guest));
+  on(`getupdate`, () => emitAll(socket));
+
+  on(`kickuser`, ({ userId } = {}, host) => {
+    const target = typeof userId === `string` ? User.findUser(userId) : null;
+    if (!permissions.isIdentified(target)) return toast(socket, `Couldn't find that person`);
+    if (target.unique_id === host.unique_id) return toast(socket, `You can't kick yourself`);
+    User.setBanned(target.unique_id, true);
+    socketsOf(target.unique_id).forEach(s => dropBanned(s, target.unique_id));
+    onlineIds.delete(target.unique_id);
+    emitPresence();
+  });
+
+  on(`user:unban`, ({ userId } = {}) => {
+    if (typeof userId === `string` && User.findUser(userId)) User.setBanned(userId, false);
+  });
+
+  on(`user:setRole`, ({ userId, role } = {}) => {
+    const target = typeof userId === `string` ? User.findUser(userId) : null;
+    const verdict = permissions.canSetRole(target, role, User.countHosts());
+    if (!verdict.ok) return toast(socket, verdict.message);
+    if (target.account_type === role) return;
+    User.setRole(target.unique_id, role);
+    emitPresence();
+    socketsOf(target.unique_id).forEach(s =>
+      toast(s, role === permissions.HOST ? `You're now a host` : `You're no longer a host`, `info`)
+    );
   });
 
   // ---- queue ----
-  socket.on(`queue`, song => {
+  on(`queue`, song => {
     const track = cleanTrack(song);
     if (!track) return socket.emit(`queueError`);
     const items = [engine.add(track, socket.userId)];
@@ -229,7 +283,7 @@ io.on(`connection`, socket => {
     enrichQueueItems(items);
   });
 
-  socket.on(`queueMultiple`, songArray => {
+  on(`queueMultiple`, songArray => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`queueError`);
     const items = engine.addMany(tracks, socket.userId);
@@ -237,7 +291,7 @@ io.on(`connection`, socket => {
     enrichQueueItems(items);
   });
 
-  socket.on(`playNext`, song => {
+  on(`playNext`, song => {
     const track = cleanTrack(song);
     if (!track) return socket.emit(`playNextError`);
     const items = [engine.playNext(track, socket.userId)];
@@ -245,7 +299,7 @@ io.on(`connection`, socket => {
     enrichQueueItems(items);
   });
 
-  socket.on(`playNextMultiple`, songArray => {
+  on(`playNextMultiple`, songArray => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`playNextError`);
     const items = engine.playNextMany(tracks, socket.userId);
@@ -253,31 +307,43 @@ io.on(`connection`, socket => {
     enrichQueueItems(items);
   });
 
-  socket.on(`removeFromQueue`, song => {
+  on(`removeFromQueue`, (song, user) => {
     if (!song || !song.queueId) return socket.emit(`queueError`);
+    const item = engine.items.find(it => it.queueId === song.queueId);
+    if (item) {
+      const verdict = permissions.canRemove(user, item);
+      if (!verdict.ok) return toast(socket, verdict.message);
+    }
     Player.afterRemove(engine.remove(song.queueId));
   });
 
-  socket.on(`reorder`, newQueue => engine.reorder(Array.isArray(newQueue) ? newQueue : []));
+  on(`reorder`, (newQueue, user) => {
+    const order = Array.isArray(newQueue) ? newQueue : [];
+    const verdict = permissions.canReorder(user, engine.items, engine.resolveOrder(order));
+    if (!verdict.ok) return toast(socket, verdict.message);
+    engine.reorder(order);
+  });
 
-  socket.on(`shuffle`, () => engine.shuffle());
+  on(`clearQueue`, () => Player.clear());
 
-  socket.on(`repeat`, () => engine.cycleRepeat());
+  on(`shuffle`, () => engine.shuffle());
 
-  socket.on(`jumpTo`, ({ queueId } = {}) => Player.jumpTo(queueId));
+  on(`repeat`, () => engine.cycleRepeat());
+
+  on(`jumpTo`, ({ queueId } = {}) => Player.jumpTo(queueId));
 
   // ---- transport ----
-  socket.on(`play`, () => Player.resume());
+  on(`play`, () => Player.resume());
 
-  socket.on(`volume`, volume => Player.setVolume(volume));
+  on(`volume`, volume => Player.setVolume(volume));
 
-  socket.on(`playpause`, () => Player.toggle());
+  on(`playpause`, () => Player.toggle());
 
-  socket.on(`prevTrack`, () => Player.prev());
+  on(`prevTrack`, () => Player.prev());
 
-  socket.on(`nextTrack`, () => Player.next());
+  on(`nextTrack`, () => Player.next());
 
-  socket.on(`scrub`, data => {
+  on(`scrub`, data => {
     const ms = data && Number.isFinite(data.positionMs) ? data.positionMs : Number(data && data.timestamp) * 1000;
     if (Number.isFinite(ms)) {
       Player.seek(ms);
@@ -287,7 +353,7 @@ io.on(`connection`, socket => {
   });
 
   // ---- library ----
-  socket.on(`addToLibrary`, song => {
+  on(`addToLibrary`, song => {
     if (song && song.Type && song.ID) {
       try {
         const record = Song.toRecord(song);
@@ -303,7 +369,7 @@ io.on(`connection`, socket => {
     }
   });
 
-  socket.on(`removeFromLibrary`, song => {
+  on(`removeFromLibrary`, song => {
     if (song && song.Type && song.ID) {
       Song.remove(song.ID, song.Type);
       io.emit(`reloadLibrary`, getLibrary());
@@ -323,41 +389,44 @@ io.on(`connection`, socket => {
     }
   };
 
-  socket.on(`removeArtistFromLibrary`, removeMany);
+  on(`removeArtistFromLibrary`, removeMany);
 
-  socket.on(`removeAlbumFromLibrary`, removeMany);
+  on(`removeAlbumFromLibrary`, removeMany);
 
-  socket.on(`setArtistImage`, ({ name, image }) => {
+  on(`setArtistImage`, ({ name, image }) => {
     Song.setArtistImage(name, image);
     io.emit(`reloadLibrary`, getLibrary());
   });
 
-  socket.on(`setAlbumImage`, ({ name, image }) => {
+  on(`setAlbumImage`, ({ name, image }) => {
     Song.setAlbumImage(name, image);
     io.emit(`reloadLibrary`, getLibrary());
   });
 
   // ---- speaker protocol ----
-  socket.on(`speaker:register`, ({ name } = {}) => Player.registerSpeaker(socket, name));
+  on(`speaker:select`, ({ speakerId } = {}) => {
+    if (!Player.selectSpeaker(speakerId)) toast(socket, `That speaker isn't connected`);
+  });
 
-  socket.on(`speaker:position`, data => Player.onPosition(socket.id, data));
+  on(`speaker:register`, ({ name } = {}) => Player.registerSpeaker(socket, name));
 
-  socket.on(`speaker:ended`, data => Player.onEnded(socket.id, data));
+  on(`speaker:position`, data => Player.onPosition(socket.id, data));
 
-  socket.on(`speaker:error`, data => Player.onError(socket.id, data));
+  on(`speaker:ended`, data => Player.onEnded(socket.id, data));
+
+  on(`speaker:error`, data => Player.onError(socket.id, data));
 
   socket.on(`disconnect`, () => {
     Player.removeSpeaker(socket.id);
     if (socket.userId) {
       const stillHere = [...io.sockets.sockets.values()].some(s => s.userId === socket.userId);
       if (!stillHere) {
-        users = users.filter(usr => usr.id !== socket.userId);
+        onlineIds.delete(socket.userId);
+        User.touch(socket.userId);
         emitPresence();
       }
     }
   });
-
-  socket.on(`getupdate`, () => emitAll(socket));
 });
 
 ensureYtdlp()

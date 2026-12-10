@@ -4,7 +4,8 @@
 // then counts what a guest receives while a track plays.
 import { io } from "socket.io-client";
 
-const base = process.argv[2] || "http://localhost:5000";
+// Defaults to the e2e port, never the dev server on 5000
+const base = process.argv[2] || "http://localhost:5088";
 const query = process.argv[3] || "short test tone";
 const seconds = Number(process.argv[4]) || 15;
 
@@ -79,7 +80,7 @@ try {
   const presence = await named;
   const me = presence.users.find(u => u.name === `Alice ${runId}`);
   check(!!me && Number.isInteger(me.avatarVersion) && me.avatarVersion > 0, `presence lists Alice with avatarVersion ${me?.avatarVersion}`);
-  check(Object.keys(me).sort().join() === "avatarVersion,id,name", "presence users carry exactly id, name, avatarVersion");
+  check(Object.keys(me).sort().join() === "avatarPreset,avatarVersion,id,name,role", "presence users carry exactly id, name, avatarVersion, avatarPreset, role");
   check(!/data:|base64/.test(JSON.stringify(presence)), "presence has no image data");
   check(init.User?.avatarVersion === me.avatarVersion && !("img" in init.User), "init User carries avatarVersion, not img");
 
@@ -122,7 +123,7 @@ try {
       }
     });
   });
-  check(Object.keys(playing).sort().join() === "durationMs,playing,positionMs,speaker,speakerCount,status,volume", "playback shape");
+  check(Object.keys(playing).sort().join() === "durationMs,playing,positionMs,speaker,speakerCount,speakers,status,volume", "playback shape");
 
   await wait(1500);
   console.log(`counting what a guest receives for ${seconds}s of playback...`);

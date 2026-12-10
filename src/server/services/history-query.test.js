@@ -35,7 +35,7 @@ describe(`getHistory`, () => {
     [1, 2, 3, 4, 5].forEach(n => play(n, { addedBy: n % 2 ? `u1` : `ghost` }));
     const first = getHistory({ limit: 2 });
     expect(first.items.map(i => i.track.ID)).toEqual([`id5`, `id4`]);
-    expect(first.items[0].addedBy).toEqual({ id: `u1`, name: `Ann`, avatarVersion: 1 });
+    expect(first.items[0].addedBy).toEqual({ id: `u1`, name: `Ann`, avatarVersion: 2 });
     expect(first.items[1].addedBy).toBeNull();
     expect(first.nextBefore).toBe(first.items[1].startedAt);
 
@@ -52,7 +52,7 @@ describe(`getHistory`, () => {
     expect(items[0]).toEqual({
       id: expect.any(Number),
       track: { ID: `id1`, Type: `youtube`, Name: `Song 1`, Artist: `Artist`, Album: `Album`, Image: `img1`, ArtistImage: null, Length: 100 },
-      addedBy: { id: `u1`, name: `Ann`, avatarVersion: 1 },
+      addedBy: { id: `u1`, name: `Ann`, avatarVersion: 2 },
       startedAt: 1001000,
       playedMs: 60000,
       durationMs: 100000,
@@ -87,8 +87,8 @@ describe(`getStats`, () => {
       { name: `Solo`, image: `http://solo`, plays: 1 }
     ]);
     expect(stats.topContributors).toEqual([
-      { user: { id: `u2`, name: `Bob`, avatarVersion: 1 }, plays: 2 },
-      { user: { id: `u1`, name: `Ann`, avatarVersion: 1 }, plays: 2 }
+      { user: { id: `u2`, name: `Bob`, avatarVersion: 2 }, plays: 2 },
+      { user: { id: `u1`, name: `Ann`, avatarVersion: 2 }, plays: 2 }
     ]);
     expect(stats.recentlyPlayed[1].ArtistImage).toBe(`http://solo`);
   });

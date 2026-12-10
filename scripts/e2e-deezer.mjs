@@ -4,7 +4,8 @@
 // YouTube title and waits for its queue item to get clean fields and a square cover.
 import { io } from "socket.io-client";
 
-const base = process.argv[2] || "http://localhost:5000";
+// Defaults to the e2e port, never the dev server on 5000
+const base = process.argv[2] || "http://localhost:5088";
 const check = (ok, message) => {
   if (!ok) throw new Error(`FAIL: ${message}`);
   console.log(`ok   ${message}`);

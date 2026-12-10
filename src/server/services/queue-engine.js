@@ -109,8 +109,16 @@ export class QueueEngine extends EventEmitter {
    * items not mentioned keep their relative order at the end, so a stale client can't lose songs.
    */
   reorder(order) {
-    const byId = new Map(this.items.map(it => [it.queueId, it]));
     const currentId = this.current?.queueId;
+    const next = this.resolveOrder(order);
+    this.items = next;
+    this.index = currentId ? next.findIndex(it => it.queueId === currentId) : -1;
+    this._changed(`reorder`);
+  }
+
+  /** The items in the order reorder() would leave them. */
+  resolveOrder(order) {
+    const byId = new Map(this.items.map(it => [it.queueId, it]));
     const next = [];
     for (const entry of order ?? []) {
       const id = typeof entry === `string` ? entry : entry?.queueId;
@@ -121,9 +129,7 @@ export class QueueEngine extends EventEmitter {
       }
     }
     next.push(...byId.values());
-    this.items = next;
-    this.index = currentId ? next.findIndex(it => it.queueId === currentId) : -1;
-    this._changed(`reorder`);
+    return next;
   }
 
   /** Shuffles the queue, keeping the current item first. */

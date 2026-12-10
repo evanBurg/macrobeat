@@ -72,3 +72,24 @@ describe(`play history migration`, () => {
     expect(old.prepare(`PRAGMA user_version`).get().user_version).toBe(MIGRATIONS.length);
   });
 });
+
+describe(`roles and preset avatar migrations`, () => {
+  it(`maps admin to host, everything else to user, and adds the new columns`, () => {
+    const old = new DatabaseSync(`:memory:`);
+    MIGRATIONS.slice(0, 4).forEach(step => (typeof step === `function` ? step(old) : old.exec(step)));
+    old.exec(`PRAGMA user_version = 4`);
+    const add = old.prepare(`INSERT INTO users (unique_id, user_name, account_type) VALUES (?, ?, ?)`);
+    add.run(`a`, `Ann`, `admin`);
+    add.run(`m`, `Mo`, `mod`);
+    add.run(`u`, `Uma`, `user`);
+    add.run(`w`, `Weird`, `whatever`);
+
+    migrate(old);
+
+    const roles = Object.fromEntries(old.prepare(`SELECT unique_id, account_type FROM users`).all().map(row => [row.unique_id, row.account_type]));
+    expect(roles).toEqual({ a: `host`, m: `user`, u: `user`, w: `user` });
+    const row = old.prepare(`SELECT avatar_preset, last_seen, user_name FROM users WHERE unique_id = 'a'`).get();
+    expect(row).toMatchObject({ avatar_preset: null, last_seen: null, user_name: `Ann` });
+    expect(old.prepare(`PRAGMA user_version`).get().user_version).toBe(MIGRATIONS.length);
+  });
+});
