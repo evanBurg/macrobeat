@@ -24,13 +24,10 @@
 .ly-tv-o-1 { opacity: 0.4; --s: 0.86; }
 .ly-tv-o-2 { opacity: 0; --s: 0.8; }
 .ly-tv-o3 { opacity: 0; --s: 0.84; }
-.ly-tv-fill { color: transparent; background: linear-gradient(90deg, var(--text) 0 50%, var(--text-3) 50% 100%) 100% 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; animation: ly-sweep linear both; }
 .ly-tv-gap { color: var(--text-3); animation: ly-note 2.4s ease-in-out infinite; }
-@keyframes ly-sweep { to { background-position: 0 0; } }
 @keyframes ly-note { 50% { opacity: 0.45; } }
 
 @media (prefers-reduced-motion: reduce) {
   .ly-tv-line { transition: opacity 0.4s; transform: translateY(calc(-50% + var(--y))); }
-  .ly-tv-fill { animation: none; background: none; color: var(--text); }
   .ly-tv-gap { animation: none; }
 }
