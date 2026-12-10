@@ -17,7 +17,6 @@
 .pq-current { background: rgba(var(--accent-rgb), 0.18); box-shadow: inset 3px 0 0 var(--accent); }
 .pq-dragging .pq-row { transform: scale(1.02); background: var(--surface-3); box-shadow: var(--shadow-3); }
 .pq-played .pq-art, .pq-played .pq-info { opacity: 0.55; }
-.pq-row .pq-play { color: var(--accent); }
 .pq-art { position: relative; width: 48px; height: 48px; flex: none; border-radius: var(--radius-s); overflow: hidden; background: var(--surface-3) center / cover; display: flex; align-items: center; justify-content: center; color: var(--text-4); font-size: 22px; }
 .pq-art-eq { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); color: var(--accent); }
 .pq-info { flex: 1; min-width: 0; }

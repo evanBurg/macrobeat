@@ -1,4 +1,4 @@
-import { IoChevronDown, IoClose, IoMusicalNotes, IoPlay, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
+import { IoChevronDown, IoClose, IoMusicalNotes, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
 import React, { useRef, useState } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
@@ -55,19 +55,6 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, played, provided, snap
           {!adder && isAutoPick(song) && <AutoPick />}
           {adder && (
             <UserAvatar profile className="pq-adder" id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} title={`Added by ${adder.name || "a guest"}`} />
-          )}
-          {ctx.isHost && played && (
-            <button
-              type="button"
-              className="pq-btn pq-play"
-              aria-label={`Play ${song.Name} now`}
-              onClick={e => {
-                e.stopPropagation();
-                ctx.socket.emit("jumpTo", { queueId: song.queueId });
-              }}
-            >
-              <IoPlay />
-            </button>
           )}
           {editable && (
             <button
