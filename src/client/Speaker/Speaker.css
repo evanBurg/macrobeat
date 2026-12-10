@@ -11,7 +11,7 @@ html:has(.sp) { overflow: hidden; }
 .sp-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: calc(var(--u) * 4); align-items: center; width: 100%; }
 
 .sp-now { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.8); min-width: 0; }
-.sp-stage-wrap { --art: calc(var(--u) * 28.5); position: relative; display: flex; justify-content: center; width: 100%; }
+.sp-stage-wrap { --art: min(calc(var(--u) * 28.5), 42vh); position: relative; display: flex; justify-content: center; width: 100%; }
 .sp-stage-wrap .st-stage { --art: inherit; }
 .sp-details { width: 100%; min-width: 0; text-align: center; }
 .sp-label { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.6); font-size: calc(var(--u) * 1.1); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
