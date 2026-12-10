@@ -1,4 +1,4 @@
-import { speakerGain } from "./gain";
+import { speakerGain, needsWebAudioVolume } from "./gain";
 
 /**
  * Speaker side of the playback protocol. Owns an <audio> element and a socket.
@@ -27,10 +27,11 @@ export class SpeakerClient {
     this.gain = null;
   }
 
-  // iOS Safari ignores audio.volume, so route through a GainNode when Web Audio exists
+  // iOS Safari ignores audio.volume, so only there route through a GainNode.
+  // Everywhere else the plain element is cleaner: Web Audio crackles and lags on TV hardware.
   setupGain() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx || this.ctx) return;
+    if (!Ctx || this.ctx || !needsWebAudioVolume(navigator)) return;
     try {
       this.ctx = new Ctx();
       this.gain = this.ctx.createGain();

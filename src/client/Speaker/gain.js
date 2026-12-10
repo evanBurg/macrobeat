@@ -7,3 +7,7 @@ export const speakerGain = (volume, gainDb = 0) => {
   const db = Number.isFinite(Number(gainDb)) ? Math.max(MIN_DB, Math.min(MAX_DB, Number(gainDb))) : 0;
   return Math.min(1, level * 10 ** (db / 20));
 };
+
+// Only iOS and iPadOS browsers ignore audio.volume (iPadOS reports itself as a Mac with touch)
+export const needsWebAudioVolume = ({ userAgent = "", platform = "", maxTouchPoints = 0 } = {}) =>
+  /iPad|iPhone|iPod/.test(userAgent) || (platform === "MacIntel" && maxTouchPoints > 1);
