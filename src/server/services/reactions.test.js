@@ -20,13 +20,8 @@ describe(`reactions`, () => {
     [`💩`, ``, `🔥🔥`, 5, null, undefined, {}].forEach(emoji => expect(reactions.react(`u`, emoji).ok).toBe(false));
   });
 
-  it(`allows 6 per 10 seconds per user, then recovers`, () => {
-    const clock = { t: 0 };
-    const reactions = createReactions({ now: () => clock.t });
-    for (let i = 0; i < 6; i++) expect(reactions.react(`a`, `🔥`).ok).toBe(true);
-    expect(reactions.react(`a`, `🔥`)).toEqual({ ok: false, silent: true, message: `Slow down, too many reactions` });
-    expect(reactions.react(`b`, `🔥`).ok).toBe(true);
-    clock.t = 10001;
-    expect(reactions.react(`a`, `🔥`).ok).toBe(true);
+  it(`has no rate limit`, () => {
+    const reactions = createReactions({ now: () => 0 });
+    for (let i = 0; i < 50; i++) expect(reactions.react(`a`, `🔥`).ok).toBe(true);
   });
 });

@@ -515,7 +515,7 @@ io.on(`connection`, socket => {
 
   on(`react`, (data, user) => {
     const result = reactions.react(user.unique_id, util.asObject(data).emoji);
-    if (!result.ok) return result.silent ? undefined : toast(socket, result.message);
+    if (!result.ok) return toast(socket, result.message);
     io.emit(`reaction`, result.reaction);
   });
 
