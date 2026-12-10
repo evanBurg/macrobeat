@@ -24,11 +24,15 @@
 .st-count { position: absolute; right: var(--space-3); top: 50%; transform: translateY(-50%); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-3); pointer-events: none; }
 .st-count-warn { color: var(--warm); }
 .st-count-full { color: var(--danger); }
-.st-drawn { display: flex; align-items: center; gap: var(--space-3); }
-.st-thumb { width: 120px; flex: none; border-radius: var(--radius-s); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.st-drawn { position: relative; }
+.st-thumb { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--radius-s); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; cursor: pointer; }
+.st-remove { position: absolute; top: var(--space-2); right: var(--space-2); display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-s); background: rgba(0, 0, 0, 0.55); color: var(--text); font-size: 18px; cursor: pointer; }
+.st-add { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 56px; padding: var(--space-3); border: 1px dashed var(--fill-3); border-radius: var(--radius-s); background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
+.st-save-row .mb-button { flex: 1; justify-content: center; }
+.st-save-row .mb-button-primary { flex: 2; }
 .st-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .st-actions .mb-button { display: inline-flex; align-items: center; gap: var(--space-2); }
-.st-note { flex: 1; min-width: 0; font-size: var(--fs-sm); color: var(--text-3); }
+.st-note { font-size: var(--fs-sm); color: var(--text-3); }
 .st-pad { padding-bottom: var(--space-2); }
 
 /* Profile sheet */

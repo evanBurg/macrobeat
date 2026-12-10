@@ -74,16 +74,20 @@ class StatusEditor extends Component {
           <span className={`st-count ${level}`} aria-live="polite">{count}/{STATUS_MAX}</span>
         </div>
 
-        {drawing && (
+        {drawing ? (
           <div className="st-drawn">
-            <div className="st-thumb"><DrawingView drawing={drawing} label="Your status drawing" /></div>
-            <Button onClick={() => this.setState({ drawing: null })}><IoClose /> Remove</Button>
+            <button type="button" className="st-thumb" aria-label="Edit drawing" onClick={() => this.setState({ padOpen: true, draft: drawing })}>
+              <DrawingView drawing={drawing} label="Your status drawing" />
+            </button>
+            <button type="button" className="st-remove" aria-label="Remove drawing" onClick={() => this.setState({ drawing: null })}><IoClose /></button>
           </div>
+        ) : (
+          <button type="button" className="st-add" onClick={() => this.setState({ padOpen: true, draft: null })}><IoBrush /> Add a drawing</button>
         )}
 
-        <div className="st-actions">
-          {current && <span className="st-note">Showing until {formatTime(current.expiresAt)}</span>}
-          <Button onClick={() => this.setState({ padOpen: true, draft: drawing })}><IoBrush /> {drawing ? "Edit drawing" : "Add drawing"}</Button>
+        {current && <span className="st-note">Showing until {formatTime(current.expiresAt)}</span>}
+
+        <div className="st-actions st-save-row">
           {current && <Button disabled={saving} onClick={this.clear}>Clear</Button>}
           <Button primary disabled={!canSave} onClick={this.save}>{saving ? "Saving..." : "Save"}</Button>
         </div>
