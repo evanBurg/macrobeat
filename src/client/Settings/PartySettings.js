@@ -5,6 +5,7 @@ import { Header } from "../Components/WrapperComponents";
 import { AppContext } from "../AppContext";
 import SpeakerPicker from "../NowPlaying/SpeakerPicker";
 import { percentLabel } from "../Party/partyTools";
+import { ScrollLock, overlay } from "../Components/motion";
 import "../People/People.css";
 
 const TOGGLES = [
@@ -93,7 +94,8 @@ class PartySettings extends Component {
     const { settings, capabilities, setSetting, speakers, socket } = this.context;
     const loudnessOff = !capabilities.loudness;
     return (
-      <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} className="pp">
+      <motion.div {...overlay().panel} className="pp">
+        <ScrollLock />
         <button type="button" className="se-close" aria-label="Close party settings" onClick={this.props.close}>
           <IoClose />
         </button>

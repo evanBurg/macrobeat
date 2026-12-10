@@ -123,9 +123,9 @@ class PlaylistsTab extends Component {
       <div className="pl">
         {this.renderDays()}
         {this.renderPlaylists()}
-        {openId !== null && <PlaylistDetail key={openId} id={openId} onClose={() => this.setState({ openId: null })} />}
-        {openDay && <DayDetail key={openDay} day={openDay} onClose={() => this.setState({ openDay: null })} />}
         <AnimatePresence>
+          {openId !== null && <PlaylistDetail key={openId} id={openId} onClose={() => this.setState({ openId: null })} />}
+          {openDay && <DayDetail key={openDay} day={openDay} onClose={() => this.setState({ openDay: null })} />}
           {naming && <NamePrompt key="name" onSubmit={this.create} onClose={() => this.setState({ naming: false })} />}
         </AnimatePresence>
       </div>

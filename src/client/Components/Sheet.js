@@ -3,20 +3,20 @@ import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { IoClose } from "react-icons/io5";
 import DragSheet from "./DragSheet";
+import { ScrollLock, overlay } from "./motion";
 import "./sheet.css";
 
 // A bottom sheet over everything. Drag the header down or tap outside to dismiss; use inside AnimatePresence.
-const Sheet = ({ title, onClose, className = "", children }) =>
-  createPortal(
-  <motion.div className="sh-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+const Sheet = ({ title, onClose, className = "", children }) => {
+  const { scrim, panel } = overlay();
+  return createPortal(
+  <motion.div className="sh-scrim" {...scrim} onClick={onClose}>
+    <ScrollLock />
     <DragSheet
       className={`sh ${className}`}
       onDismiss={onClose}
       onClick={e => e.stopPropagation()}
-      initial={{ y: "100%" }}
-      animate={{ y: 0 }}
-      exit={{ y: "100%" }}
-      transition={{ type: "spring", damping: 32, stiffness: 340 }}
+      {...panel}
       role="dialog"
       aria-label={title}
     >
@@ -35,6 +35,7 @@ const Sheet = ({ title, onClose, className = "", children }) =>
     </DragSheet>
   </motion.div>,
   document.body
-);
+  );
+};
 
 export default Sheet;

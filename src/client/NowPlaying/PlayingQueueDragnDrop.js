@@ -9,6 +9,7 @@ import { canEditSong } from "../Components/permissions";
 import SpeakerPicker from "./SpeakerPicker";
 import { AutoPick, isAutoPick } from "../Components/AutoPick";
 import DragSheet from "../Components/DragSheet";
+import { ScrollLock, overlay } from "../Components/motion";
 import Equalizer from "../Components/Equalizer";
 import DragHandle, { SENSORS, lockToList } from "../Components/DragHandle";
 import "./PlayingQueue.css";
@@ -19,30 +20,6 @@ const reorder = (list, startIndex, endIndex) => {
   result.splice(endIndex, 0, removed);
 
   return result;
-};
-
-const container = {
-  hidden: {
-    opacity: 0,
-    transition: {
-      when: "afterChildren"
-    }
-  },
-  visible: {
-    opacity: 1,
-    transition: {
-      when: "beforeChildren"
-    }
-  }
-};
-
-const inner = {
-  hidden: {
-    y: 500
-  },
-  visible: {
-    y: 0
-  }
 };
 
 const Playing = (ctx, song) => {
@@ -141,26 +118,16 @@ function App(props) {
     props.reorderQueue(newSongs);
   }
 
+  const { scrim, panel } = overlay();
+
   return (
-    <motion.div
-      onClick={props.close}
-      className="pq-overlay"
-      variants={container}
-      initial="hidden"
-      animate="visible"
-      exit="hidden"
-    >
+    <motion.div onClick={props.close} className="pq-overlay" {...scrim}>
+      <ScrollLock />
       <DragSheet
         className="pq-sheet"
         onDismiss={props.close}
-        variants={inner}
         onClick={e => e.stopPropagation()}
-        initial="hidden"
-        animate="visible"
-        exit="hidden"
-        transition={{
-          damping: 20
-        }}
+        {...panel}
       >
         {start => (
           <>

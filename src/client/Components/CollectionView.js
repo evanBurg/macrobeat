@@ -8,6 +8,7 @@ import SongRow from "./SongRow";
 import CollectionActions from "./CollectionActions";
 import { albumLine } from "./songText";
 import { formatDuration, formatLength, plural, totalSeconds } from "../Library/libraryTools";
+import { ScrollLock, overlay } from "./motion";
 import "./collection.css";
 
 const statsLine = (item, type) => {
@@ -26,23 +27,6 @@ class CollectionView extends Component {
       image: null
     };
   }
-
-  variants = {
-    hidden: {
-      y: 50,
-      opacity: 0,
-      transition: {
-        y: { stiffness: 1000 }
-      }
-    },
-    visible: {
-      y: 0,
-      opacity: 1,
-      transition: {
-        y: { stiffness: 1000, velocity: -100 }
-      }
-    }
-  };
 
   base64encode(file) {
     return new Promise((res, rej) => {
@@ -102,11 +86,9 @@ class CollectionView extends Component {
           ) : (
             <motion.div
               className="cv"
-              variants={this.variants}
-              initial="hidden"
-              animate="visible"
-              exit="hidden"
+              {...overlay().panel}
             >
+              <ScrollLock />
               <div className="cv-bg" style={{ backgroundImage: `url("${image}")` }} />
               <div className="cv-scroll">
                 <div className="cv-bar">

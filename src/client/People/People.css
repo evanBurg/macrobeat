@@ -1,8 +1,8 @@
 .pp { position: fixed; z-index: 45; inset: 0; overflow-y: auto; box-sizing: border-box; padding: calc(var(--space-6) + env(safe-area-inset-top, 0px)) var(--space-4) calc(var(--space-6) + var(--safe-b)); background: radial-gradient(120% 50% at 50% 0%, rgba(var(--accent-rgb), 0.22), transparent 70%), var(--bg); }
-.pp-title { max-width: 640px; margin: 0 auto var(--space-4); padding-right: 56px; font-size: var(--fs-2xl); }
-.pp-list { max-width: 640px; margin: 0 auto; }
+.pp-title { margin-bottom: var(--space-4); padding-right: 56px; font-size: var(--fs-2xl); }
+
 .pp-wait { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6); }
-.pp-section { padding: var(--space-4) var(--space-2) var(--space-2); font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+.pp-section { padding: var(--space-4) var(--space-3) var(--space-2); font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
 .pp-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border-bottom: 1px solid var(--line); }
 .pp-banned .pp-name { color: var(--text-3); }
 .pp-avatar { position: relative; flex: none; }

@@ -20,7 +20,7 @@ export const Shelf = ({ title, loading, empty, round, children }) => (
     {loading ? (
       <div className="hm-row"><SkeletonCards round={round} /></div>
     ) : React.Children.count(children) === 0 ? (
-      <div className="hm-note">{empty}</div>
+      <div className="hm-note hm-shelf-slot">{empty}</div>
     ) : (
       <div className="hm-row">{children}</div>
     )}

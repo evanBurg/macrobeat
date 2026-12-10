@@ -7,6 +7,7 @@ import { AppContext } from "../AppContext";
 import { UserAvatar, avatarUrl } from "../Components/avatar";
 import AvatarPicker, { AvatarCredits, loadAvatars } from "../Components/AvatarPicker";
 import confetti from "./confetti-dark.svg";
+import { ScrollLock, overlay } from "../Components/motion";
 import "./NewUser.css";
 
 class NewUser extends Component {
@@ -66,13 +67,8 @@ class NewUser extends Component {
     const { name, avatar, pickerOpen, touched, pending } = this.state;
     const ctx = this.context;
     return (
-      <motion.div
-        initial={{ y: -100, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: -100, opacity: 0 }}
-        className="nu"
-        style={{ "--confetti": `url(${confetti})` }}
-      >
+      <motion.div {...overlay().panel} className="nu" style={{ "--confetti": `url(${confetti})` }}>
+        <ScrollLock />
         <Header className="nu-title">Welcome to Macrobeat!</Header>
 
         <button type="button" className="nu-avatar" aria-label="Choose your avatar" aria-expanded={pickerOpen} onClick={() => this.setState({ pickerOpen: !pickerOpen })}>

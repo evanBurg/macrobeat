@@ -1,6 +1,8 @@
 import React, { Component } from "react";
 import { IoChevronBack, IoMusicalNotes, IoPencil, IoPlay, IoShuffle, IoTrash } from "react-icons/io5";
+import { motion } from "motion/react";
 import { AppContext } from "../AppContext";
+import { ScrollLock, overlay } from "../Components/motion";
 import { UserAvatar } from "../Components/avatar";
 import SkeletonRows from "../Components/SkeletonRows";
 import Empty from "../Components/Empty";
@@ -79,7 +81,8 @@ class PlaylistDetail extends Component {
     const empty = playlist && playlist.tracks.length === 0;
 
     return (
-      <div className="pl-view">
+      <motion.div className="pl-view" {...overlay().panel}>
+        <ScrollLock />
         <div className="pl-scroll">
           <div className="pl-bar">
             <button type="button" className="cv-btn" aria-label="Back" onClick={onClose}><IoChevronBack /></button>
@@ -145,7 +148,7 @@ class PlaylistDetail extends Component {
             </>
           )}
         </div>
-      </div>
+      </motion.div>
     );
   }
 }

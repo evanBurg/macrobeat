@@ -8,6 +8,7 @@ import { UserAvatar } from "../Components/avatar";
 import AvatarPicker, { AvatarCredits } from "../Components/AvatarPicker";
 import { HostBadge } from "../People/HostBadge";
 import StatusEditor from "../Status/StatusEditor";
+import { ScrollLock, overlay } from "../Components/motion";
 import "./Settings.css";
 
 class Settings extends Component {
@@ -73,12 +74,8 @@ class Settings extends Component {
     const canSave = !!name.trim() && this.changed() && !saving;
 
     return (
-      <motion.div
-        initial={{ y: -100, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: -100, opacity: 0 }}
-        className="se"
-      >
+      <motion.div {...overlay().panel} className="se">
+        <ScrollLock />
         <button type="button" className="se-close" aria-label="Close settings" onClick={() => ctx.settingsOpen(false)}>
           <IoClose />
         </button>

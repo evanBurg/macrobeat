@@ -9,6 +9,7 @@ import { motion } from "motion/react";
 import { UserAvatar } from "../Components/avatar";
 import { artistLine, albumLine } from "../Components/songText";
 import DragSheet from "../Components/DragSheet";
+import { ScrollLock, overlay } from "../Components/motion";
 import Marquee from "../Components/Marquee";
 import VolumeSlider from "../Components/VolumeSlider";
 import { Backdrop, Stage } from "../Components/Stage";
@@ -248,13 +249,11 @@ class NowPlaying extends Component {
             <DragSheet
               className="np"
               onDismiss={this.props.toggleNowPlaying}
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 32, stiffness: 320 }}
+              {...overlay().panel}
             >
               {start => (
                 <>
+                  <ScrollLock />
                   <Backdrop image={song ? song.Image : ""} />
                   <FloatingReactions socket={context.socket} variant="phone" />
                   <div className="np-scroll">

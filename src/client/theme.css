@@ -55,7 +55,7 @@
   --chrome-h: calc(var(--tabbar-h) + var(--mini-h) + var(--safe-b));
 }
 
-html { background: var(--bg); scroll-behavior: smooth; }
+html { background: var(--bg); scroll-behavior: smooth; scrollbar-gutter: stable; overflow-anchor: auto; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; }
 button, input { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

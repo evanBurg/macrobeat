@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BG = '#0b0d14';
-const browser = process.argv[2] || 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe';
+const browser = process.argv[2] || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const d = readFileSync(join(root, 'scripts/brand/vinyl-record-fill.svg'), 'utf8').match(/ d="([^"]+)"/)[1];
 const glyph = (size, fill = '#fff') => `<svg style="flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="${size}" height="${size}"><path fill="${fill}" d="${d}"/></svg>`;
 const tmp = mkdtempSync(join(tmpdir(), 'brand-'));

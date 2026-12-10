@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { AppContext } from "../AppContext";
 import { HostBadge } from "./HostBadge";
 import { sortPeople, lastSeenText } from "./peopleList";
+import { ScrollLock, overlay } from "../Components/motion";
 import "./People.css";
 
 // Hosts only: see everyone who has joined, change roles, kick and unban
@@ -105,7 +106,8 @@ class People extends Component {
     const others = sorted.filter(person => !person.online || person.banned);
 
     return (
-      <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} className="pp">
+      <motion.div {...overlay().panel} className="pp">
+        <ScrollLock />
         <button type="button" className="se-close" aria-label="Close people" onClick={this.props.close}>
           <IoClose />
         </button>
@@ -118,7 +120,7 @@ class People extends Component {
           </div>
         )}
         {status === "ready" && (
-          <div className="pp-list">
+          <div className="se-group">
             {online.length > 0 && <div className="pp-section">Online · {online.length}</div>}
             {online.map(person => this.renderPerson(person))}
             {others.length > 0 && <div className="pp-section">Offline</div>}

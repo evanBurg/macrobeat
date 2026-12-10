@@ -1,6 +1,8 @@
 import React, { Component } from "react";
 import { IoCheckmarkCircle, IoChevronBack, IoMusicalNotes, IoPlay, IoSaveOutline, IoShuffle } from "react-icons/io5";
+import { motion } from "motion/react";
 import { AppContext } from "../AppContext";
+import { ScrollLock, overlay } from "../Components/motion";
 import SongRow from "../Components/SongRow";
 import SkeletonRows from "../Components/SkeletonRows";
 import Empty from "../Components/Empty";
@@ -76,7 +78,8 @@ class DayDetail extends Component {
     const covers = tracks.map(t => t.Image).filter(Boolean).slice(0, 4);
 
     return (
-      <div className="pl-view">
+      <motion.div className="pl-view" {...overlay().panel}>
+        <ScrollLock />
         <div className="pl-scroll">
           <div className="pl-bar">
             <button type="button" className="cv-btn" aria-label="Back" onClick={onClose}><IoChevronBack /></button>
@@ -112,7 +115,7 @@ class DayDetail extends Component {
             </>
           )}
         </div>
-      </div>
+      </motion.div>
     );
   }
 }
