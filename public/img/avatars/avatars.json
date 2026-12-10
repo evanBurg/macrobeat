@@ -171,16 +171,10 @@
       "file": "/img/avatars/croodles-amp.svg"
     },
     {
-      "id": "croodles-banger",
-      "name": "Banger",
+      "id": "croodles-hype",
+      "name": "Hype",
       "style": "Croodles",
-      "file": "/img/avatars/croodles-banger.svg"
-    },
-    {
-      "id": "croodles-crate",
-      "name": "Crate",
-      "style": "Croodles",
-      "file": "/img/avatars/croodles-crate.svg"
+      "file": "/img/avatars/croodles-hype.svg"
     },
     {
       "id": "croodles-mosh",
@@ -189,10 +183,16 @@
       "file": "/img/avatars/croodles-mosh.svg"
     },
     {
-      "id": "croodles-roadie",
-      "name": "Roadie",
+      "id": "croodles-fuzz",
+      "name": "Fuzz",
       "style": "Croodles",
-      "file": "/img/avatars/croodles-roadie.svg"
+      "file": "/img/avatars/croodles-fuzz.svg"
+    },
+    {
+      "id": "croodles-gig",
+      "name": "Gig",
+      "style": "Croodles",
+      "file": "/img/avatars/croodles-gig.svg"
     }
   ]
 }
