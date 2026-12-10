@@ -73,3 +73,6 @@ export const throttle = (fn, ms) => {
     }, wait);
   };
 };
+
+// Socket payloads can be anything; handlers destructure this instead
+export const asObject = value => (value && typeof value === `object` && !Array.isArray(value) ? value : {});

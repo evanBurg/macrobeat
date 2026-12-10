@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { Server as SocketServer } from "socket.io";
-import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes } from "./src/server/routes/index.js";
+import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
 import {
   spotifyservice,
@@ -21,11 +21,15 @@ import {
   fetchInfo,
   permissions,
   identity,
+  social,
+  chat,
+  playlists,
   createParty,
   advertiseMdns
 } from "./src/server/services/index.js";
 import pkg from "./package.json" with { type: "json" };
 import { util, config } from "./src/server/utilities/index.js";
+import { cleanTrack, cleanTracks } from "./src/server/utilities/track.js";
 
 const app = express();
 const port = config.PORT;
@@ -44,6 +48,9 @@ app.use(`/api/search`, searchroutes);
 app.use(`/api`, userroutes({ isOnline: id => onlineIds.has(id) }));
 app.use(`/api`, historyroutes);
 app.use(`/api`, partyroutes(party));
+app.use(`/api`, statusroutes);
+app.use(`/api`, chatroutes);
+app.use(`/api`, playlistroutes);
 app.use(`/media`, mediaroutes(cache));
 
 const indexHtml = path.join(config.DIST_DIR, `index.html`);
@@ -64,19 +71,6 @@ const HEARTBEAT_MS = 5000;
 const BROADCAST_EVERY_MS = 2000;
 
 const onlineIds = new Set();
-
-const TRACK_FIELDS = [`ID`, `Type`, `Name`, `Artist`, `Album`, `Image`, `ArtistImage`, `Length`];
-const PLAYABLE = [`youtube`, `soundcloud`, `bandcamp`, `spotify`, `deezer`, `url`];
-
-const cleanTrack = song => {
-  if (!song || !song.ID || !PLAYABLE.includes(song.Type)) return null;
-  if (song.Type === `url` && !util.isHttpUrl(song.ID)) return null;
-  const track = {};
-  TRACK_FIELDS.forEach(field => {
-    if (song[field] !== undefined) track[field] = song[field];
-  });
-  return track;
-};
 
 // Custom URL tracks arrive with the URL as their name; fill in the real details from yt-dlp
 const enrichUrlTrack = async item => {
@@ -105,8 +99,6 @@ const enrichQueueItems = items =>
       util.log(`queue metadata lookup failed: ${e.message}`);
     }
   });
-
-const cleanTracks = songs => (Array.isArray(songs) ? songs.map(cleanTrack).filter(Boolean) : []);
 
 // Queue items go to guests as the flat song object plus queueId/addedBy
 const serializeItem = item => ({
@@ -166,6 +158,10 @@ const toClientUser = user => ({
 
 const socketsOf = userId => [...io.sockets.sockets.values()].filter(s => s.userId === userId);
 
+// A null audience is everyone
+const emitTo = (userIds, event, payload) =>
+  userIds ? io.sockets.sockets.forEach(s => userIds.includes(s.userId) && s.emit(event, payload)) : io.emit(event, payload);
+
 const toast = (to, message, type = `error`) => to.emit(`toast`, { type, message });
 
 const dropBanned = (socket, userId) => {
@@ -193,6 +189,7 @@ const getLibrary = () => Song.getLibrary();
 // Songs get added to the library as they play, so tell everyone at most once per BROADCAST_EVERY_MS
 const emitHistoryChanged = util.throttle(() => io.emit(`history:changed`), BROADCAST_EVERY_MS);
 const emitLibraryChanged = util.throttle(() => io.emit(`reloadLibrary`, getLibrary()), BROADCAST_EVERY_MS);
+const emitPlaylistsChanged = util.throttle(() => io.emit(`playlists:changed`), 1000);
 
 io.on(`connection`, socket => {
   emitAll(socket);
@@ -261,6 +258,7 @@ io.on(`connection`, socket => {
     socketsOf(target.unique_id).forEach(s => dropBanned(s, target.unique_id));
     onlineIds.delete(target.unique_id);
     emitPresence();
+    if (social.clearStatus(host, target.unique_id).cleared) io.emit(`status:changed`, { userId: target.unique_id, status: null });
   });
 
   on(`user:unban`, ({ userId } = {}) => {
@@ -280,6 +278,12 @@ io.on(`connection`, socket => {
   });
 
   // ---- queue ----
+  const queueTracks = tracks => {
+    const items = engine.addMany(tracks, socket.userId);
+    Player.afterAdd(items);
+    enrichQueueItems(items);
+  };
+
   on(`queue`, song => {
     const track = cleanTrack(song);
     if (!track) return socket.emit(`queueError`);
@@ -291,9 +295,7 @@ io.on(`connection`, socket => {
   on(`queueMultiple`, songArray => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`queueError`);
-    const items = engine.addMany(tracks, socket.userId);
-    Player.afterAdd(items);
-    enrichQueueItems(items);
+    queueTracks(tracks);
   });
 
   on(`playNext`, song => {
@@ -408,6 +410,73 @@ io.on(`connection`, socket => {
     io.emit(`reloadLibrary`, getLibrary());
   });
 
+  // ---- statuses, chat and pokes ----
+  on(`status:set`, data => {
+    const result = social.setStatus(socket.userId, data);
+    if (!result.ok) return toast(socket, result.message);
+    io.emit(`status:changed`, { userId: socket.userId, status: result.status });
+  });
+
+  on(`status:clear`, (data, user) => {
+    const result = social.clearStatus(user, util.asObject(data).userId);
+    if (!result.ok) return toast(socket, result.message);
+    if (result.cleared) io.emit(`status:changed`, { userId: result.userId, status: null });
+  });
+
+  on(`chat:send`, (data, user) => {
+    const result = chat.send(user, data);
+    if (!result.ok) return toast(socket, result.message);
+    emitTo(chat.audience(result.message), `chat:message`, result.message);
+  });
+
+  on(`chat:delete`, (data, user) => {
+    const result = chat.remove(user, util.asObject(data).id);
+    if (!result.ok) return toast(socket, result.message);
+    emitTo(chat.audience(result), `chat:deleted`, { id: result.id });
+  });
+
+  on(`chat:read`, (data, user) => chat.markRead(user.unique_id, data));
+
+  on(`poke`, (data, user) => {
+    const result = social.poke(user.unique_id, util.asObject(data).userId);
+    if (!result.ok) return toast(socket, result.message);
+    emitTo([result.to], `poked`, { from: user.unique_id });
+  });
+
+  // ---- playlists ----
+  const playlistResult = (result, onOk) => {
+    if (!result.ok) return toast(socket, result.message);
+    emitPlaylistsChanged();
+    onOk?.(result);
+  };
+
+  on(`playlist:create`, (data, user) =>
+    playlistResult(playlists.create(user, data), ({ id, name }) => socket.emit(`playlist:created`, { id, name }))
+  );
+
+  on(`playlist:rename`, (data, user) => playlistResult(playlists.rename(user, data)));
+
+  on(`playlist:delete`, (data, user) => playlistResult(playlists.remove(user, data)));
+
+  on(`playlist:addTracks`, (data, user) =>
+    playlistResult(playlists.addTracks(user, data), ({ added, name }) => toast(socket, `Added ${added} to ${name}`, `info`))
+  );
+
+  on(`playlist:removeTrack`, (data, user) => playlistResult(playlists.removeTrack(user, data)));
+
+  on(`playlist:reorder`, (data, user) => playlistResult(playlists.reorder(user, data)));
+
+  on(`playlist:queue`, data => {
+    const result = playlists.tracksToQueue(data);
+    if (!result.ok) return toast(socket, result.message);
+    queueTracks(result.tracks);
+    toast(socket, `Queued ${result.tracks.length} from ${result.name}`, `info`);
+  });
+
+  on(`playlist:saveDay`, (data, user) =>
+    playlistResult(playlists.saveDay(user, data), ({ id, name }) => socket.emit(`playlist:created`, { id, name }))
+  );
+
   // ---- speaker protocol ----
   on(`speaker:select`, ({ speakerId } = {}) => {
     if (!Player.selectSpeaker(speakerId)) toast(socket, `That speaker isn't connected`);
@@ -444,6 +513,15 @@ ensureYtdlp()
 
 cache.evict();
 spotifyservice.probe();
+
+const DAY_MS = 24 * 3600 * 1000;
+const pruneChat = () => chat.prune();
+pruneChat();
+setInterval(pruneChat, DAY_MS).unref();
+setInterval(
+  () => social.sweepExpired().forEach(userId => io.emit(`status:changed`, { userId, status: null })),
+  60 * 1000
+).unref();
 
 party.watch(() => io.emit(`party:changed`));
 

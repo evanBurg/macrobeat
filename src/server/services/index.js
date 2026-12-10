@@ -37,5 +37,8 @@ export {
 export * as permissions from "./permissions.js";
 export * as identity from "./identity.js";
 export * as lanAddress from "./lan-address.js";
+export * as social from "./social.js";
+export * as chat from "./chat.js";
+export * as playlists from "./playlists.js";
 export { createParty } from "./party.js";
 export { advertise as advertiseMdns } from "./mdns.js";

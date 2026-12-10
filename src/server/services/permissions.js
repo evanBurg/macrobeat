@@ -34,6 +34,21 @@ export const RULES = {
   setArtistImage: { access: MEMBER },
   setAlbumImage: { access: MEMBER },
 
+  "status:set": { access: MEMBER },
+  "status:clear": { access: MEMBER, action: `clear other people's statuses`, ownership: true },
+  "chat:send": { access: MEMBER },
+  "chat:delete": { access: MEMBER, action: `delete other people's messages`, ownership: true },
+  "chat:read": { access: MEMBER },
+  poke: { access: MEMBER },
+  "playlist:create": { access: MEMBER },
+  "playlist:addTracks": { access: MEMBER },
+  "playlist:queue": { access: MEMBER },
+  "playlist:saveDay": { access: MEMBER },
+  "playlist:rename": { access: MEMBER, action: `rename playlists others made`, ownership: true },
+  "playlist:delete": { access: MEMBER, action: `delete playlists others made`, ownership: true },
+  "playlist:removeTrack": { access: MEMBER, action: `edit playlists others made`, ownership: true },
+  "playlist:reorder": { access: MEMBER, action: `edit playlists others made`, ownership: true },
+
   repeat: { access: HOST_ONLY, action: `change repeat` },
   shuffle: { access: HOST_ONLY, action: `shuffle the queue` },
   nextTrack: { access: HOST_ONLY, action: `skip tracks` },
@@ -79,6 +94,10 @@ export const canReorder = (user, before, after) => {
   const unchanged = a.length === b.length && a.every((id, i) => id === b[i]);
   return unchanged ? { ok: true } : deny(`Only hosts can ${RULES.reorder.action}`);
 };
+
+// The creator or a host may change a playlist; anyone may add to one
+export const canEditPlaylist = (user, playlist) =>
+  isHost(user) || playlist.created_by === user.unique_id ? { ok: true } : deny(`Only the creator or a host can change this playlist`);
 
 // A role change must leave at least one host
 export const canSetRole = (target, role, hostCount) => {

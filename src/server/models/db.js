@@ -107,6 +107,53 @@ export const MIGRATIONS = [
   `,
   `
   ALTER TABLE users ADD COLUMN last_seen INTEGER;
+  `,
+  // One status per person; drawings are stored as JSON text
+  `
+  CREATE TABLE statuses (
+    user_id TEXT PRIMARY KEY,
+    text TEXT NOT NULL DEFAULT '',
+    drawing_json TEXT,
+    updated_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  `,
+  // One room for everyone; a message with a recipient is a whisper only the two of them see
+  `
+  CREATE TABLE chat_messages (
+    id INTEGER PRIMARY KEY,
+    sender TEXT NOT NULL,
+    recipient TEXT,
+    text TEXT NOT NULL DEFAULT '',
+    drawing_json TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX chat_messages_created_at ON chat_messages (created_at);
+  CREATE INDEX chat_messages_recipient ON chat_messages (recipient, created_at);
+  CREATE TABLE chat_reads (
+    user_id TEXT PRIMARY KEY,
+    up_to INTEGER NOT NULL
+  );
+  `,
+  `
+  CREATE TABLE playlists (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_by TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    saved_from_day TEXT
+  );
+  CREATE UNIQUE INDEX playlists_saved_from_day ON playlists (saved_from_day) WHERE saved_from_day IS NOT NULL;
+  CREATE TABLE playlist_tracks (
+    playlist_id INTEGER NOT NULL REFERENCES playlists (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    track_json TEXT NOT NULL,
+    track_key TEXT NOT NULL,
+    added_by TEXT,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, position)
+  );
   `
 ];
 

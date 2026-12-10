@@ -3,5 +3,8 @@ import userroutes from "./user-routes.js";
 import mediaroutes from "./media-routes.js";
 import historyroutes from "./history-routes.js";
 import partyroutes from "./party-routes.js";
+import statusroutes from "./status-routes.js";
+import chatroutes from "./chat-routes.js";
+import playlistroutes from "./playlist-routes.js";
 
-export { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes };
+export { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes };

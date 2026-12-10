@@ -28,6 +28,12 @@ const topContributors = db.prepare(
    GROUP BY u.unique_id ORDER BY plays DESC, last DESC LIMIT ?`
 );
 
+// Plays that count (finished or past 30 s) starting in [from, to), in play order
+const qualifiedBetween = db.prepare(
+  `SELECT track_json, track_key, added_by, started_at FROM play_history
+   WHERE started_at >= ? AND started_at < ? AND (completed = 1 OR played_ms >= 30000) ORDER BY started_at, id`
+);
+
 export const add = ({ queueId, trackKey, track, addedBy, startedAt, playedMs, durationMs, completed }) =>
   insert.run(
     queueId ?? null,
@@ -50,3 +56,5 @@ export const getMostPlayed = limit => mostPlayed.all(limit);
 export const getTopArtists = limit => topArtists.all(limit);
 
 export const getTopContributors = limit => topContributors.all(limit);
+
+export const getQualifiedBetween = (from, to) => qualifiedBetween.all(from, to);
