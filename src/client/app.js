@@ -38,6 +38,7 @@ import Chat from "./Chat/Chat";
 import ProfileSheet from "./Status/ProfileSheet";
 import PokeToast from "./Status/PokeToast";
 import AddToPlaylist from "./Playlists/AddToPlaylist";
+import keepFocusVisible from "./Components/keepFocusVisible";
 import { byUser, withoutExpired } from "./Status/statusTools";
 
 const CHAT_TAB = 3;
@@ -1028,6 +1029,7 @@ if (/^\/(speaker|tv)\/?$/.test(pathname)) {
 } else {
   // ?speaker=1 on any page also makes it the speaker
   if (speakerFlag) new SpeakerClient({ socket: io(), name: "Browser" }).start();
+  keepFocusVisible();
   root.render(<App hostSecret={hostSecret && decodeURIComponent(hostSecret)} />);
 }
 
