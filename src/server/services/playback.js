@@ -211,6 +211,11 @@ export class Playback extends EventEmitter {
     }
   }
 
+  /** Warm the cache for the current and next songs, e.g. once yt-dlp is ready after a restore. */
+  warm() {
+    this._prefetch();
+  }
+
   _prefetch() {
     const current = this.engine.current;
     if (!current || this.status === `idle`) return;
@@ -269,9 +274,25 @@ export class Playback extends EventEmitter {
     this._changed();
   }
 
+  /** Pick up a restored queue: paused at the saved spot, loading into a speaker once one is there. */
+  restore({ positionMs = 0, volume = this.volume } = {}) {
+    const item = this.engine.current;
+    this.volume = volume;
+    if (!item) return;
+    this.wantPlay = false;
+    this.status = `paused`;
+    this._loaded = null;
+    this._setPosition(positionMs);
+    this.durationMs = (item.track.Length || 0) * 1000;
+    this._changed();
+    this._prefetch();
+  }
+
   resume() {
     this.wantPlay = true;
-    if (this.status === `paused`) {
+    if (this.status === `paused` && this._loaded?.queueId !== this.engine.current?.queueId) {
+      this._load(this.positionMs, true);
+    } else if (this.status === `paused`) {
       this._setPosition(this.positionMs);
       this.status = `playing`;
       this._send(`speaker:resume`);

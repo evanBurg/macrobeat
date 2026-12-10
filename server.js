@@ -36,6 +36,7 @@ import {
   createParty,
   createHostSecret,
   createHostClaim,
+  createQueueStore,
   advertiseMdns
 } from "./src/server/services/index.js";
 import pkg from "./package.json" with { type: "json" };
@@ -53,6 +54,7 @@ cache.registerResolver(`spotify`, resolveToYouTube, rematchToYouTube);
 cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
 const history = new HistoryRecorder({ onChange: () => emitHistoryChanged(), onLibraryChange: () => emitLibraryChanged() });
 const Player = new Playback({ engine, cache, history, loudness });
+const queueStore = createQueueStore({ engine, player: Player });
 const party = createParty();
 const voteSkip = createVoteSkip();
 const reactions = reactionsService.createReactions();
@@ -230,6 +232,7 @@ const dropBanned = (socket, userId) => {
 
 
 engine.on(`change`, () => {
+  queueStore.schedule();
   emitQueue();
   syncVotes();
   scheduleLyricsPrefetch();
@@ -237,6 +240,7 @@ engine.on(`change`, () => {
 
 // The speaker reports its position about once a second; guests only hear about it in the heartbeat
 Player.on(`change`, ({ positionOnly }) => {
+  queueStore.schedule();
   if (positionOnly && playbackKey(Player.state()) === lastPlaybackKey) return;
   emitPlayback();
 });
@@ -440,7 +444,10 @@ io.on(`connection`, socket => {
     engine.reorder(order);
   });
 
-  on(`clearQueue`, () => Player.clear());
+  on(`clearQueue`, () => {
+    Player.clear();
+    queueStore.flush();
+  });
 
   on(`shuffle`, () => engine.shuffle());
 
@@ -645,7 +652,10 @@ io.on(`connection`, socket => {
 });
 
 ensureYtdlp()
-  .then(() => updateYtdlpInBackground())
+  .then(() => {
+    Player.warm();
+    updateYtdlpInBackground();
+  })
   .catch(err => util.log(`yt-dlp unavailable, playback will fail: ${err.message}`));
 
 cache.evict();
@@ -662,12 +672,15 @@ setInterval(
 
 party.watch(() => io.emit(`party:changed`));
 
+queueStore.restore();
+
 server.listen(port, () => {
   util.log(`listening on port ${port}`);
   util.log(`host link (keep private): ${hostSecret.claimUrl()}`);
   const stopMdns = advertiseMdns({ port, version: pkg.version });
   const shutdown = () => {
     stopMdns();
+    queueStore.flush();
     setTimeout(() => process.exit(0), 300).unref();
   };
   process.on(`SIGINT`, shutdown);

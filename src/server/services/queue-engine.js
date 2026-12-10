@@ -34,6 +34,14 @@ export class QueueEngine extends EventEmitter {
     return { items: [...this.items], index: this.index, repeat: this.repeat };
   }
 
+  /** Replaces the whole queue, e.g. with what was saved before a restart. */
+  restore({ items, index, repeat }) {
+    this.items = items;
+    this.index = index;
+    this.repeat = repeat;
+    this._changed(`restore`);
+  }
+
   upcoming(count) {
     return this.items.slice(this.index + 1, this.index + 1 + count);
   }

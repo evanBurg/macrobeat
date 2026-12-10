@@ -45,6 +45,7 @@ export * as settings from "./settings.js";
 export * as lyrics from "./lyrics.js";
 export * as reactions from "./reactions.js";
 export * as linkQueue from "./link-queue.js";
+export { createQueueStore } from "./queue-store.js";
 export { createVoteSkip, votesNeeded } from "./vote-skip.js";
 export { createIntake } from "./queue-intake.js";
 export { duplicateMessage } from "./duplicate-guard.js";

@@ -165,6 +165,18 @@ export const MIGRATIONS = [
   // Integrated loudness (LUFS) measured once per cached file
   `
   ALTER TABLE audio_cache ADD COLUMN loudness_lufs REAL;
+  `,
+  // The queue survives restarts; one row holding the engine items and where playback was
+  `
+  CREATE TABLE queue_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    items_json TEXT NOT NULL,
+    current_index INTEGER NOT NULL,
+    repeat TEXT NOT NULL,
+    position_ms INTEGER NOT NULL DEFAULT 0,
+    volume INTEGER NOT NULL DEFAULT 100,
+    updated_at INTEGER NOT NULL
+  );
   `
 ];
 

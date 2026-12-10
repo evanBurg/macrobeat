@@ -8,5 +8,6 @@ import * as Status from "./status.js";
 import * as Chat from "./chat.js";
 import * as Playlist from "./playlist.js";
 import * as PartySettings from "./party-settings.js";
+import * as QueueState from "./queue-state.js";
 
-export { User, Song, ArtistImage, MetadataCache, AudioCache, PlayHistory, Status, Chat, Playlist, PartySettings };
+export { User, Song, ArtistImage, MetadataCache, AudioCache, PlayHistory, Status, Chat, Playlist, PartySettings, QueueState };
