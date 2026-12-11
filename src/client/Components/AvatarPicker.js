@@ -68,12 +68,14 @@ export class AvatarCredits extends Component {
   }
 }
 
-const COPIES = 3;
+const COPIES = 5;
+const MIDDLE = 2;
 const SETTLE_MS = 140;
 
 // Value is { preset, file } for one of the faces or { icon } for an uploaded photo (already resized).
 // The faces sit on an endless ring of bubbles: whichever stops under the ring in the middle is the pick.
-// The ring is the list three times over; once scrolling settles it jumps back to the middle copy.
+// The ring is the list five times over; once scrolling settles it jumps back to the same face in the middle copy,
+// a jump the eye can't see because every copy looks the same.
 class AvatarPicker extends Component {
   state = { avatars: manifest ? manifest.avatars : [], processing: false, error: null };
 
@@ -119,15 +121,30 @@ class AvatarPicker extends Component {
     return Math.max(0, this.matchIndex());
   }
 
-  // Scroll so item `index` of the middle copy sits in the centre
-  center(smooth, index = this.selectedIndex()) {
+  // Move without any animation, even where "instant" isn't supported, and without snap pulling it elsewhere
+  jump(left) {
+    const rail = this.rail.current;
+    rail.style.scrollSnapType = "none";
+    rail.scrollLeft = left;
+    void rail.offsetWidth;
+    rail.style.scrollSnapType = "";
+    this.paint();
+  }
+
+  // Scroll so face `index` sits in the centre: by default the middle copy's, or with `near` whichever copy is closest
+  center(smooth, index = this.selectedIndex(), near = false) {
     const rail = this.rail.current;
     const count = this.items().length;
     if (!rail || !count) return;
-    const node = rail.children[count + index];
+    const middle = rail.scrollLeft + rail.clientWidth / 2;
+    const copies = Array.from({ length: COPIES }, (_, copy) => rail.children[copy * count + index]).filter(Boolean);
+    const node = near
+      ? copies.reduce((a, b) => (Math.abs(b.offsetLeft + b.offsetWidth / 2 - middle) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - middle) ? b : a))
+      : copies[MIDDLE];
     if (!node) return;
-    rail.scrollTo({ left: node.offsetLeft + node.offsetWidth / 2 - rail.clientWidth / 2, behavior: smooth ? "smooth" : "instant" });
-    this.paint();
+    const left = node.offsetLeft + node.offsetWidth / 2 - rail.clientWidth / 2;
+    if (smooth) rail.scrollTo({ left, behavior: "smooth" });
+    else this.jump(left);
   }
 
   // Bubbles grow toward the middle and fade toward the edges
@@ -162,10 +179,10 @@ class AvatarPicker extends Component {
       if (distance < best) [best, nearest] = [distance, i];
     });
     const index = nearest % items.length;
-    if (Math.floor(nearest / items.length) !== 1) {
-      const node = rail.children[items.length + index];
-      rail.scrollTo({ left: node.offsetLeft + node.offsetWidth / 2 - rail.clientWidth / 2, behavior: "instant" });
-      this.paint();
+    const copy = Math.floor(nearest / items.length);
+    if (copy !== MIDDLE) {
+      const copyWidth = rail.children[items.length].offsetLeft - rail.children[0].offsetLeft;
+      this.jump(rail.scrollLeft + (MIDDLE - copy) * copyWidth);
     }
     if (index !== this.matchIndex()) this.props.onChange(items[index].pick);
   };
@@ -178,7 +195,7 @@ class AvatarPicker extends Component {
   step = by => {
     this.touch();
     const count = this.items().length;
-    if (count) this.center(true, (this.selectedIndex() + by + count) % count);
+    if (count) this.center(true, (this.selectedIndex() + by + count) % count, true);
   };
 
   surprise = () => {
@@ -187,7 +204,7 @@ class AvatarPicker extends Component {
     if (count < 2) return;
     const current = this.selectedIndex();
     const next = (current + 1 + Math.floor(Math.random() * (count - 1))) % count;
-    this.center(true, next);
+    this.center(true, next, true);
   };
 
   onKeyDown = event => {
@@ -226,14 +243,14 @@ class AvatarPicker extends Component {
                 type="button"
                 key={`${item.copy}-${item.key}`}
                 role="option"
-                aria-selected={item.copy === 1 && item.i === selected}
-                aria-hidden={item.copy !== 1}
+                aria-selected={item.copy === MIDDLE && item.i === selected}
+                aria-hidden={item.copy !== MIDDLE}
                 tabIndex={-1}
                 aria-label={item.name}
                 className="ap-bubble"
                 onClick={() => {
                   this.touch();
-                  this.center(true, item.i);
+                  this.center(true, item.i, true);
                 }}
               >
                 <UserAvatar src={item.file} name={item.name} size="100%" />
