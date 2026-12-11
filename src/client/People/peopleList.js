@@ -18,3 +18,15 @@ export const lastSeenText = (seconds, now = Date.now()) => {
   if (minutes < 60) return `Last seen ${minutes} min ago`;
   return `Last seen ${formatWhen(seconds * 1000, now)}`;
 };
+
+// Hosts, then who's here, then who's away, then banned; each group keeps sortPeople's order
+export const groupPeople = people => {
+  const sorted = sortPeople([...people]);
+  const groups = [
+    { key: "hosts", title: "Hosts", people: sorted.filter(p => !p.banned && p.role === "host") },
+    { key: "here", title: "Here now", people: sorted.filter(p => !p.banned && p.role !== "host" && p.online) },
+    { key: "away", title: "Away", people: sorted.filter(p => !p.banned && p.role !== "host" && !p.online) },
+    { key: "banned", title: "Banned", people: sorted.filter(p => p.banned) }
+  ];
+  return groups.filter(group => group.people.length > 0);
+};

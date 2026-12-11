@@ -1,4 +1,4 @@
-import { db } from "./db.js";
+import { db, transaction } from "./db.js";
 import { randomPreset } from "../utilities/avatar-presets.js";
 
 const COLUMNS = `unique_id, user_name, avatar_version, avatar_preset, account_type, limited, banned, last_seen`;
@@ -107,3 +107,8 @@ export const updateName = (uniqueId, userName) => {
   nameStatement.run(userName, uniqueId);
   return find.get(uniqueId);
 };
+
+const removeStatements = [`DELETE FROM users WHERE unique_id = ?`, `DELETE FROM statuses WHERE user_id = ?`, `DELETE FROM chat_reads WHERE user_id = ?`].map(sql => db.prepare(sql));
+
+// Gone, not banned: they can join again as someone new. Their chat, plays and playlists stay, shown as "Guest".
+export const removeUser = uniqueId => transaction(() => removeStatements.forEach(statement => statement.run(uniqueId)));

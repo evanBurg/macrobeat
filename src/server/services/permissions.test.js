@@ -38,7 +38,7 @@ describe(`authorize`, () => {
 
   it(`reserves the host events for hosts with a message naming the action`, () => {
     expect(byAccess(`host`).sort()).toEqual(
-      [`clearQueue`, `jumpTo`, `kickuser`, `nextTrack`, `prevTrack`, `repeat`, `scrub`, `settings:update`, `shuffle`, `speaker:select`, `user:setRole`, `user:unban`, `volume`].sort()
+      [`clearQueue`, `jumpTo`, `kickuser`, `nextTrack`, `prevTrack`, `repeat`, `scrub`, `settings:update`, `shuffle`, `speaker:select`, `user:remove`, `user:setRole`, `user:unban`, `volume`].sort()
     );
     byAccess(`host`).forEach(event => {
       expect(authorize(event, host).ok).toBe(true);

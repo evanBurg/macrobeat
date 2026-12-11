@@ -2,19 +2,37 @@
 .pp-title { margin-bottom: var(--space-4); padding-right: 56px; font-size: var(--fs-2xl); }
 
 .pp-wait { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6); }
-.pp-section { padding: var(--space-4) var(--space-3) var(--space-2); font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
-.pp-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border-bottom: 1px solid var(--line); }
-.pp-banned .pp-name { color: var(--text-3); }
-.pp-avatar { position: relative; flex: none; }
+.pp-group + .pp-group { margin-top: var(--space-4); }
+.pp-section { padding: var(--space-3) var(--space-3) var(--space-1); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+.pp-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 64px; padding: var(--space-2) var(--space-3); box-sizing: border-box; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.15s; }
+.pp-row:hover, .pp-row:active { background: var(--fill-2); }
+.pp-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pp-banned .pp-name, .pp-banned .pp-avatar { opacity: 0.55; }
+.pp-avatar { position: relative; flex: none; display: flex; }
 .pp-dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
-.pp-info { flex: 1; min-width: 140px; }
-.pp-name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--fs-md); font-weight: 700; }
+.pp-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pp-name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--fs-md); font-weight: 700; }
+.pp-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-name .pp-badge, .pp-you { flex: none; }
 .pp-you { font-weight: 500; color: var(--text-3); }
-.pp-sub { font-size: var(--fs-sm); color: var(--text-3); }
-.pp-note { margin-top: var(--space-1); font-size: var(--fs-xs); color: var(--warm); }
-.pp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.pp-actions .mb-button { padding: 6px 14px; font-size: var(--fs-sm); }
-.pp-ask { font-size: var(--fs-sm); font-weight: 600; }
+.pp-sub { font-size: var(--fs-sm); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-chev { flex: none; font-size: 18px; color: var(--text-3); }
+
+.pp-sheet-head { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-2) var(--space-3); margin-bottom: var(--space-1); border-bottom: 1px solid var(--line); }
+.pp-sheet-tags { display: flex; gap: var(--space-2); margin-bottom: 4px; }
+.pp-sheet-tags:empty { display: none; }
+.pp-actions { display: flex; flex-direction: column; }
+.pp-act-text { display: flex; flex-direction: column; min-width: 0; }
+.pp-act-title { font-size: var(--fs-md); font-weight: 600; }
+.pp-act-hint { font-size: var(--fs-xs); color: var(--text-3); }
+.pp-act-danger .cm-icon { color: var(--danger); }
+.pp-act-danger .pp-act-title { color: var(--danger); }
+.pp-note { padding: var(--space-3); font-size: var(--fs-sm); color: var(--warm); }
+.pp-confirm { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-1); }
+.pp-confirm-title { font-size: var(--fs-lg); font-weight: 800; overflow-wrap: anywhere; }
+.pp-confirm-text.mb-text { font-size: var(--fs-sm); color: var(--text-2); }
+.pp-confirm-buttons { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+.pp-confirm-buttons .mb-button { flex: 1; }
 .pp-danger.mb-button { background: var(--danger); color: var(--on-accent); }
 .pp-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-pill); background: rgba(var(--accent-rgb), 0.2); color: var(--accent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .pp-tag { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--fill-2); color: var(--danger); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; }

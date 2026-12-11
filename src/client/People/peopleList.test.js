@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sortPeople, lastSeenText } from "./peopleList";
+import { sortPeople, lastSeenText, groupPeople } from "./peopleList";
 
 describe("sortPeople", () => {
   it("puts online people first, then the most recently seen", () => {
@@ -32,5 +32,27 @@ describe("lastSeenText", () => {
 
   it("handles a missing timestamp", () => {
     expect(lastSeenText(null, now)).toBe("Not seen yet");
+  });
+});
+
+describe("groupPeople", () => {
+  it("orders hosts, here now, away, then banned", () => {
+    const groups = groupPeople([
+      { id: "ban", name: "Ban", online: false, banned: true, role: "host" },
+      { id: "away", name: "Away", online: false, lastSeen: 5, role: "user" },
+      { id: "here", name: "Here", online: true, role: "user" },
+      { id: "h2", name: "Zoe", online: false, lastSeen: 9, role: "host" },
+      { id: "h1", name: "Amy", online: true, role: "host" }
+    ]);
+    expect(groups.map(g => [g.key, g.people.map(p => p.id)])).toEqual([
+      ["hosts", ["h1", "h2"]],
+      ["here", ["here"]],
+      ["away", ["away"]],
+      ["banned", ["ban"]]
+    ]);
+  });
+
+  it("drops empty groups", () => {
+    expect(groupPeople([{ id: "a", name: "A", online: true, role: "user" }]).map(g => g.key)).toEqual(["here"]);
   });
 });

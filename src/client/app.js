@@ -219,6 +219,8 @@ class App extends Component {
     this.state.socket.on("init", this.handleLogIn);
     this.state.socket.on("reloadLibrary", this.reloadLibrary);
     this.state.socket.on("kicked", this.attemptKick);
+    // Removed by a host: start over at the welcome screen as someone new
+    this.state.socket.on("user:removed", () => window.location.reload());
     this.state.socket.on("toast", this.showToast);
     this.state.socket.on("status:changed", this.statusChanged);
     this.state.socket.on("chat:message", this.chatMessage);

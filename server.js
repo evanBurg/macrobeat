@@ -367,6 +367,19 @@ io.on(`connection`, socket => {
     if (social.clearStatus(host, target.unique_id).cleared) io.emit(`status:changed`, { userId: target.unique_id, status: null });
   });
 
+  // Unlike a kick this forgets them entirely; they can come back as someone new
+  on(`user:remove`, ({ userId } = {}, host) => {
+    const target = typeof userId === `string` ? User.findUser(userId) : null;
+    if (!target) return toast(socket, `Couldn't find that person`);
+    if (target.unique_id === host.unique_id) return toast(socket, `You can't remove yourself`);
+    if (permissions.isHost(target) && User.countHosts() <= 1) return toast(socket, `There must always be at least one host`);
+    User.removeUser(target.unique_id);
+    socketsOf(target.unique_id).forEach(s => s.emit(`user:removed`));
+    onlineIds.delete(target.unique_id);
+    emitPresence();
+    io.emit(`status:changed`, { userId: target.unique_id, status: null });
+  });
+
   on(`user:unban`, ({ userId } = {}) => {
     if (typeof userId === `string` && User.findUser(userId)) User.setBanned(userId, false);
   });

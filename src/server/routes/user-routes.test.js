@@ -110,3 +110,21 @@ describe(`GET /api/users`, () => {
     expect((await get(`/api/users`, { "x-macrobeat-user": `h` })).status).toBe(403);
   });
 });
+
+describe(`User.removeUser`, () => {
+  it(`deletes the person and their status so they drop off the list and can rejoin fresh`, async () => {
+    User.findOrCreate(`h`);
+    User.updateName(`h`, `Host`);
+    User.setRole(`h`, `host`);
+    User.findOrCreate(`g`);
+    User.updateName(`g`, `Guest`);
+    User.setBanned(`g`, true);
+    db.prepare(`INSERT OR REPLACE INTO statuses (user_id, text, updated_at, expires_at) VALUES ('g', 'hi', 1, 2)`).run();
+    User.removeUser(`g`);
+    expect(User.findUser(`g`)).toBeUndefined();
+    expect(db.prepare(`SELECT 1 FROM statuses WHERE user_id = 'g'`).get()).toBeUndefined();
+    const users = await (await get(`/api/users`, { "x-macrobeat-user": `h` })).json();
+    expect(users.map(u => u.id)).toEqual([`h`]);
+    expect(User.findOrCreate(`g`).banned).toBe(0);
+  });
+});

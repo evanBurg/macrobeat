@@ -63,6 +63,7 @@ export const RULES = {
   clearQueue: { access: HOST_ONLY, action: `clear the queue` },
   kickuser: { access: HOST_ONLY, action: `kick people` },
   "user:unban": { access: HOST_ONLY, action: `unban people` },
+  "user:remove": { access: HOST_ONLY, action: `remove people` },
   "user:setRole": { access: HOST_ONLY, action: `change roles` },
   "speaker:select": { access: HOST_ONLY, action: `choose the speaker` },
   "settings:update": { access: HOST_ONLY, action: `change party settings` }
