@@ -1,10 +1,9 @@
 import React, { Component } from "react";
 import { TextField } from "../Components/ui";
 import { Header, Button } from "../Components/WrapperComponents";
-import { IoCamera } from "react-icons/io5";
 import { motion } from "motion/react";
 import { AppContext } from "../AppContext";
-import { UserAvatar, avatarUrl } from "../Components/avatar";
+import { avatarUrl } from "../Components/avatar";
 import AvatarPicker, { AvatarCredits, loadAvatars } from "../Components/AvatarPicker";
 import confetti from "./confetti-dark.svg";
 import { ScrollLock, overlay } from "../Components/motion";
@@ -13,7 +12,7 @@ import "./NewUser.css";
 class NewUser extends Component {
   static contextType = AppContext;
 
-  state = { name: "", avatar: {}, pickerOpen: false, touched: false, pending: false };
+  state = { name: "", avatar: {}, touched: false, pending: false };
 
   // Any toast (an error from the server) ends the pending state so they can try again
   stopPending = () => {
@@ -64,24 +63,17 @@ class NewUser extends Component {
   };
 
   render() {
-    const { name, avatar, pickerOpen, touched, pending } = this.state;
+    const { name, avatar, touched, pending } = this.state;
     const ctx = this.context;
     return (
       <motion.div {...overlay().panel} className="nu" style={{ "--confetti": `url(${confetti})` }}>
         <ScrollLock />
         <Header className="nu-title">Welcome to Macrobeat!</Header>
 
-        <button type="button" className="nu-avatar" aria-label="Choose your avatar" aria-expanded={pickerOpen} onClick={() => this.setState({ pickerOpen: !pickerOpen })}>
-          <UserAvatar id={ctx.userID} name={name} size={112} src={avatar.icon || avatar.file} />
-          <IoCamera className="nu-avatar-plus" />
-        </button>
-        <div className="nu-hint">{pickerOpen ? "Pick a face or upload your own" : "Tap to change your avatar"}</div>
-
-        {pickerOpen && (
-          <div className="nu-picker">
-            <AvatarPicker value={avatar} onChange={this.pick} />
-          </div>
-        )}
+        <div className="nu-picker">
+          <AvatarPicker value={avatar} onChange={this.pick} />
+        </div>
+        <div className="nu-hint">Swipe to pick a face, or upload your own</div>
 
         <div className="nu-field">
           <TextField

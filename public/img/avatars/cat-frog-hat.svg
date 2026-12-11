@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs><clipPath id="frog-clip"><circle cx="128" cy="128" r="128"/></clipPath></defs>
+<g clip-path="url(#frog-clip)">
+<rect width="256" height="256" fill="#6e4a8c"/>
+<path d="M40 256 C46 214 80 196 128 196 C176 196 210 214 216 256 Z" fill="#141414"/>
+<path d="M96 256 C100 222 112 206 128 206 C144 206 156 222 160 256 Z" fill="#fff" stroke="#141414" stroke-width="5"/>
+<path d="M52 128 L58 52 L108 92 Z" fill="#141414" stroke="#141414" stroke-width="6" stroke-linejoin="round"/>
+<path d="M204 128 L198 52 L148 92 Z" fill="#141414" stroke="#141414" stroke-width="6" stroke-linejoin="round"/>
+<path d="M64 108 L66 70 L94 92 Z" fill="#f2a7b8"/>
+<path d="M192 108 L190 70 L162 92 Z" fill="#f2a7b8"/>
+<ellipse cx="128" cy="140" rx="82" ry="70" fill="#141414"/>
+<path d="M128 84 C118 104 112 120 104 136 C84 150 78 174 92 192 C104 206 152 206 164 192 C178 174 172 150 152 136 C144 120 138 104 128 84 Z" fill="#fff" stroke="#141414" stroke-width="5" stroke-linejoin="round"/>
+<ellipse cx="94" cy="132" rx="15" ry="13" fill="#c9cf5a" stroke="#fff" stroke-width="3"/>
+<ellipse cx="162" cy="132" rx="15" ry="13" fill="#c9cf5a" stroke="#fff" stroke-width="3"/>
+<ellipse cx="96" cy="133" rx="4" ry="10" fill="#141414"/>
+<ellipse cx="160" cy="133" rx="4" ry="10" fill="#141414"/>
+<circle cx="99" cy="128" r="2.5" fill="#fff"/><circle cx="163" cy="128" r="2.5" fill="#fff"/>
+<path d="M119 160 L137 160 L128 171 Z" fill="#f08aa0" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>
+<path d="M128 171 L128 178 M128 178 C122 186 112 184 110 178 M128 178 C134 186 144 184 146 178" fill="none" stroke="#141414" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M96 168 L44 160 M96 176 L46 182 M160 168 L212 160 M160 176 L210 182" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+
+<path d="M40 112 C40 56 80 34 128 34 C176 34 216 56 216 112 C196 100 168 96 128 96 C88 96 60 100 40 112 Z" fill="#3f8a4a" stroke="#14301a" stroke-width="5" stroke-linejoin="round"/>
+<path d="M58 92 C80 84 104 80 128 80 M74 66 C92 60 110 58 128 58 M128 80 C152 80 176 84 198 92 M128 58 C146 58 164 60 182 66" fill="none" stroke="#2c6a36" stroke-width="3" stroke-dasharray="6 5"/>
+<path d="M30 118 C26 140 30 160 40 172" fill="none" stroke="#3f8a4a" stroke-width="10" stroke-linecap="round"/>
+<path d="M226 118 C230 140 226 160 216 172" fill="none" stroke="#3f8a4a" stroke-width="10" stroke-linecap="round"/>
+<circle cx="88" cy="40" r="22" fill="#3f8a4a" stroke="#14301a" stroke-width="5"/>
+<circle cx="168" cy="40" r="22" fill="#3f8a4a" stroke="#14301a" stroke-width="5"/>
+<circle cx="88" cy="40" r="11" fill="#fff" stroke="#14301a" stroke-width="3"/><circle cx="90" cy="42" r="5" fill="#141414"/>
+<circle cx="168" cy="40" r="11" fill="#fff" stroke="#14301a" stroke-width="3"/><circle cx="166" cy="42" r="5" fill="#141414"/>
+<g fill="#f2b6c8" stroke="#14301a" stroke-width="2"><circle cx="190" cy="84" r="7"/><circle cx="200" cy="78" r="7"/><circle cx="202" cy="90" r="7"/><circle cx="192" cy="96" r="7"/><circle cx="183" cy="90" r="7"/></g>
+<circle cx="193" cy="87" r="5" fill="#e0287a"/>
+</g></svg>

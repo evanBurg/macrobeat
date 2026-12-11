@@ -8,7 +8,7 @@ import { formatTime } from "../Components/time";
 import { HostBadge } from "../People/HostBadge";
 import { isActive } from "./statusTools";
 
-// A person's card: who they are, what they're up to, and a way to poke or whisper
+// A person's card: what they're up to, who they are, and a way to poke or whisper
 const ProfileSheet = ({ userId, onClose }) => {
   const ctx = useContext(AppContext);
   const [poked, setPoked] = useState(false);
@@ -32,6 +32,14 @@ const ProfileSheet = ({ userId, onClose }) => {
   return (
     <Sheet title="Profile" onClose={onClose}>
       <div className="pf">
+        {/* What they're up to comes first, as a speech bubble above their face */}
+        {status && (
+          <div className="pf-status pf-status-top">
+            {status.text && <div className="pf-status-text">{status.text}</div>}
+            {status.drawing && <DrawingView drawing={status.drawing} label={`${name || "Their"} drawing`} />}
+            <div className="pf-status-time">Set at {formatTime(status.updatedAt)}</div>
+          </div>
+        )}
         <UserAvatar id={userId} name={name} version={me ? ctx.User.avatarVersion : user && user.avatarVersion} size={112} />
         <div className="pf-name">
           {name || "Guest"}
@@ -42,13 +50,6 @@ const ProfileSheet = ({ userId, onClose }) => {
           {online ? "Here now" : "Not here right now"}
         </div>
 
-        {status && (
-          <div className="pf-status">
-            {status.text && <div className="pf-status-text">{status.text}</div>}
-            {status.drawing && <DrawingView drawing={status.drawing} label={`${name || "Their"} drawing`} />}
-            <div className="pf-status-time">Set at {formatTime(status.updatedAt)}</div>
-          </div>
-        )}
 
         <div className="pf-actions">
           {me ? (

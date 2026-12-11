@@ -1,11 +1,11 @@
 import React, { Component } from "react";
-import { IoClose, IoOptions, IoPeople, IoQrCode } from "react-icons/io5";
+import { IoClose, IoOptions, IoPeople, IoPencil, IoQrCode } from "react-icons/io5";
 import { Header, Text, Button } from "../Components/WrapperComponents";
 import { TextField } from "../Components/ui";
-import { motion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 import { AppContext } from "../AppContext";
 import { UserAvatar } from "../Components/avatar";
-import AvatarPicker, { AvatarCredits } from "../Components/AvatarPicker";
+import AvatarScreen from "./AvatarScreen";
 import { HostBadge } from "../People/HostBadge";
 import StatusEditor from "../Status/StatusEditor";
 import { ScrollLock, overlay } from "../Components/motion";
@@ -17,7 +17,7 @@ class Settings extends Component {
   constructor(props, context) {
     super(props, context);
     const { User } = context;
-    this.state = { name: User.user || "", avatar: User.avatarPreset ? { preset: User.avatarPreset } : {}, saving: false, error: "" };
+    this.state = { name: User.user || "", avatarOpen: false, saving: false, error: "" };
     this.seenUser = User;
   }
 
@@ -47,30 +47,23 @@ class Settings extends Component {
   };
 
   save = () => {
-    const { User, userID, socket } = this.context;
-    const { avatar } = this.state;
+    const { userID, socket } = this.context;
     const name = this.state.name.trim();
     if (!name || this.state.saving) return;
-    socket.emit("identify", {
-      id: userID,
-      username: name,
-      ...(avatar.icon ? { icon: avatar.icon } : avatar.preset && avatar.preset !== User.avatarPreset ? { avatarPreset: avatar.preset } : {})
-    });
+    // A name alone keeps the avatar as it is
+    socket.emit("identify", { id: userID, username: name });
     this.setState({ saving: true, error: "" });
     this.savingTimer = setTimeout(this.stopSaving, 8000);
   };
 
   changed() {
-    const { User } = this.context;
-    const { name, avatar } = this.state;
-    return name.trim() !== (User.user || "") || !!avatar.icon || (!!avatar.preset && avatar.preset !== User.avatarPreset);
+    return this.state.name.trim() !== (this.context.User.user || "");
   }
 
   render() {
     const ctx = this.context;
     const { User, isHost } = ctx;
-    const { name, avatar, saving, error } = this.state;
-    const preview = avatar.icon || avatar.file;
+    const { name, avatarOpen, saving, error } = this.state;
     const canSave = !!name.trim() && this.changed() && !saving;
 
     return (
@@ -80,7 +73,10 @@ class Settings extends Component {
           <IoClose />
         </button>
         <div className="se-profile">
-          <UserAvatar id={User.id} name={User.user} version={User.avatarVersion} src={preview} size={96} />
+          <button type="button" className="se-face" aria-label="Change your avatar" onClick={() => this.setState({ avatarOpen: true })}>
+            <UserAvatar id={User.id} name={User.user} version={User.avatarVersion} size={96} />
+            <span className="se-face-edit"><IoPencil /></span>
+          </button>
           <Header className="se-name">{User.user || "Settings"}</Header>
           {isHost ? <HostBadge /> : <Text>Guest</Text>}
         </div>
@@ -107,16 +103,17 @@ class Settings extends Component {
         <div className="se-title">Your status</div>
         <StatusEditor />
 
-        <div className="se-title">Edit profile</div>
+        <div className="se-title">Display name</div>
         <div className="se-group se-edit">
           <TextField id="se-name" accessibilityLabel="Display name" placeholder="Display name" value={name} onChange={e => this.setState({ name: e.value, error: "" })} onKeyDown={e => e.key === "Enter" && this.save()} />
-          <AvatarPicker value={avatar} onChange={avatar => this.setState({ avatar, error: "" })} />
           <div className="se-save">
             {error && <span className="se-error" role="alert">{error}</span>}
             <Button primary disabled={!canSave} onClick={this.save}>{saving ? "Saving..." : "Save"}</Button>
           </div>
         </div>
-        <AvatarCredits className="se-credits" />
+        <AnimatePresence>
+          {avatarOpen && <AvatarScreen key="avatar" close={() => this.setState({ avatarOpen: false })} />}
+        </AnimatePresence>
       </motion.div>
     );
   }

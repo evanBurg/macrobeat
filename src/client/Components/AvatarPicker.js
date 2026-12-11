@@ -1,4 +1,4 @@
-import { IoCamera } from "react-icons/io5";
+import { IoCamera, IoDice } from "react-icons/io5";
 import React, { Component } from "react";
 import { UserAvatar } from "./avatar";
 import { resizeAvatar } from "./imageResize";
@@ -68,21 +68,134 @@ export class AvatarCredits extends Component {
   }
 }
 
-// Value is { preset, file } for one of the faces or { icon } for an uploaded photo (already resized)
+const COPIES = 3;
+const SETTLE_MS = 140;
+
+// Value is { preset, file } for one of the faces or { icon } for an uploaded photo (already resized).
+// The faces sit on an endless ring of bubbles: whichever stops under the ring in the middle is the pick.
+// The ring is the list three times over; once scrolling settles it jumps back to the middle copy.
 class AvatarPicker extends Component {
   state = { avatars: manifest ? manifest.avatars : [], processing: false, error: null };
 
   fileInput = React.createRef();
 
+  rail = React.createRef();
+
   unmounted = false;
 
   componentDidMount() {
     if (!manifest) loadAvatars().then(m => !this.unmounted && this.setState({ avatars: m.avatars }), () => {});
+    this.center(false);
+  }
+
+  // Follow a pick made elsewhere (the face the server assigned, an upload); a pick from scrolling is already centred
+  componentDidUpdate(prevProps, prevState) {
+    const before = prevProps.value || {};
+    const now = this.props.value || {};
+    const avatarsArrived = prevState.avatars.length === 0 && this.state.avatars.length > 0;
+    if (avatarsArrived || before.preset !== now.preset || before.icon !== now.icon) this.center(false);
   }
 
   componentWillUnmount() {
     this.unmounted = true;
+    clearTimeout(this.settleTimer);
+    cancelAnimationFrame(this.frame);
   }
+
+  // The uploaded photo, when there is one, leads the ring
+  items() {
+    const { value = {} } = this.props;
+    const faces = this.state.avatars.map(avatar => ({ key: avatar.id, file: avatar.file, name: avatar.name, pick: { preset: avatar.id, file: avatar.file } }));
+    return value.icon ? [{ key: "upload", file: value.icon, name: "Your photo", pick: { icon: value.icon } }, ...faces] : faces;
+  }
+
+  // -1 until something is picked
+  matchIndex() {
+    const { value = {} } = this.props;
+    return this.items().findIndex(item => (value.icon ? item.key === "upload" : item.key === value.preset));
+  }
+
+  selectedIndex() {
+    return Math.max(0, this.matchIndex());
+  }
+
+  // Scroll so item `index` of the middle copy sits in the centre
+  center(smooth, index = this.selectedIndex()) {
+    const rail = this.rail.current;
+    const count = this.items().length;
+    if (!rail || !count) return;
+    const node = rail.children[count + index];
+    if (!node) return;
+    rail.scrollTo({ left: node.offsetLeft + node.offsetWidth / 2 - rail.clientWidth / 2, behavior: smooth ? "smooth" : "instant" });
+    this.paint();
+  }
+
+  // Bubbles grow toward the middle and fade toward the edges
+  paint = () => {
+    const rail = this.rail.current;
+    if (!rail) return;
+    const middle = rail.scrollLeft + rail.clientWidth / 2;
+    for (const node of rail.children) {
+      const away = Math.min(Math.abs(node.offsetLeft + node.offsetWidth / 2 - middle) / node.offsetWidth, 3);
+      node.style.setProperty("--away", away.toFixed(3));
+    }
+  };
+
+  onScroll = () => {
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(this.paint);
+    clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(this.settle, SETTLE_MS);
+  };
+
+  // Pick whatever stopped in the middle, then hop back to the same face in the middle copy
+  settle = () => {
+    const rail = this.rail.current;
+    const items = this.items();
+    if (!rail || !items.length) return;
+    if (!this.touched) return;
+    const middle = rail.scrollLeft + rail.clientWidth / 2;
+    let nearest = 0;
+    let best = Infinity;
+    [...rail.children].forEach((node, i) => {
+      const distance = Math.abs(node.offsetLeft + node.offsetWidth / 2 - middle);
+      if (distance < best) [best, nearest] = [distance, i];
+    });
+    const index = nearest % items.length;
+    if (Math.floor(nearest / items.length) !== 1) {
+      const node = rail.children[items.length + index];
+      rail.scrollTo({ left: node.offsetLeft + node.offsetWidth / 2 - rail.clientWidth / 2, behavior: "instant" });
+      this.paint();
+    }
+    if (index !== this.matchIndex()) this.props.onChange(items[index].pick);
+  };
+
+  // Only a person's own scroll or tap picks a face; loading and re-centring never do
+  touch = () => {
+    this.touched = true;
+  };
+
+  step = by => {
+    this.touch();
+    const count = this.items().length;
+    if (count) this.center(true, (this.selectedIndex() + by + count) % count);
+  };
+
+  surprise = () => {
+    this.touch();
+    const count = this.items().length;
+    if (count < 2) return;
+    const current = this.selectedIndex();
+    const next = (current + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    this.center(true, next);
+  };
+
+  onKeyDown = event => {
+    if (event.key === "ArrowLeft") this.step(-1);
+    else if (event.key === "ArrowRight") this.step(1);
+    else return;
+    event.preventDefault();
+  };
 
   onFile = async event => {
     const file = event.target.files && event.target.files[0];
@@ -99,38 +212,42 @@ class AvatarPicker extends Component {
   };
 
   render() {
-    const { value = {} } = this.props;
-    const { avatars, processing, error } = this.state;
+    const { processing, error } = this.state;
+    const items = this.items();
+    const selected = this.selectedIndex();
+    const ring = Array.from({ length: COPIES }, (_, copy) => items.map((item, i) => ({ ...item, copy, i }))).flat();
 
     return (
       <div className="ap">
-        <div className="ap-grid" role="listbox" aria-label="Choose an avatar" aria-busy={processing}>
-          {avatars.map(avatar => (
-            <button
-              type="button"
-              key={avatar.id}
-              role="option"
-              aria-selected={value.preset === avatar.id}
-              aria-label={avatar.name}
-              title={avatar.name}
-              className={`ap-tile ${value.preset === avatar.id ? "ap-on" : ""}`}
-              onClick={() => this.props.onChange({ preset: avatar.id, file: avatar.file })}
-            >
-              <UserAvatar src={avatar.file} name={avatar.name} size="100%" />
-            </button>
-          ))}
-          <button
-            type="button"
-            role="option"
-            aria-selected={!!value.icon}
-            aria-label="Upload your own photo"
-            title="Upload your own photo"
-            className={`ap-tile ap-upload ${value.icon ? "ap-on" : ""}`}
-            style={value.icon ? { backgroundImage: `url(${value.icon})` } : null}
-            disabled={processing}
-            onClick={() => this.fileInput.current.click()}
-          >
-            {processing ? <span className="spinner" /> : !value.icon && <IoCamera />}
+        <div className="ap-stage">
+          <div className="ap-rail" ref={this.rail} role="listbox" aria-label="Choose an avatar" aria-busy={processing} tabIndex={0} onScroll={this.onScroll} onKeyDown={this.onKeyDown} onPointerDown={this.touch} onWheel={this.touch} onTouchStart={this.touch}>
+            {ring.map(item => (
+              <button
+                type="button"
+                key={`${item.copy}-${item.key}`}
+                role="option"
+                aria-selected={item.copy === 1 && item.i === selected}
+                aria-hidden={item.copy !== 1}
+                tabIndex={-1}
+                aria-label={item.name}
+                className="ap-bubble"
+                onClick={() => {
+                  this.touch();
+                  this.center(true, item.i);
+                }}
+              >
+                <UserAvatar src={item.file} name={item.name} size="100%" />
+              </button>
+            ))}
+          </div>
+          <i className="ap-ring" aria-hidden="true" />
+        </div>
+        <div className="ap-buttons">
+          <button type="button" className="mb-button ap-btn" disabled={processing} onClick={() => this.fileInput.current.click()}>
+            {processing ? <span className="spinner" /> : <IoCamera />} Upload photo
+          </button>
+          <button type="button" className="mb-button ap-btn" onClick={this.surprise}>
+            <IoDice /> Surprise me
           </button>
         </div>
         <input ref={this.fileInput} type="file" accept="image/*" hidden onChange={this.onFile} />
