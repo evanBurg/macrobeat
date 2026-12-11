@@ -102,8 +102,16 @@ export const updateYtdlpInBackground = () => {
     .catch(err => log(`yt-dlp update failed:`, err.message));
 };
 
+// YouTube sometimes answers "sign in to confirm you're not a bot"; a signed-in session's cookies get past it.
+// YTDLP_COOKIES is a Netscape cookies.txt file, YTDLP_COOKIES_FROM_BROWSER a browser name such as "firefox".
+export const cookieArgs = (env = process.env) => {
+  if (env.YTDLP_COOKIES) return [`--cookies`, env.YTDLP_COOKIES];
+  if (env.YTDLP_COOKIES_FROM_BROWSER) return [`--cookies-from-browser`, env.YTDLP_COOKIES_FROM_BROWSER];
+  return [];
+};
+
 const baseArgs = ({ playlist = false } = {}) => {
-  const args = [`--no-warnings`, playlist ? `--yes-playlist` : `--no-playlist`, `--no-colors`];
+  const args = [`--no-warnings`, playlist ? `--yes-playlist` : `--no-playlist`, `--no-colors`, ...cookieArgs()];
   // Recent yt-dlp only enables deno by default; point it at the node running this server.
   if (supportsJsRuntimes) args.push(`--js-runtimes`, `node:${process.execPath}`);
   return args;
