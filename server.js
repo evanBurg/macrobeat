@@ -348,7 +348,9 @@ io.on(`connection`, socket => {
     const existing = User.findOrCreate(id);
     if (existing.banned) return dropBanned(socket, id);
     socket.userId = id;
+    const joining = !permissions.isIdentified(existing);
     const user = identity.electHost(identity.applyProfile(id, profile));
+    if (joining) chat.startFresh(id);
     User.touch(id);
     setOnline(id);
     socket.emit(`init`, loggedIn(user));

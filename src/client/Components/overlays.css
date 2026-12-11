@@ -23,4 +23,5 @@
 .md-user img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
 .md-pad { padding: var(--space-4); }
 .md-center { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-5); text-align: center; }
-.md-actions { display: flex; justify-content: space-around; gap: var(--space-3); padding-top: var(--space-4); }
+.md-actions { display: flex; gap: var(--space-3); padding-top: var(--space-4); }
+.md-actions > .mb-button { flex: 1 1 0; justify-content: center; }

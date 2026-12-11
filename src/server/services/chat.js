@@ -84,6 +84,12 @@ export const markRead = (userId, data) => {
   if (Number.isFinite(upTo) && upTo > 0) Chat.setRead(userId, upTo);
 };
 
+// Someone new starts with nothing unread: the room's history from before they joined isn't news to them
+export const startFresh = userId => {
+  const last = Chat.lastCreatedAt();
+  if (last > 0) Chat.setRead(userId, last);
+};
+
 export const prune = (now = Date.now()) => Chat.pruneBefore(now - KEEP_MS);
 
 // Who should hear about a message: everyone, or just the two people in a whisper

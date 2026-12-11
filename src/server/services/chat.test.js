@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { send, remove, timeline, unreadCount, markRead, prune, audience, resetLimits, KEEP_MS } from "./chat.js";
+import { send, remove, timeline, unreadCount, markRead, startFresh, prune, audience, resetLimits, KEEP_MS } from "./chat.js";
 import { User } from "../models/index.js";
 import { resetDb, makeUser, dot } from "./test-helpers.js";
 
@@ -160,6 +160,21 @@ describe(`unread`, () => {
     markRead(`b`, { upTo: `x` });
     markRead(`b`, null);
     expect(unreadCount(`b`)).toBe(0);
+  });
+
+  it(`starts someone new with nothing unread, then counts what comes after`, () => {
+    say(ann, { text: `before they joined` });
+    say(bob, { text: `also before` });
+    startFresh(`c`);
+    expect(unreadCount(`c`)).toBe(0);
+    say(ann, { text: `after` });
+    expect(unreadCount(`c`)).toBe(1);
+  });
+
+  it(`leaves an empty room alone`, () => {
+    startFresh(`c`);
+    say(ann, { text: `first` });
+    expect(unreadCount(`c`)).toBe(1);
   });
 });
 

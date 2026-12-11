@@ -49,11 +49,11 @@ class CustomSong extends Component {
             value={this.state.url}
           />
           <div className="md-actions">
-            <Button primary onClick={() => this.props.submit(false, this.state.url)}>
-              Add to Queue
-            </Button>
             <Button onClick={() => this.props.submit(true, this.state.url)}>
               Play Next
+            </Button>
+            <Button primary onClick={() => this.props.submit(false, this.state.url)}>
+              Add to Queue
             </Button>
           </div>
         </div>
