@@ -19,7 +19,6 @@ class Settings extends Component {
     const ctx = this.context;
     const { User, isHost } = ctx;
     const { editing } = this.state;
-    const edit = () => this.setState({ editing: true });
 
     return (
       <motion.div {...overlay().panel} className="se">
@@ -28,13 +27,12 @@ class Settings extends Component {
           <IoClose />
         </button>
         <div className="se-profile">
-          <button type="button" className="se-face" aria-label="Edit your profile" onClick={edit}>
+          <button type="button" className="se-face" aria-label="Edit your profile" onClick={() => this.setState({ editing: true })}>
             <UserAvatar id={User.id} name={User.user} version={User.avatarVersion} size={96} />
             <span className="se-face-edit"><IoPencil /></span>
           </button>
           <Header className="se-name">{User.user || "Settings"}</Header>
           {isHost ? <HostBadge /> : <Text>Guest</Text>}
-          <Button className="se-edit-profile" onClick={edit}><IoPencil /> Edit profile</Button>
         </div>
 
         <div className="se-group">
