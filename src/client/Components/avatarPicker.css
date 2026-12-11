@@ -1,11 +1,10 @@
 .ap { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
-.ap-stage { position: relative; width: 100%; }
-.ap-rail { --slot: 76px; display: flex; align-items: center; height: 150px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); outline: none; }
-.ap-rail::-webkit-scrollbar { display: none; }
-.ap-bubble { --away: 3; flex: none; width: var(--slot); height: var(--slot); padding: 6px; box-sizing: border-box; border: 0; border-radius: 50%; background: none; scroll-snap-align: center; cursor: pointer; transform: scale(calc(1.55 - min(var(--away), 1) * 0.55 - max(var(--away) - 1, 0) * 0.1)); opacity: calc(1 - max(var(--away) - 0.6, 0) * 0.3); -webkit-tap-highlight-color: transparent; }
-.ap-bubble .ua { width: 100%; height: 100%; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.ap-stage { position: relative; width: 100%; height: 150px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+.ap-stage:active { cursor: grabbing; }
+.ap-bubble { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; padding: 6px; box-sizing: border-box; border-radius: 50%; will-change: transform, opacity; transform: translate3d(0, 0, 0) scale(0); -webkit-tap-highlight-color: transparent; }
+.ap-bubble .ua { width: 100%; height: 100%; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); pointer-events: none; -webkit-user-drag: none; }
 .ap-ring { position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; box-shadow: 0 0 0 3px var(--accent), 0 0 24px rgba(var(--accent-rgb), 0.35); pointer-events: none; }
-.ap-rail:focus-visible + .ap-ring { box-shadow: 0 0 0 3px var(--accent), 0 0 0 6px rgba(var(--accent-rgb), 0.4); }
+.ap-stage:focus-visible .ap-ring { box-shadow: 0 0 0 3px var(--accent), 0 0 0 6px rgba(var(--accent-rgb), 0.4); }
 .ap-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 .ap-btn.mb-button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: var(--fs-sm); }
 .ap-btn .spinner { width: 14px; height: 14px; }

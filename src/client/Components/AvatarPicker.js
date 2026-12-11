@@ -2,6 +2,7 @@ import { IoCamera, IoDice } from "react-icons/io5";
 import React, { Component } from "react";
 import { UserAvatar } from "./avatar";
 import { resizeAvatar } from "./imageResize";
+import { wrap, nearestSlot, flingTarget, glide, velocityOf, bubbleLook } from "./ringPhysics";
 import "./avatarPicker.css";
 
 // Shared between visits so the grid appears instantly
@@ -68,40 +69,53 @@ export class AvatarCredits extends Component {
   }
 }
 
-const COPIES = 5;
-const MIDDLE = 2;
-const SETTLE_MS = 140;
+const SLOT = 76;
+const TAP_SLOP = 6;
+const WHEEL_SETTLE_MS = 140;
 
 // Value is { preset, file } for one of the faces or { icon } for an uploaded photo (already resized).
-// The faces sit on an endless ring of bubbles: whichever stops under the ring in the middle is the pick.
-// The ring is the list five times over; once scrolling settles it jumps back to the same face in the middle copy,
-// a jump the eye can't see because every copy looks the same.
+// The faces sit on an endless ring: drag or fling it and it glides to a stop on a face, which becomes the pick.
+// Only the bubbles on screen exist; each frame just moves them with transforms, so nothing re-renders while it spins.
 class AvatarPicker extends Component {
-  state = { avatars: manifest ? manifest.avatars : [], processing: false, error: null };
+  state = { avatars: manifest ? manifest.avatars : [], processing: false, error: null, base: 0, width: 0 };
 
   fileInput = React.createRef();
 
-  rail = React.createRef();
+  stage = React.createRef();
+
+  bubbles = new Map();
+
+  pos = 0;
 
   unmounted = false;
 
   componentDidMount() {
     if (!manifest) loadAvatars().then(m => !this.unmounted && this.setState({ avatars: m.avatars }), () => {});
-    this.center(false);
+    const stage = this.stage.current;
+    this.resize = new ResizeObserver(() => this.setState({ width: stage.clientWidth }));
+    this.resize.observe(stage);
+    stage.addEventListener("wheel", this.onWheel, { passive: false });
+    this.placeAtSelected();
   }
 
-  // Follow a pick made elsewhere (the face the server assigned, an upload); a pick from scrolling is already centred
+  // Follow a pick made elsewhere (the face the server assigned, an upload); one made by spinning is already in place
   componentDidUpdate(prevProps, prevState) {
+    const count = this.items().length;
     const before = prevProps.value || {};
     const now = this.props.value || {};
-    const avatarsArrived = prevState.avatars.length === 0 && this.state.avatars.length > 0;
-    if (avatarsArrived || before.preset !== now.preset || before.icon !== now.icon) this.center(false);
+    const listChanged = prevState.avatars.length !== this.state.avatars.length || !!before.icon !== !!now.icon;
+    const pickChanged = before.preset !== now.preset || before.icon !== now.icon;
+    if (count && (listChanged || (pickChanged && wrap(Math.round(this.pos), count) !== this.matchIndex()))) this.placeAtSelected();
+    this.paint();
   }
 
   componentWillUnmount() {
     this.unmounted = true;
-    clearTimeout(this.settleTimer);
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.glideFrame);
+    clearTimeout(this.wheelTimer);
+    this.resize.disconnect();
+    this.stage.current.removeEventListener("wheel", this.onWheel);
   }
 
   // The uploaded photo, when there is one, leads the ring
@@ -117,94 +131,136 @@ class AvatarPicker extends Component {
     return this.items().findIndex(item => (value.icon ? item.key === "upload" : item.key === value.preset));
   }
 
-  selectedIndex() {
-    return Math.max(0, this.matchIndex());
-  }
-
-  // Move without any animation, even where "instant" isn't supported, and without snap pulling it elsewhere
-  jump(left) {
-    const rail = this.rail.current;
-    rail.style.scrollSnapType = "none";
-    rail.scrollLeft = left;
-    void rail.offsetWidth;
-    rail.style.scrollSnapType = "";
+  placeAtSelected() {
+    const count = this.items().length;
+    if (!count) return;
+    this.stop();
+    this.pos = nearestSlot(this.pos, Math.max(0, this.matchIndex()), count);
     this.paint();
   }
 
-  // Scroll so face `index` sits in the centre: by default the middle copy's, or with `near` whichever copy is closest
-  center(smooth, index = this.selectedIndex(), near = false) {
-    const rail = this.rail.current;
-    const count = this.items().length;
-    if (!rail || !count) return;
-    const middle = rail.scrollLeft + rail.clientWidth / 2;
-    const copies = Array.from({ length: COPIES }, (_, copy) => rail.children[copy * count + index]).filter(Boolean);
-    const node = near
-      ? copies.reduce((a, b) => (Math.abs(b.offsetLeft + b.offsetWidth / 2 - middle) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - middle) ? b : a))
-      : copies[MIDDLE];
-    if (!node) return;
-    const left = node.offsetLeft + node.offsetWidth / 2 - rail.clientWidth / 2;
-    if (smooth) rail.scrollTo({ left, behavior: "smooth" });
-    else this.jump(left);
-  }
-
-  // Bubbles grow toward the middle and fade toward the edges
+  // Lay out the bubbles for the current position; a new whole bubble in the middle re-renders the edges
   paint = () => {
-    const rail = this.rail.current;
-    if (!rail) return;
-    const middle = rail.scrollLeft + rail.clientWidth / 2;
-    for (const node of rail.children) {
-      const away = Math.min(Math.abs(node.offsetLeft + node.offsetWidth / 2 - middle) / node.offsetWidth, 3);
-      node.style.setProperty("--away", away.toFixed(3));
+    for (const [slot, node] of this.bubbles) {
+      const offset = slot - this.pos;
+      const { scale, opacity } = bubbleLook(offset);
+      node.style.transform = `translate3d(${(offset * SLOT).toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
+      node.style.opacity = opacity.toFixed(3);
     }
+    const base = Math.round(this.pos);
+    if (base !== this.state.base) this.setState({ base });
   };
 
-  onScroll = () => {
+  schedulePaint = () => {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(this.paint);
-    clearTimeout(this.settleTimer);
-    this.settleTimer = setTimeout(this.settle, SETTLE_MS);
   };
 
-  // Pick whatever stopped in the middle, then hop back to the same face in the middle copy
-  settle = () => {
-    const rail = this.rail.current;
+  stop() {
+    cancelAnimationFrame(this.glideFrame);
+    this.glideFrame = null;
+  }
+
+  glideTo(target) {
+    this.stop();
+    this.target = target;
+    const from = this.pos;
+    const started = performance.now();
+    const step = now => {
+      this.pos = glide(from, target, now - started);
+      if (Math.abs(this.pos - target) < 0.002) {
+        this.pos = target;
+        this.glideFrame = null;
+        this.paint();
+        this.settle();
+        return;
+      }
+      this.paint();
+      this.glideFrame = requestAnimationFrame(step);
+    };
+    this.glideFrame = requestAnimationFrame(step);
+  }
+
+  // Only a person's own spin or tap picks a face; loading never does
+  settle() {
     const items = this.items();
-    if (!rail || !items.length) return;
-    if (!this.touched) return;
-    const middle = rail.scrollLeft + rail.clientWidth / 2;
-    let nearest = 0;
-    let best = Infinity;
-    [...rail.children].forEach((node, i) => {
-      const distance = Math.abs(node.offsetLeft + node.offsetWidth / 2 - middle);
-      if (distance < best) [best, nearest] = [distance, i];
-    });
-    const index = nearest % items.length;
-    const copy = Math.floor(nearest / items.length);
-    if (copy !== MIDDLE) {
-      const copyWidth = rail.children[items.length].offsetLeft - rail.children[0].offsetLeft;
-      this.jump(rail.scrollLeft + (MIDDLE - copy) * copyWidth);
-    }
+    if (!this.touched || !items.length) return;
+    const index = wrap(Math.round(this.pos), items.length);
     if (index !== this.matchIndex()) this.props.onChange(items[index].pick);
-  };
+  }
 
-  // Only a person's own scroll or tap picks a face; loading and re-centring never do
-  touch = () => {
+  onPointerDown = event => {
+    if (event.button > 0) return;
     this.touched = true;
+    this.stop();
+    this.drag = { id: event.pointerId, x: event.clientX, from: this.pos, moved: false, samples: [{ t: event.timeStamp, x: event.clientX }] };
   };
 
+  onPointerMove = event => {
+    const drag = this.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > TAP_SLOP) {
+      drag.moved = true;
+      // Keep getting moves when the finger leaves the ring; some browsers refuse for odd pointers, which is fine
+      try {
+        this.stage.current.setPointerCapture(event.pointerId);
+      } catch {
+        // not captured: moves outside the ring are just missed
+      }
+    }
+    if (!drag.moved) return;
+    drag.samples.push({ t: event.timeStamp, x: event.clientX });
+    if (drag.samples.length > 20) drag.samples.shift();
+    this.pos = drag.from - dx / SLOT;
+    this.schedulePaint();
+  };
+
+  // A tap glides the tapped bubble to the middle; a fling carries on and slows to a stop
+  onPointerUp = event => {
+    const drag = this.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    this.drag = null;
+    if (!drag.moved) {
+      const rect = this.stage.current.getBoundingClientRect();
+      return this.glideTo(Math.round(this.pos + (event.clientX - rect.left - rect.width / 2) / SLOT));
+    }
+    drag.samples.push({ t: event.timeStamp, x: event.clientX });
+    this.glideTo(flingTarget(this.pos, -velocityOf(drag.samples) / SLOT));
+  };
+
+  // The browser took over (a vertical page scroll): land on the nearest face
+  onPointerCancel = () => {
+    if (!this.drag) return;
+    this.drag = null;
+    this.glideTo(Math.round(this.pos));
+  };
+
+  onWheel = event => {
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!delta) return;
+    event.preventDefault();
+    this.touched = true;
+    this.stop();
+    this.pos += delta / SLOT;
+    this.schedulePaint();
+    clearTimeout(this.wheelTimer);
+    this.wheelTimer = setTimeout(() => this.glideTo(Math.round(this.pos)), WHEEL_SETTLE_MS);
+  };
+
+  // Quick presses add up: each one moves on from where the last was heading
   step = by => {
-    this.touch();
-    const count = this.items().length;
-    if (count) this.center(true, (this.selectedIndex() + by + count) % count, true);
+    this.touched = true;
+    this.glideTo((this.glideFrame ? this.target : Math.round(this.pos)) + by);
   };
 
   surprise = () => {
-    this.touch();
     const count = this.items().length;
     if (count < 2) return;
-    const current = this.selectedIndex();
+    this.touched = true;
+    const current = wrap(Math.round(this.pos), count);
     const next = (current + 1 + Math.floor(Math.random() * (count - 1))) % count;
-    this.center(true, next, true);
+    this.glideTo(nearestSlot(this.pos, next, count));
   };
 
   onKeyDown = event => {
@@ -229,34 +285,42 @@ class AvatarPicker extends Component {
   };
 
   render() {
-    const { processing, error } = this.state;
+    const { processing, error, base, width } = this.state;
     const items = this.items();
-    const selected = this.selectedIndex();
-    const ring = Array.from({ length: COPIES }, (_, copy) => items.map((item, i) => ({ ...item, copy, i }))).flat();
+    const reach = Math.ceil((width || 400) / 2 / SLOT) + 1;
+    const slots = items.length ? Array.from({ length: reach * 2 + 1 }, (_, i) => base - reach + i) : [];
 
     return (
       <div className="ap">
-        <div className="ap-stage">
-          <div className="ap-rail" ref={this.rail} role="listbox" aria-label="Choose an avatar" aria-busy={processing} tabIndex={0} onScroll={this.onScroll} onKeyDown={this.onKeyDown} onPointerDown={this.touch} onWheel={this.touch} onTouchStart={this.touch}>
-            {ring.map(item => (
-              <button
-                type="button"
-                key={`${item.copy}-${item.key}`}
+        <div
+          className="ap-stage"
+          ref={this.stage}
+          role="listbox"
+          aria-label="Choose an avatar"
+          aria-busy={processing}
+          tabIndex={0}
+          onKeyDown={this.onKeyDown}
+          onPointerDown={this.onPointerDown}
+          onPointerMove={this.onPointerMove}
+          onPointerUp={this.onPointerUp}
+          onPointerCancel={this.onPointerCancel}
+        >
+          {slots.map(slot => {
+            const item = items[wrap(slot, items.length)];
+            return (
+              <div
+                key={slot}
+                ref={node => (node ? this.bubbles.set(slot, node) : this.bubbles.delete(slot))}
                 role="option"
-                aria-selected={item.copy === MIDDLE && item.i === selected}
-                aria-hidden={item.copy !== MIDDLE}
-                tabIndex={-1}
+                aria-selected={slot === base}
+                aria-hidden={slot !== base}
                 aria-label={item.name}
                 className="ap-bubble"
-                onClick={() => {
-                  this.touch();
-                  this.center(true, item.i, true);
-                }}
               >
                 <UserAvatar src={item.file} name={item.name} size="100%" />
-              </button>
-            ))}
-          </div>
+              </div>
+            );
+          })}
           <i className="ap-ring" aria-hidden="true" />
         </div>
         <div className="ap-buttons">
