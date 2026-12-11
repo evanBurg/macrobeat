@@ -2,11 +2,14 @@
 .rx { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
 .rx-item { position: absolute; bottom: 0; display: inline-flex; align-items: center; gap: 0.25em; opacity: 0; will-change: transform, opacity; animation: rx-float 3s ease-out forwards; }
 .rx-emoji { display: block; --rx-size: 30px; font-size: var(--rx-size); line-height: 1; }
+.rx-sticker { display: block; --rx-sticker: 48px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
+.rx-phone .rx-sticker { --rx-sticker: 44px; }
 .rx-phone .rx-item { --rise: 42dvh; --peak: 0.7; }
 .rx-phone .rx-emoji { --rx-size: 26px; }
 .rx-tv { position: fixed; --u: min(1vw, 1.7778vh); z-index: 8; }
 .rx-tv .rx-item { --rise: 78dvh; --peak: 1; bottom: calc(var(--u) * 2); }
 .rx-tv .rx-emoji { --rx-size: calc(var(--u) * 4.6); }
+.rx-tv .rx-sticker { --rx-sticker: calc(var(--u) * 9); }
 .rx-ua { box-shadow: 0 0 0 calc(var(--u, 1vw) * 0.1) var(--bg); }
 .rx-ua.ua-initials { font-size: calc(var(--u, 1vw) * 0.8) !important; }
 

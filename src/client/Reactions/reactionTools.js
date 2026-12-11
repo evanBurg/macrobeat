@@ -1,5 +1,8 @@
 export const EMOJI = ["🔥", "❤️", "😂", "👏", "🙌", "🎉", "💃", "🤯"];
 
+// Friend photo stickers in public/img/stickers; the server keeps the same list
+export const STICKERS = ["mohawk-grin", "bob-shades", "big-shades", "hoodie-shades", "straw-sip", "mohawk-up", "frog-hat-cat"];
+
 export const MAX_FLOATING = 25;
 export const FLOAT_MS = 3000;
 
@@ -10,6 +13,7 @@ export const withReaction = (list, item, max = MAX_FLOATING) => [...list, item].
 export const floatOf = (reaction, id, random = Math.random) => ({
   id,
   emoji: reaction.emoji,
+  sticker: reaction.sticker,
   userId: reaction.userId,
   left: Math.round(8 + random() * 84),
   drift: Math.round((random() - 0.5) * 120),

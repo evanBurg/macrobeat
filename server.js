@@ -514,7 +514,8 @@ io.on(`connection`, socket => {
   });
 
   on(`react`, (data, user) => {
-    const result = reactions.react(user.unique_id, util.asObject(data).emoji);
+    const { emoji, sticker } = util.asObject(data);
+    const result = sticker !== undefined ? reactions.sticker(user.unique_id, sticker) : reactions.react(user.unique_id, emoji);
     if (!result.ok) return toast(socket, result.message);
     io.emit(`reaction`, result.reaction);
   });

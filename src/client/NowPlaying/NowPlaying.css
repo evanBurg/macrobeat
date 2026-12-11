@@ -87,6 +87,8 @@
 .np-more-btn { display: flex; align-items: center; justify-content: center; height: 64px; padding: 0; border: 0; border-radius: var(--radius-m); background: var(--fill-1); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .np-more-btn:hover { background: var(--fill-2); }
 .np-more-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.np-more-stickers { margin-top: var(--space-2); }
+.np-more-stickers .np-more-btn { height: 76px; }
 .np-more-skip { display: flex; justify-content: center; max-width: 420px; margin: var(--space-4) auto 0; }
 .np-more-skip:empty { display: none; }
 .np-more-skip .np-pill { width: 100%; }

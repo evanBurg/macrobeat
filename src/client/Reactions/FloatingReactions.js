@@ -1,10 +1,11 @@
 import React, { Component } from "react";
 import { UserAvatar } from "../Components/avatar";
 import BlobEmoji from "./BlobEmoji";
+import Sticker from "./Sticker";
 import { FLOAT_MS, floatOf, withReaction } from "./reactionTools";
 import "./reactions.css";
 
-// Emoji drift up the screen as `reaction` events arrive. "tv" is big and carries the sender's face.
+// Emoji and stickers drift up the screen as `reaction` events arrive. "tv" is big and carries the sender's face.
 class FloatingReactions extends Component {
   state = { items: [] };
 
@@ -21,7 +22,7 @@ class FloatingReactions extends Component {
   }
 
   onReaction = reaction => {
-    if (!reaction || !reaction.emoji) return;
+    if (!reaction || !(reaction.emoji || reaction.sticker)) return;
     const item = floatOf(reaction, ++this.seq);
     this.setState(({ items }) => ({ items: withReaction(items, item) }));
     const timer = setTimeout(() => {
@@ -40,7 +41,9 @@ class FloatingReactions extends Component {
           const user = tv && userById ? userById(item.userId) : null;
           return (
             <span key={item.id} className="rx-item" style={{ left: `${item.left}%`, "--drift": `${item.drift}px`, animationDelay: `${item.delay}ms` }}>
-              <BlobEmoji className="rx-emoji" emoji={item.emoji} size="var(--rx-size)" />
+              {item.sticker
+                ? <Sticker className="rx-sticker" id={item.sticker} size="var(--rx-sticker)" />
+                : <BlobEmoji className="rx-emoji" emoji={item.emoji} size="var(--rx-size)" />}
               {tv && user && <UserAvatar id={user.id} name={user.name} version={user.avatarVersion} size="calc(var(--u, 1vw) * 1.8)" className="rx-ua" />}
             </span>
           );

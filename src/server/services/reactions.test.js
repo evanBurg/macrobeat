@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createReactions, EMOJIS } from "./reactions.js";
+import { createReactions, EMOJIS, STICKERS } from "./reactions.js";
 
 describe(`reactions`, () => {
   it(`accepts every emoji in the fixed set`, () => {
@@ -23,5 +23,17 @@ describe(`reactions`, () => {
   it(`has no rate limit`, () => {
     const reactions = createReactions({ now: () => 0 });
     for (let i = 0; i < 50; i++) expect(reactions.react(`a`, `🔥`).ok).toBe(true);
+  });
+});
+
+describe(`stickers`, () => {
+  it(`accepts every sticker in the set`, () => {
+    const reactions = createReactions({ now: () => 7 });
+    STICKERS.forEach(sticker => expect(reactions.sticker(`u`, sticker)).toEqual({ ok: true, reaction: { sticker, userId: `u`, at: 7 } }));
+  });
+
+  it(`rejects unknown stickers and paths`, () => {
+    const reactions = createReactions();
+    [`nope`, `../avatars/x`, ``, 5, null, undefined, {}].forEach(sticker => expect(reactions.sticker(`u`, sticker).ok).toBe(false));
   });
 });
