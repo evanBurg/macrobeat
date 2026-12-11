@@ -1,7 +1,7 @@
 export const EMOJIS = [`🔥`, `❤️`, `😂`, `👏`, `🙌`, `🎉`, `💃`, `🤯`];
 
 // Friend photo stickers, served from public/img/stickers/<id>.webp
-export const STICKERS = [`mohawk-grin`, `bob-shades`, `big-shades`, `hoodie-shades`, `straw-sip`, `mohawk-up`, `frog-hat-cat`];
+export const STICKERS = [`mohawk-grin`, `bob-shades`, `big-shades`, `hoodie-shades`, `straw-sip`, `mohawk-up`, `frog-hat-cat`, `reaching-cat`];
 
 const plain = emoji => emoji.replaceAll(`️`, ``);
 
