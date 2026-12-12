@@ -1,22 +1,31 @@
 # Macrobeat
 
-A LAN party jukebox. Guests join from their phones by scanning a QR code, search YouTube, Music (Deezer), SoundCloud, Bandcamp and Spotify (optional, see below), and everyone queues songs into one shared queue. The audio plays on a speaker device: any browser open at `/speaker`, or the Android TV app, which also shows a party screen at `/tv`.
+A LAN party jukebox. Guests join from their phones by scanning a QR code, search YouTube Music, Deezer, YouTube, SoundCloud and Spotify (optional, see below), and everyone queues songs into one shared queue. The audio plays on a speaker device: any browser open at `/speaker`, or the Android TV app, which also shows a party screen at `/tv`.
 
-<!-- TODO: add a screenshot at docs/screenshot.png and embed it here -->
+![Macrobeat on a phone](docs/screenshots/hero.png)
+
+![The TV party screen](docs/screenshots/tv.png)
+
+> Looking for the original 2019 version? It lives on the [`legacy`](https://github.com/evanBurg/macrobeat/tree/legacy) branch, kept as it was so the old build can always be checked out. This branch (`master`) is Macrobeat 2.
 
 ## Features
 
 * **Host role.** The first person to join is a host. A secret host link lets someone else take over. Hosts can manage people (promote, demote, remove).
 * **Party settings.** Hosts toggle these any time:
   * Fair queue (guests' songs take turns)
+  * Limit Play Next (guests get a few Play Nexts per stretch of time)
   * Vote to skip (adjustable percentage and minimum votes)
   * Lyrics (synced, from LRCLIB)
   * Similar songs (autoplay a related track when the queue runs out)
   * Even out volume (needs ffmpeg)
   * Block duplicates
   * Show join link (on the TV)
-* **Social.** Statuses with drawings, one chat room with whispers and doodles, pokes, and emoji reactions.
-* **Playlists.** Shared playlists, plus daily playlists.
+* **Search one platform at a time.** YouTube Music by default, with sorting, recent searches and cached results. Long-press any song to select several and queue, play next, shuffle in, or add them to a playlist at once.
+* **Find similar.** From any song's menu, see songs like it as a normal search.
+* **Social.** Statuses with drawings, one chat room with whispers and doodles, pokes, and emoji and sticker reactions that float up the TV.
+* **Playlists.** Shared playlists, plus daily playlists. Export any playlist to YouTube, or copy it as a song list for other apps.
+* **Media controls.** Now playing shows in the phone's notification and lock screen (and desktop media controls), with play, pause and, for hosts, skip and seek. Each person can turn it off.
+* **Made for a real party.** Phones that sleep stay in Who's here for 15 minutes, actions taken while reconnecting are retried instead of lost, and the queue survives a server restart.
 * **History.** What played, when and who added it.
 * **Self-filling library.** Everything played is kept and enriched with artwork and metadata, ready to browse and search.
 * **Paste a link.** YouTube playlists (up to 100 songs), YouTube, SoundCloud and Bandcamp links, and Spotify tracks.
@@ -54,9 +63,11 @@ Set these in `.env` (see [.env.example](.env.example)).
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `5000` | Port the server listens on |
-| `QUERY_LIMIT` | `15` | Results per search source |
+| `QUERY_LIMIT` | `15` | Default results per search when the caller doesn't ask (the app asks for 30) |
 | `BANDCAMP_MAX_PAGE` | `5` | Most Bandcamp result pages to scan |
 | `YTDLP_PATH` | (auto) | Path to yt-dlp; otherwise PATH, then `data/bin` |
+| `YTDLP_COOKIES` | empty | A cookies.txt from a signed-in YouTube session, for when YouTube asks to confirm you're not a bot (or your age) |
+| `YTDLP_COOKIES_FROM_BROWSER` | empty | Read those cookies from a browser instead, for example `firefox` |
 | `FFMPEG_PATH` | (PATH) | Path to ffmpeg, for "Even out volume" |
 | `AUDIO_CACHE_MB` | `2048` | Max size of the downloaded audio cache |
 | `SPOTIFY_CLIENT_ID` | empty | Spotify app Client ID; enables Spotify search |
@@ -69,6 +80,7 @@ Set these in `.env` (see [.env.example](.env.example)).
 | `AUTO_SPEAKER_TV` | `on` | A TV takes over from a browser speaker; `off` is first come, first served |
 | `DATA_DIR` | `./data` | Where the database, cache, host secret and yt-dlp live |
 | `DB_FILE` | `<DATA_DIR>/macrobeat.db` | SQLite file override (`:memory:` in tests) |
+| `DIST_DIR` | `./dist` | Built client to serve; lets a test server use its own build without touching `dist/` |
 
 Spotify: create an app at https://developer.spotify.com/dashboard and copy its Client ID and Secret.
 
@@ -95,6 +107,8 @@ pnpm lint    # eslint
 
 CI runs lint, test and build on every push and pull request, plus an Android debug build.
 
+Working on it with an AI coding agent? Start with [CLAUDE.md](CLAUDE.md). It covers the layout, the conventions, how to test safely next to a live party, and the code style this project wants. Step-by-step skills for agents live in [.claude/skills](.claude/skills).
+
 End-to-end scripts talk to a running server: `node scripts/e2e-<name>.mjs <baseUrl>`. Run them against a **fresh** server with its own `DATA_DIR` (the first person to join becomes the host), for example `DATA_DIR=/tmp/mb-e2e PORT=5055 pnpm start`. Some need yt-dlp, network access or ffmpeg on the server; see the header of each script.
 
 Layout:
@@ -117,7 +131,7 @@ Layout:
 
 ## Authors
 
-* **Evan Burgess** - original version: front end UI/UX and player logic - [evanBurg](https://github.com/evanBurg)
+* **Evan Burgess** - original version and Macrobeat 2: front end UI/UX and player logic - [evanBurg](https://github.com/evanBurg)
 
 ## License
 
