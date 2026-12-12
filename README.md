@@ -1,4 +1,8 @@
-# Macrobeat
+# Macrobeat (legacy 1.x)
+
+> **This is the legacy branch.** It keeps the original 2019 version of Macrobeat exactly as it was, so the old build can always be checked out, run and compared. It is not maintained and gets no fixes. The current app lives on [`master`](https://github.com/evanBurg/macrobeat/tree/master).
+>
+> The 1.x setup below is kept as it was written in 2019. It needs MPV, youtube-dl and Node versions of that era, and some of the services it talks to have changed since, so expect parts of it not to work anymore.
 
 Macrobeat is an all in one cloud streaming interface for YouTube, Soundcloud, Bandcamp, Spotify and more to come soon.
 It allows users to search all services inside the interface and add to a global playing queue and the music will play out of the connected speakers (from the server)
