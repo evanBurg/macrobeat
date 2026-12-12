@@ -106,7 +106,6 @@ class App extends Component {
         user: undefined,
         avatarVersion: undefined
       },
-      sources: { deezer: true, spotify: { on: false } },
       Queue: null,
       Library: null,
       loading: false,
@@ -302,7 +301,6 @@ class App extends Component {
           ? new Library(data.library, [])
           : this.state.Library,
         loading: false,
-        sources: data.sources || this.state.sources,
         ...(data.settings ? { settings: { ...DEFAULT_SETTINGS, ...data.settings } } : {}),
         ...(data.capabilities ? { capabilities: data.capabilities } : {})
       });
@@ -1047,7 +1045,6 @@ class App extends Component {
       collectionItem,
       collectionType,
       queueOpen,
-      sources,
       userID,
       users,
       speakers,
@@ -1094,7 +1091,6 @@ class App extends Component {
       socket: this.state.socket,
       settingsOpen: this.setSettingsState,
       notify: message => this.showToast({ message }),
-      sources,
       userID,
       users,
       statuses,

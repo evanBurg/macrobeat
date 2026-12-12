@@ -64,7 +64,7 @@ describe(`getHistory`, () => {
 
 describe(`getStats`, () => {
   it(`aggregates plays`, () => {
-    ArtistImage.setImage(`Band`, null, `http://band`);
+    ArtistImage.setImage(`Band`, `http://band`);
     Song.save({ id: `lib1`, source: `youtube`, title: `Lib`, artist: `Solo`, lengthS: 10, artistImage: `http://solo` }, `u1`);
     play(1, { artist: `Band` });
     play(1, { artist: `Band`, addedBy: `u2`, completed: true, playedMs: 5000 });

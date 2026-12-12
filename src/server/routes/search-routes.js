@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { util } from "../utilities/index.js";
-import { spotifyservice, deezerservice, youtubeservice, youtubemusicservice, soundcloudservice } from "../services/index.js";
+import { deezerservice, youtubeservice, youtubemusicservice, soundcloudservice } from "../services/index.js";
 import { createSearchCache, parseLimit } from "../services/search-cache.js";
 
 const router = Router();
@@ -30,18 +30,15 @@ router.get(`/:searchQuery`, async (req, res) => {
   if (!searchQuery) return res.send([]);
   const limit = parseLimit(req.query.limit);
 
-  // Deezer and Spotify keep their own cache; the rest would hit the network on every repeat
+  // Deezer keeps its own cache; the rest would hit the network on every repeat
   const remembered = (name, search) => () => cache.run(`${name}:${limit}:${searchQuery.toLowerCase()}`, () => search(searchQuery, limit));
   const providers = {
     youtube: remembered(`youtube`, youtubeservice.search),
     ytmusic: remembered(`ytmusic`, youtubemusicservice.search),
     soundcloud: remembered(`soundcloud`, soundcloudservice.search),
-    deezer: () => deezerservice.search(searchQuery, limit),
-    spotify: () => spotifyservice.search(searchQuery, limit)
+    deezer: () => deezerservice.search(searchQuery, limit)
   };
-  const enabled = selectedServices.filter(
-    name => providers[name] && (name !== `spotify` || spotifyservice.status().on)
-  );
+  const enabled = selectedServices.filter(name => providers[name]);
 
   // One failing provider shouldn't take the whole search down.
   const settled = await Promise.allSettled(enabled.map(name => withTimeout(providers[name]())));

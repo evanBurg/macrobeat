@@ -197,19 +197,13 @@ try {
   await until(() => a.queue.length === queued + n, `${n} playlist songs queued`);
   check(n >= 1 && added.type === "info", `"${added.message}" and the queue grew by ${n}`);
   const mark2 = b.toasts.length;
-  b.socket.emit("queueUrl", { url: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" });
-  const spotify = await until(() => toastLike(b, "Spotify playlists can't be read", mark2), "spotify playlist message");
-  check(spotify.type === "info", "Spotify playlist link gets the friendly message");
+  b.socket.emit("queueUrl", { url: "not a link" });
+  const notLink = await until(() => toastLike(b, "doesn't look like a link", mark2), "not a link message");
+  check(notLink.type === "error", "text that isn't a link gets an error");
   b.socket.emit("queueUrl", { url: "nope" });
   b.socket.emit("queueUrl", { url: playlistUrl });
   await until(() => toastLike(b, "Slow down", mark2), "link rate limit");
   check(true, "a fourth link within a minute is rate limited");
-  const beforeTrack = a.queue.length;
-  h.socket.emit("queueUrl", { url: "https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV" });
-  await until(() => a.queue.length === beforeTrack + 1, "Spotify track queued", 60000);
-  const matched = a.queue.at(-1);
-  check(matched.Type === "youtube" && /one more time/i.test(matched.Name), `Spotify track link matched on YouTube: ${matched.Artist} - ${matched.Name}`);
-
   console.log("PASS");
   close();
   process.exit(0);

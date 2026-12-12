@@ -1,4 +1,3 @@
-import * as spotifyservice from "./spotify-service.js";
 import * as deezerservice from "./deezer-service.js";
 import * as itunesservice from "./itunes-service.js";
 import * as youtubemusicservice from "./youtube-music-service.js";
@@ -19,7 +18,6 @@ export {
   itunesservice,
   youtubemusicservice,
   soundcloudservice,
-  spotifyservice,
   resolveToYouTube,
   rematchToYouTube,
   lookupTrackFields,

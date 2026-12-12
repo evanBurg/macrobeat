@@ -7,7 +7,6 @@ import { Server as SocketServer } from "socket.io";
 import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes, similarroutes, albumroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
 import {
-  spotifyservice,
   resolveToYouTube,
   rematchToYouTube,
   lookupTrackFields,
@@ -342,7 +341,6 @@ io.on(`connection`, socket => {
     User: toClientUser(guest),
     loggedIn: true,
     library: getLibrary(),
-    sources: { deezer: true, spotify: spotifyservice.status() },
     settings: settings.all(),
     capabilities: { loudness: loudness.available() }
   });
@@ -780,7 +778,6 @@ ensureYtdlp()
   .catch(err => util.log(`yt-dlp unavailable, playback will fail: ${err.message}`));
 
 cache.evict();
-spotifyservice.probe();
 
 const DAY_MS = 24 * 3600 * 1000;
 const pruneChat = () => chat.prune();

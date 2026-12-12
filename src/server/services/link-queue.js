@@ -3,7 +3,7 @@ import { matchToYouTube } from "./track-matcher.js";
 import { fetchInfo, fetchPlaylist } from "./ytdlp.js";
 
 export const MAX_PLAYLIST_SONGS = 100;
-export const SPOTIFY_PLAYLIST_MESSAGE = `Spotify playlists can't be read without Spotify Premium. Paste a YouTube playlist instead.`;
+export const SPOTIFY_PLAYLIST_MESSAGE = `Spotify playlists and albums can't be read here. Paste a YouTube playlist instead.`;
 
 const YOUTUBE_HOST = /^(www\.|m\.|music\.)?youtube\.com$/;
 const AUTO_MIX = /^(RD|UU|LM|FL|WL)/;

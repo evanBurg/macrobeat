@@ -136,10 +136,7 @@ class Search extends Component {
     clearTimeout(this.timer);
   }
 
-  // Spotify can be off for reasons the server knows (no keys, app owner without premium)
-  available = context => PLATFORMS.filter(p => p.value !== "spotify" || context.sources.spotify.on);
-
-  platformFor = context => pickPlatform(this.state.platform, this.available(context));
+  platformFor = () => pickPlatform(this.state.platform, PLATFORMS);
 
   toEntries = raw => raw.map(song => ({ song: new Song(song, song.source), rank: song.rank || 0 }));
 
@@ -151,7 +148,7 @@ class Search extends Component {
 
   getResults = async context => {
     const { search } = this.state;
-    const platform = this.platformFor(context);
+    const platform = this.platformFor();
 
     // Only the newest search may update the results; this cancels every request still in flight
     this.controller?.abort();
@@ -184,7 +181,7 @@ class Search extends Component {
   debounce = ctx => {
     clearTimeout(this.timer);
     // A search we already have needs no waiting
-    if (cache.get(this.platformFor(ctx), this.state.search)) return this.getResults(ctx);
+    if (cache.get(this.platformFor(), this.state.search)) return this.getResults(ctx);
     this.timer = setTimeout(() => this.getResults(ctx), DEBOUNCE_MS);
     this.setState({ loading: !!this.state.search.trim(), failed: false });
   };
@@ -200,7 +197,7 @@ class Search extends Component {
   };
 
   selectPlatform = (platform, ctx) => {
-    if (platform === this.platformFor(ctx) && !this.state.similarOf) return;
+    if (platform === this.platformFor() && !this.state.similarOf) return;
     savePlatform(localStorage, platform);
     clearTimeout(this.timer);
     this.setState({ platform, results: [], similarOf: null }, () => !linkKind(this.state.search) && this.getResults(ctx));
@@ -305,9 +302,8 @@ class Search extends Component {
     return (
       <AppContext.Consumer>
         {context => {
-          const available = this.available(context);
-          const platform = this.platformFor(context);
-          const label = available.find(p => p.value === platform).label;
+          const platform = this.platformFor();
+          const label = PLATFORMS.find(p => p.value === platform).label;
 
           return (
             <Page heading="Search">
@@ -325,7 +321,7 @@ class Search extends Component {
                   />
                 </div>
                 <div className="sx-seg" role="radiogroup" aria-label="Search on">
-                  {available.map(p => (
+                  {PLATFORMS.map(p => (
                     <button
                       type="button"
                       key={p.value}
