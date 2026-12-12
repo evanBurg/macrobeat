@@ -49,6 +49,8 @@ import { DEFAULT_SETTINGS } from "./Party/partyTools";
 import { loadMediaControls, mediaControlsSupported, saveMediaControls } from "./mediaControls";
 
 const CHAT_TAB = 3;
+const MEDIA_SEEKS = ["seekto", "seekforward", "seekbackward"];
+const SEEK_STEP = 10;
 
 //"./View Models/YouTubeSearch.json"
 
@@ -515,8 +517,31 @@ class App extends Component {
     this.audioTag = null;
     const session = navigator.mediaSession;
     ["previoustrack", "nexttrack", "play", "pause"].forEach(action => session.setActionHandler(action, null));
+    this.setSeekHandlers(false);
     session.metadata = null;
     session.playbackState = "none";
+  };
+
+  // Only hosts get a draggable bar, like the scrubber on Now Playing; older browsers throw on actions they don't know
+  setSeekHandlers = on => {
+    if (this.seekHandlers === on) return;
+    this.seekHandlers = on;
+    MEDIA_SEEKS.forEach(action => {
+      try {
+        navigator.mediaSession.setActionHandler(action, on ? details => this.mediaSeek(action, details) : null);
+      } catch {
+        // not supported here
+      }
+    });
+  };
+
+  mediaSeek = (action, details) => {
+    const { User, Queue, playing, positionMs, positionReceivedAt, currentDuration } = this.state;
+    if (!isHostRole(User && User.role) || !Queue || !(currentDuration > 0)) return;
+    const now = (positionMs + (playing ? performance.now() - positionReceivedAt : 0)) / 1000;
+    const step = (details && details.seekOffset) || SEEK_STEP;
+    const target = action === "seekto" ? details.seekTime : action === "seekforward" ? now + step : now - step;
+    Queue.Seek(Math.max(0, Math.min(currentDuration, target)));
   };
 
   setMediaControls = on => {
@@ -530,6 +555,7 @@ class App extends Component {
     const { playing, positionMs, currentDuration } = this.state;
     // The silence keeps playing while the party is paused so the controls stay up
     this.audioTag.play().catch(() => {});
+    this.setSeekHandlers(isHostRole(this.state.User && this.state.User.role));
     const song = this.state.Queue && this.state.Queue.CurrentSong;
     if (!song) {
       session.metadata = null;
