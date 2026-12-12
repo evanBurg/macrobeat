@@ -4,7 +4,6 @@ import { parseTitle } from "../utilities/title-parser.js";
 import { diceCoefficient, log } from "../utilities/util.js";
 import * as deezerservice from "./deezer-service.js";
 import * as itunesservice from "./itunes-service.js";
-import * as spotifyservice from "./spotify-service.js";
 
 const MIN_TITLE = 0.85;
 const MIN_ARTIST = 0.6;
@@ -35,15 +34,14 @@ export const isConfidentMatch = (wanted, found) => {
 };
 
 /**
- * First catalog that confidently knows the track: Deezer, then iTunes, then Spotify when it works.
+ * First catalog that confidently knows the track: Deezer, then iTunes.
  * `complete` is false when a catalog failed, so a miss isn't worth remembering.
  */
 export const findCatalogMatch = async wanted => {
   const query = `${wanted.artist} ${wanted.title}`;
   const sources = [
     [`deezer`, () => deezerservice.findTracks(wanted)],
-    [`itunes`, () => itunesservice.findTracks(query)],
-    [`spotify`, async () => (spotifyservice.status().on ? spotifyservice.search(query) : [])]
+    [`itunes`, () => itunesservice.findTracks(query)]
   ];
   let complete = true;
   for (const [name, find] of sources) {
@@ -94,18 +92,18 @@ export const lookupLibraryFields = async song => {
   return match ? { album: match.album, image: match.image, artist: match.artist, artistImage: match.artistImage } : {};
 };
 
-/** Artist photo: stored one, then Deezer `picture_xl`, then Spotify when it works. */
+/** Artist photo: stored one, then Deezer `picture_xl`. */
 export const findArtistImage = async artist => {
   const known = ArtistImage.getImage(artist);
   if (known) return known;
   try {
     const image = await deezerservice.findArtistImage(artist);
     if (image) {
-      ArtistImage.setImage(artist, null, image);
+      ArtistImage.setImage(artist, image);
       return image;
     }
   } catch (e) {
     log(`deezer artist image lookup failed: ${e.message}`);
   }
-  return spotifyservice.status().on ? spotifyservice.attemptFindArtistImage(artist) : false;
+  return false;
 };

@@ -51,9 +51,7 @@ try {
   guest.emit("init", { id: "e2e-deezer" });
   await once(guest, "init");
   guest.emit("identify", { id: "e2e-deezer", username: "e2e-deezer", icon: `data:image/png;base64,${png.toString("base64")}` });
-  const init = await once(guest, "init");
-  console.log("init sources:", JSON.stringify(init.sources));
-  check(init.sources?.deezer === true && typeof init.sources.spotify?.on === "boolean", "init carries source capabilities");
+  await once(guest, "init");
 
   speaker.emit("speaker:register", { name: "e2e-deezer" });
   const loaded = once(speaker, "speaker:load", 180000);

@@ -6,6 +6,5 @@ export const AppContext = React.createContext({
     name: undefined,
     User: undefined,
     avatarVersion: undefined
-  },
-  sources: { deezer: true, spotify: { on: false } }
+  }
 });

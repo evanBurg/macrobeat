@@ -2,8 +2,7 @@ export const PLATFORMS = [
   { label: "YT Music", value: "ytmusic", icon: "fas fa-compact-disc" },
   { label: "Deezer", value: "deezer", icon: "fas fa-music" },
   { label: "YouTube", value: "youtube", icon: "fab fa-youtube" },
-  { label: "SoundCloud", value: "soundcloud", icon: "fab fa-soundcloud" },
-  { label: "Spotify", value: "spotify", icon: "fab fa-spotify" }
+  { label: "SoundCloud", value: "soundcloud", icon: "fab fa-soundcloud" }
 ];
 
 const PLATFORM_KEY = "macrobeat.searchPlatform";
@@ -26,7 +25,7 @@ const write = (storage, key, value) => {
   }
 };
 
-// A remembered platform that is gone (Spotify turned off) falls back to the first one on offer
+// A remembered platform that is gone falls back to the first one on offer
 export const pickPlatform = (stored, available) => {
   const values = available.map(p => p.value);
   return values.includes(stored) ? stored : values[0];

@@ -9,7 +9,7 @@ The owner is Kev. He throws real parties with this, often with the server runnin
 - **Kev's live server is his.** It runs with `pnpm start` from the repo root on port 5000 and uses the real `data/` folder (friends' names, chat, history, cookies). Don't connect to it, don't start, stop or restart it, and don't touch `data/` unless Kev asks. When he asks you to restart it, run `pnpm build` first, then restart it, and tell him what came back up.
 - **`pnpm build` rewrites `dist/`, which the live server serves.** For testing, build to a scratch folder instead: `pnpm exec vite build --outDir <scratch>/dist --emptyOutDir`.
 - **Test on your own port with your own data:** `PORT=5091 DATA_DIR=<scratch>/data DIST_DIR=<scratch>/dist node server.js`. The first person to identify on a fresh data dir becomes host. Never identify a test user on the real server for the same reason. The [test-server skill](.claude/skills/macrobeat-test-server/SKILL.md) has the full recipe, including faking guests over sockets.
-- **Secrets:** never print, log, commit or upload `.env` values (Spotify keys, `HOST_SECRET`, paths) or the YouTube cookies file. The host link the server prints is private too.
+- **Secrets:** never print, log, commit or upload `.env` values (`HOST_SECRET`, paths) or the YouTube cookies file. The host link the server prints is private too.
 - **Tell Kev what his server needs after a change:** a phone refresh after `pnpm build` for client-only changes, or a restart for server changes.
 
 ## Layout
@@ -25,8 +25,7 @@ The owner is Kev. He throws real parties with this, often with the server runnin
 - **The client's socket `emit` is wrapped by the outbox** (`src/client/outbox.js`): actions retry with jitter through reconnects. Just call `socket.emit(event, data)`.
 - **Party settings** are declared once in `src/server/services/settings.js` (`SCHEMA`), mirrored in `DEFAULT_SETTINGS` in `src/client/Party/partyTools.js`, and shown in `src/client/Settings/PartySettings.js`. New party features should be host toggles, off by default unless Kev says otherwise.
 - **Presence:** someone whose phone sleeps is still at the party for 15 minutes (`presence-grace.js`). Anything that counts people, vote skip included, uses `onlineIds`, which includes that window. Never count only live sockets.
-- **Search providers** live in `src/server/services/*-service.js` and are fanned out in `src/server/routes/search-routes.js`. Everything plays through yt-dlp; Deezer and Spotify songs are matched to YouTube for playback.
-- **Spotify is off on purpose.** Its API needs Premium on the app owner's account, so 403s are expected and the server backs off for an hour. Don't treat them as a bug.
+- **Search providers** live in `src/server/services/*-service.js` and are fanned out in `src/server/routes/search-routes.js`. Everything plays through yt-dlp; Deezer songs, and old saved Spotify songs, are matched to YouTube for playback.
 
 ## Code style
 

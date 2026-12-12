@@ -15,8 +15,8 @@ describe("platform", () => {
   });
 
   it("falls back to the first platform on offer when the remembered one is gone", () => {
-    const available = PLATFORMS.filter(p => p.value !== "spotify");
-    expect(pickPlatform("spotify", available)).toBe("ytmusic");
+    const available = PLATFORMS.filter(p => p.value !== "deezer");
+    expect(pickPlatform("deezer", available)).toBe("ytmusic");
     expect(pickPlatform(null, available)).toBe("ytmusic");
     expect(pickPlatform("soundcloud", available)).toBe("soundcloud");
   });
