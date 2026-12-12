@@ -28,7 +28,7 @@ A LAN party jukebox. Guests join from their phones by scanning a QR code, search
 * **Made for a real party.** Phones that sleep stay in Who's here for 15 minutes, actions taken while reconnecting are retried instead of lost, and the queue survives a server restart.
 * **History.** What played, when and who added it.
 * **Self-filling library.** Everything played is kept and enriched with artwork and metadata, ready to browse and search.
-* **Paste a link.** YouTube playlists (up to 100 songs), YouTube, SoundCloud and Bandcamp links.
+* **Paste a link.** YouTube playlists (up to 100 songs), YouTube, SoundCloud and Bandcamp links, and Spotify song links (played from YouTube, no Spotify account needed).
 * **Avatars.** Pick a preset avatar or draw your own.
 
 ## Requirements
