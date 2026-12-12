@@ -1,6 +1,6 @@
 # Macrobeat
 
-A LAN party jukebox. Guests join from their phones by scanning a QR code, search YouTube Music, Deezer, YouTube, SoundCloud and Spotify (optional, see below), and everyone queues songs into one shared queue. The audio plays on a speaker device: any browser open at `/speaker`, or the Android TV app, which also shows a party screen at `/tv`.
+A LAN party jukebox. Guests join from their phones by scanning a QR code, search YouTube Music, Deezer, YouTube and SoundCloud, and everyone queues songs into one shared queue. The audio plays on a speaker device: any browser open at `/speaker`, or the Android TV app, which also shows a party screen at `/tv`.
 
 ![Macrobeat on a phone](docs/screenshots/hero.png)
 
@@ -28,10 +28,8 @@ A LAN party jukebox. Guests join from their phones by scanning a QR code, search
 * **Made for a real party.** Phones that sleep stay in Who's here for 15 minutes, actions taken while reconnecting are retried instead of lost, and the queue survives a server restart.
 * **History.** What played, when and who added it.
 * **Self-filling library.** Everything played is kept and enriched with artwork and metadata, ready to browse and search.
-* **Paste a link.** YouTube playlists (up to 100 songs), YouTube, SoundCloud and Bandcamp links, and Spotify tracks.
+* **Paste a link.** YouTube playlists (up to 100 songs), YouTube, SoundCloud and Bandcamp links.
 * **Avatars.** Pick a preset avatar or draw your own.
-
-Spotify is optional and only used for search and artwork. Because it needs a Premium account on the app owner's side, a queued Spotify song plays the matching YouTube audio (cached after the first lookup) while still showing Spotify's title and art.
 
 ## Requirements
 
@@ -69,8 +67,6 @@ Set these in `.env` (see [.env.example](.env.example)).
 | `YTDLP_COOKIES_FROM_BROWSER` | empty | Read those cookies from a browser instead, for example `firefox` |
 | `FFMPEG_PATH` | (PATH) | Path to ffmpeg, for "Even out volume" |
 | `AUDIO_CACHE_MB` | `2048` | Max size of the downloaded audio cache |
-| `SPOTIFY_CLIENT_ID` | empty | Spotify app Client ID; enables Spotify search |
-| `SPOTIFY_CLIENT_SECRET` | empty | Spotify app Client Secret (no redirect URI or login needed) |
 | `PUBLIC_URL` | (auto LAN IP) | Full address shown in the QR code, overrides detection |
 | `PUBLIC_PORT` | `PORT` | Port guests reach the app on (5173 in dev) |
 | `PARTY_NAME` | `Macrobeat` | Party name shown in the app and advertised over mDNS |
@@ -80,8 +76,6 @@ Set these in `.env` (see [.env.example](.env.example)).
 | `DATA_DIR` | `./data` | Where the database, cache, host secret and yt-dlp live |
 | `DB_FILE` | `<DATA_DIR>/macrobeat.db` | SQLite file override (`:memory:` in tests) |
 | `DIST_DIR` | `./dist` | Built client to serve; lets a test server use its own build without touching `dist/` |
-
-Spotify: create an app at https://developer.spotify.com/dashboard and copy its Client ID and Secret.
 
 ## Host link
 

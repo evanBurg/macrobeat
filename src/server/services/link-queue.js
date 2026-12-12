@@ -1,13 +1,10 @@
-import { isHttpUrl, log } from "../utilities/util.js";
-import { matchToYouTube } from "./track-matcher.js";
-import { fetchInfo, fetchPlaylist } from "./ytdlp.js";
+import { isHttpUrl } from "../utilities/util.js";
+import { fetchPlaylist } from "./ytdlp.js";
 
 export const MAX_PLAYLIST_SONGS = 100;
-export const SPOTIFY_PLAYLIST_MESSAGE = `Spotify playlists can't be read without Spotify Premium. Paste a YouTube playlist instead.`;
 
 const YOUTUBE_HOST = /^(www\.|m\.|music\.)?youtube\.com$/;
 const AUTO_MIX = /^(RD|UU|LM|FL|WL)/;
-const SPOTIFY_PATH = /^\/(?:intl-[a-z-]+\/)?(track|playlist|album)\/([A-Za-z0-9]+)/;
 
 const parse = value => {
   try {
@@ -18,8 +15,7 @@ const parse = value => {
 };
 
 /**
- * What a pasted link is: `youtube-playlist` (with `listId`), `spotify-track`, `spotify-collection`
- * (playlist or album), `spotify-other`, `single` (anything else playable over http) or `invalid`.
+ * What a pasted link is: `youtube-playlist` (with `listId`), `single` (anything else playable over http) or `invalid`.
  */
 export const classifyUrl = value => {
   const url = parse(value);
@@ -27,12 +23,6 @@ export const classifyUrl = value => {
   const host = url.hostname.toLowerCase();
   const listId = url.searchParams.get(`list`);
   if (YOUTUBE_HOST.test(host) && listId && !AUTO_MIX.test(listId)) return { kind: `youtube-playlist`, listId, url: url.href };
-  if (host === `open.spotify.com`) {
-    const [, type] = url.pathname.match(SPOTIFY_PATH) ?? [];
-    if (type === `track`) return { kind: `spotify-track`, url: `https://open.spotify.com${url.pathname.replace(/^\/intl-[a-z-]+/, ``)}` };
-    return { kind: type ? `spotify-collection` : `spotify-other`, url: url.href };
-  }
-  if (host === `spotify.link` || host.endsWith(`.spotify.com`)) return { kind: `spotify-other`, url: url.href };
   return { kind: `single`, url: url.href };
 };
 
@@ -59,46 +49,11 @@ const playlistTrack = entry => ({
 
 const isPlayable = entry => entry?.id && entry.title && !/^\[(private|deleted) video\]$/i.test(entry.title);
 
-const fetchText = async url => {
-  const res = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { "User-Agent": `Macrobeat/2.0` } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res;
-};
-
-// The page's og:description reads "Artist · Album · Song · Year"; it is best effort
-const spotifyDetails = async url => {
-  try {
-    const html = await (await fetchText(url)).text();
-    const description = html.match(/<meta property="og:description" content="([^"]*)"/)?.[1] ?? ``;
-    const [artist, album] = description.split(` · `);
-    return { artist: artist?.trim() || ``, album: album?.trim() || `` };
-  } catch {
-    return { artist: ``, album: `` };
-  }
-};
-
-/** Resolves a Spotify track link through oEmbed and the YouTube matcher. Returns a track or null. */
-export const spotifyTrack = async (url, { match = matchToYouTube, info = fetchInfo } = {}) => {
-  const oembed = await (await fetchText(`https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`)).json();
-  const title = oembed.title?.trim();
-  if (!title) return null;
-  const { artist, album } = await spotifyDetails(url);
-  const id = await match({ Artist: artist, Name: title, Length: 0 });
-  if (!id) return null;
-  const track = { ID: id, Type: `youtube`, Name: title, Artist: artist || `Unknown`, Album: album || `Unknown`, Image: oembed.thumbnail_url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, Length: 0 };
-  try {
-    track.Length = Math.round((await info(`https://www.youtube.com/watch?v=${id}`)).duration || 0);
-  } catch (err) {
-    log(`couldn't read the length of the matched video: ${err.message}`);
-  }
-  return track;
-};
-
 /**
  * Turns a pasted link into what to queue: `{ tracks, playlist? }` or `{ message, type }` to tell the person.
  * The fetchers are injectable for tests.
  */
-export const linkToTracks = async (value, { playlistOf = fetchPlaylist, spotify = spotifyTrack } = {}) => {
+export const linkToTracks = async (value, { playlistOf = fetchPlaylist } = {}) => {
   const link = classifyUrl(value);
   switch (link.kind) {
     case `youtube-playlist`: {
@@ -107,14 +62,6 @@ export const linkToTracks = async (value, { playlistOf = fetchPlaylist, spotify 
       if (!tracks.length) return { message: `That playlist has no playable songs`, type: `error` };
       return { tracks, playlist: info.title || `the playlist` };
     }
-    case `spotify-track`: {
-      const track = await spotify(link.url);
-      return track ? { tracks: [track] } : { message: `Couldn't find that Spotify song on YouTube`, type: `error` };
-    }
-    case `spotify-collection`:
-      return { message: SPOTIFY_PLAYLIST_MESSAGE, type: `info` };
-    case `spotify-other`:
-      return { message: `Only Spotify song links work. Paste a YouTube playlist for lists of songs.`, type: `error` };
     case `single`:
       return { tracks: [urlTrack(link.url)] };
     default:

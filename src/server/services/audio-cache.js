@@ -10,7 +10,7 @@ const MAX_PARALLEL = 2;
 
 /**
  * Turns a track into a yt-dlp-downloadable URL. One resolver per track Type.
- * Spotify gets its resolver (a YouTube match) registered in server.js.
+ * Spotify and Deezer tracks get their resolver (a YouTube match) registered in server.js.
  */
 export const defaultResolvers = {
   youtube: track => `https://www.youtube.com/watch?v=${track.ID}`,

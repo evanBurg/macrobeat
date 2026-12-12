@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { classifyUrl, linkToTracks, urlTrack, SPOTIFY_PLAYLIST_MESSAGE, MAX_PLAYLIST_SONGS } from "./link-queue.js";
+import { classifyUrl, linkToTracks, urlTrack, MAX_PLAYLIST_SONGS } from "./link-queue.js";
 
 describe(`classifyUrl`, () => {
   it(`recognizes YouTube and YouTube Music playlists`, () => {
@@ -23,18 +23,6 @@ describe(`classifyUrl`, () => {
       `https://artist.bandcamp.com/track/song`,
       `https://example.com/audio.mp3`
     ].forEach(url => expect(classifyUrl(url).kind, url).toBe(`single`));
-  });
-
-  it(`recognizes Spotify tracks, playlists, albums and the rest`, () => {
-    expect(classifyUrl(`https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV?si=abc`)).toMatchObject({
-      kind: `spotify-track`,
-      url: `https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV`
-    });
-    expect(classifyUrl(`https://open.spotify.com/intl-de/track/0DiWol3AO6WpXZgp0goxAV`).url).toBe(`https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV`);
-    expect(classifyUrl(`https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M`).kind).toBe(`spotify-collection`);
-    expect(classifyUrl(`https://open.spotify.com/album/abc`).kind).toBe(`spotify-collection`);
-    expect(classifyUrl(`https://open.spotify.com/episode/abc`).kind).toBe(`spotify-other`);
-    expect(classifyUrl(`https://spotify.link/xyz`).kind).toBe(`spotify-other`);
   });
 
   it(`rejects anything that is not an http(s) link`, () => {
@@ -70,16 +58,6 @@ describe(`linkToTracks`, () => {
 
   it(`queues single links like a pasted url track`, async () => {
     expect(await linkToTracks(`https://soundcloud.com/a/b`)).toEqual({ tracks: [urlTrack(`https://soundcloud.com/a/b`)] });
-  });
-
-  it(`resolves a Spotify track and refuses Spotify playlists with a friendly message`, async () => {
-    const spotify = vi.fn(async url => ({ ID: `yt1`, Type: `youtube`, Name: `S`, url }));
-    const result = await linkToTracks(`https://open.spotify.com/track/abc`, { spotify });
-    expect(spotify).toHaveBeenCalledWith(`https://open.spotify.com/track/abc`);
-    expect(result.tracks[0].ID).toBe(`yt1`);
-    expect(await linkToTracks(`https://open.spotify.com/playlist/abc`)).toEqual({ message: SPOTIFY_PLAYLIST_MESSAGE, type: `info` });
-    expect(await linkToTracks(`https://open.spotify.com/album/abc`)).toMatchObject({ type: `info` });
-    expect(await linkToTracks(`https://open.spotify.com/track/abc`, { spotify: async () => null })).toMatchObject({ type: `error` });
   });
 
   it(`says so for things that are not links`, async () => {

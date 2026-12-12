@@ -94,9 +94,6 @@ stored. An unknown emoji gets an error toast. More than 6 per 10 s per user are 
 | Link | Result |
 | --- | --- |
 | YouTube / YouTube Music playlist (`list=`, not an `RD`, `UU`, `LM`, `FL` or `WL` mix) | Up to 100 songs via yt-dlp `--flat-playlist`, queued through the normal path; toast `info` `Added N songs from <title>` |
-| Spotify track | oEmbed title (and the page's artist and album) matched to a YouTube song |
-| Spotify playlist or album | toast `info` `Spotify playlists can't be read without Spotify Premium. Paste a YouTube playlist instead.` |
-| Other Spotify links | error toast |
 | Any other http(s) link (video, SoundCloud, Bandcamp, ...) | A `url` track, like the Search page's paste box |
 | Anything else | error toast |
 

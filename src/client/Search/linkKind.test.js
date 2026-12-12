@@ -22,12 +22,6 @@ describe("linkKind", () => {
   it("treats auto mixes as single videos", () => {
     expect(label("https://www.youtube.com/watch?v=abc&list=RDabc")).toBe("YouTube video");
   });
-  it("knows Spotify types", () => {
-    expect(label("https://open.spotify.com/track/abc?si=1")).toBe("Spotify track");
-    expect(label("https://open.spotify.com/playlist/abc")).toBe("Spotify playlist");
-    expect(label("https://open.spotify.com/album/abc")).toBe("Spotify album");
-    expect(label("https://open.spotify.com/artist/abc")).toBe("Spotify link");
-  });
   it("names SoundCloud, Bandcamp and the rest", () => {
     expect(label("https://soundcloud.com/a/b")).toBe("SoundCloud link");
     expect(label("https://artist.bandcamp.com/track/x")).toBe("Bandcamp link");
