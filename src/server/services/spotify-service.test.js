@@ -137,7 +137,6 @@ describe(`spotify service`, () => {
   it(`turns itself off for an hour when the app owner has no premium`, async () => {
     const reason = `Active premium subscription required for the owner of the app`;
     mockSpotify(() => json({ error: { status: 403, message: reason } }, 403));
-    expect(service.status()).toEqual({ on: true });
     await expect(service.search(`first`)).rejects.toThrow(reason);
     expect(service.status()).toEqual({ on: false, reason });
     const calls = fetchMock.mock.calls.length;
@@ -147,14 +146,29 @@ describe(`spotify service`, () => {
     expect(fetchMock.mock.calls).toHaveLength(calls);
     expect(console.log.mock.calls.filter(([, ...rest]) => rest.join(` `).includes(`artist image lookup failed`))).toHaveLength(0);
 
+    // Still off once the hour is up, until a call actually works again
     vi.setSystemTime(Date.now() + 3601 * 1000);
+    expect(service.status()).toEqual({ on: false, reason });
+  });
+
+  it(`stays off until a call works, then turns on`, async () => {
+    mockSpotify(url => json(trackBody(new URL(url).searchParams.get(`q`))));
+    expect(service.status()).toMatchObject({ on: false });
+    await service.probe();
     expect(service.status()).toEqual({ on: true });
+  });
+
+  it(`probes with a real call even when the search is cached`, async () => {
+    mockSpotify(url => json(trackBody(new URL(url).searchParams.get(`q`))));
+    await service.search(`spotify`);
+    await service.probe();
+    expect(apiCalls()).toHaveLength(2);
   });
 
   it(`treats other 403s as plain failures`, async () => {
     mockSpotify(() => json({ error: { message: `Forbidden` } }, 403));
     await expect(service.search(`first`)).rejects.toThrow(`403`);
-    expect(service.status()).toEqual({ on: true });
+    expect(service.status()).toMatchObject({ on: false, reason: expect.stringContaining(`Checking`) });
   });
 
   it(`explains when credentials are missing`, async () => {

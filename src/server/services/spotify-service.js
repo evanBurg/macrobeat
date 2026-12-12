@@ -7,6 +7,8 @@ const TOKEN_URL = `https://accounts.spotify.com/api/token`;
 const SEARCH_URL = `https://api.spotify.com/v1/search`;
 const MIN_QUERY_LENGTH = 3;
 const PREMIUM_COOLDOWN_S = 3600;
+const RETRY_PROBE_S = 300;
+const CHECKING = `Checking whether Spotify works.`;
 const NOT_CONFIGURED = `Not set up. The host can add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in .env.`;
 
 export const SpotifyCooldownError = CooldownError;
@@ -16,6 +18,10 @@ const gate = createRequestGate({ name: `spotify`, concurrency: 2 });
 let token = null;
 let tokenExpiry = 0;
 let tokenPromise = null;
+// Spotify only counts as on once a call has worked, so a lapsed cooldown never shows a source that fails
+let working = false;
+let lastProblem = null;
+let probeTimer = null;
 
 // Catalog only (client credentials). Enabled when both app credentials are set.
 const isLoggedIn = () => {
@@ -27,7 +33,8 @@ const isLoggedIn = () => {
 const status = () => {
   if (!isLoggedIn()) return { on: false, reason: NOT_CONFIGURED };
   const { reason } = gate.status();
-  return reason ? { on: false, reason } : { on: true };
+  if (reason) return { on: false, reason };
+  return working ? { on: true } : { on: false, reason: lastProblem ?? CHECKING };
 };
 
 const getToken = async () => {
@@ -61,7 +68,10 @@ const checkPremium = async res => {
   } catch {
     // not JSON, keep the text
   }
+  working = false;
+  lastProblem = reason;
   gate.cooldown(PREMIUM_COOLDOWN_S, reason);
+  scheduleProbe(PREMIUM_COOLDOWN_S + 5);
   log(`spotify is off for ${PREMIUM_COOLDOWN_S / 3600}h: ${reason}`);
   gate.check();
 };
@@ -74,6 +84,8 @@ const apiGet = async (url, retried = false) => {
   }
   if (res.status === 403) await checkPremium(res);
   if (!res.ok) throw new Error(`Spotify search failed: ${res.status}`);
+  working = true;
+  lastProblem = null;
   return res.json();
 };
 
@@ -131,7 +143,20 @@ const attemptFindArtistImage = async artist => {
   }
 };
 
-// One call at startup so the clients know early whether Spotify works
-const probe = () => (isLoggedIn() ? search(`spotify`).catch(() => {}) : Promise.resolve());
+// A real call (never the cache) at startup, and again after a failure, decides whether Spotify shows up
+const probe = async () => {
+  if (!isLoggedIn()) return;
+  try {
+    await request(`track`, `spotify`, 1);
+  } catch {
+    if (!working) scheduleProbe(lastProblem ? PREMIUM_COOLDOWN_S + 5 : RETRY_PROBE_S);
+  }
+};
+
+const scheduleProbe = seconds => {
+  clearTimeout(probeTimer);
+  probeTimer = setTimeout(probe, seconds * 1000);
+  probeTimer.unref?.();
+};
 
 export { search, isLoggedIn, status, probe, attemptFindArtistImage };
