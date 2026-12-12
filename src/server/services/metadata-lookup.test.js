@@ -34,6 +34,11 @@ describe(`lookupTrackFields`, () => {
     expect(deezer.findTracks).toHaveBeenCalledTimes(1);
   });
 
+  it(`fills in SoundCloud tracks too`, async () => {
+    deezer.findTracks.mockResolvedValue([found(`One More Time`, `Daft Punk`, `Discovery`, `http://dz/1000.jpg`)]);
+    expect(await lookupTrackFields({ ...video(`sc`), Type: `soundcloud` })).toMatchObject({ Album: `Discovery`, Image: `http://dz/1000.jpg` });
+  });
+
   it(`falls back to iTunes when Deezer has no match`, async () => {
     itunes.findTracks.mockResolvedValue([found(`One More Time`, `Daft Punk`, `Discovery`, `http://it/1000x1000bb.jpg`)]);
     const fields = await lookupTrackFields(video(`itunes`));

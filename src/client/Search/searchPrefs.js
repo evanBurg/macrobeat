@@ -1,6 +1,6 @@
 export const PLATFORMS = [
-  { label: "Music", value: "deezer", icon: "fas fa-music" },
   { label: "YT Music", value: "ytmusic", icon: "fas fa-compact-disc" },
+  { label: "Deezer", value: "deezer", icon: "fas fa-music" },
   { label: "YouTube", value: "youtube", icon: "fab fa-youtube" },
   { label: "SoundCloud", value: "soundcloud", icon: "fab fa-soundcloud" },
   { label: "Spotify", value: "spotify", icon: "fab fa-spotify" }

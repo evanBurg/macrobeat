@@ -3,7 +3,7 @@ import { log } from "../utilities/util.js";
 import { lookupLibraryFields, findArtistImage } from "./metadata-lookup.js";
 
 const seen = new Set();
-const LOOKUP_SOURCES = [`youtube`, `url`];
+const LOOKUP_SOURCES = [`youtube`, `url`, `soundcloud`];
 
 /** Runs after the song is saved. Looks are cache-first and each song is only tried once. */
 export const enrichSong = async (song, onChange) => {

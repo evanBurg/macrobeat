@@ -9,7 +9,8 @@ import * as spotifyservice from "./spotify-service.js";
 const MIN_TITLE = 0.85;
 const MIN_ARTIST = 0.6;
 const MAX_SECONDS_OFF = 20;
-const LOOKUP_TYPES = [`youtube`, `url`];
+// SoundCloud uploads often have no album and an uploader for an artist, like YouTube videos
+const LOOKUP_TYPES = [`youtube`, `url`, `soundcloud`];
 
 const simplify = text =>
   String(text ?? ``)
