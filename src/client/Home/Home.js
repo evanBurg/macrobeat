@@ -1,7 +1,7 @@
 import React, { Component } from "react";
 import { Page } from "../Components/Page";
 import { AppContext } from "../AppContext";
-import Hero from "./Hero";
+import Idle from "./Idle";
 import UpNext from "./UpNext";
 import Presence from "./Presence";
 import Bubbles from "../Status/Bubbles";
@@ -77,7 +77,7 @@ class Home extends Component {
       <Page heading="Home">
         <Bubbles />
         <div className="hm">
-          <Hero onOpen={this.props.toggleNowPlaying} onSearch={this.props.goToSearch} />
+          <Idle onSearch={this.props.goToSearch} />
           <UpNext />
           <Presence contributors={data.topContributors} />
           <Shelf title="Recently played" loading={loading} empty="Nothing has played yet.">

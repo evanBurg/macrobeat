@@ -1,26 +1,28 @@
 import { IoMusicalNotes } from "react-icons/io5";
 import React from "react";
 import { AnimatePresence, motion } from "motion/react";
+import BlurCanvas from "./BlurCanvas";
 import "./stage.css";
 
 // The new picture fades in over the old one, which stays solid until it is covered (the 0.999 only keeps it mounted that long). Fading both would dip to the dark base halfway.
-export const Backdrop = ({ image }) => (
+export const Backdrop = React.memo(({ image }) => (
   <div className="st-bg">
     <AnimatePresence initial={false}>
       {image && (
         <motion.div
           key={image}
           className="st-bg-img"
-          style={{ backgroundImage: `url("${image}")` }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0.999 }}
           transition={{ duration: 0.9 }}
-        />
+        >
+          <BlurCanvas image={image} />
+        </motion.div>
       )}
     </AnimatePresence>
   </div>
-);
+));
 
 const Cover = ({ image }) => {
   const [failed, setFailed] = React.useState(null);
@@ -52,7 +54,7 @@ const Cover = ({ image }) => {
 };
 
 // Rounded cover with a vinyl record peeking out from behind it
-export const Stage = ({ image, spinning }) => (
+export const Stage = React.memo(({ image, spinning }) => (
   <div className={`st-stage ${spinning ? "st-spinning" : ""}`}>
     <div className="st-vinyl">
       <div className="st-vinyl-disc">
@@ -68,4 +70,4 @@ export const Stage = ({ image, spinning }) => (
     </div>
     <Cover image={image} />
   </div>
-);
+));

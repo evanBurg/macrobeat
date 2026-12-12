@@ -7,6 +7,9 @@ import { Header } from "../Components/WrapperComponents";
 import SongRow from "./SongRow";
 import SelectionScope from "./SelectionScope";
 import CollectionActions from "./CollectionActions";
+import MoreFromAlbum from "./MoreFromAlbum";
+import BlurCanvas from "./BlurCanvas";
+import { hasRealAlbum } from "./albumMore";
 import { albumLine } from "./songText";
 import { formatDuration, formatLength, plural, totalSeconds } from "../Library/libraryTools";
 import { ScrollLock, overlay } from "./motion";
@@ -90,7 +93,7 @@ class CollectionView extends Component {
               {...overlay().panel}
             >
               <ScrollLock />
-              <div className="cv-bg" style={{ backgroundImage: `url("${image}")` }} />
+              <div className="cv-bg">{image && <BlurCanvas image={image} blur={3} tint="saturate(1.4) brightness(0.5)" />}</div>
               <div className="cv-scroll">
                 <div className="cv-bar">
                   <button type="button" className="cv-btn" aria-label="Back" onClick={close}>
@@ -100,6 +103,7 @@ class CollectionView extends Component {
                     <IoEllipsisHorizontal />
                   </button>
                 </div>
+                <SelectionScope id="collection" songs={item.Songs}>
                 <div className="cv-hero">
                   <div
                     className={`cv-cover ${type === "artist" ? "cv-round" : ""}`}
@@ -114,10 +118,9 @@ class CollectionView extends Component {
                     <Header className="cv-name">{item.Name}</Header>
                     {sub && <div className="cv-sub">{sub}</div>}
                     <div className="cv-stats">{statsLine(item, type)}</div>
-                    <CollectionActions songs={item.Songs} queue={context.Queue} notify={context.notify} onPlaylist={songs => context.openAddToPlaylist(songs)} />
+                    <CollectionActions songs={item.Songs} queue={context.Queue} notify={context.notify} />
                   </div>
                 </div>
-                <SelectionScope id="collection" songs={item.Songs}>
                 <div className="cv-songs">
                   {item.Songs.length === 0 && (
                     <div className="cv-empty"><IoMusicalNotes /> No songs left here</div>
@@ -126,6 +129,7 @@ class CollectionView extends Component {
                     <SongRow key={index} song={song} type="song" number={type === "album" ? index + 1 : undefined} subtitle={rowSubtitle(song, type)} />
                   ))}
                 </div>
+                {type === "album" && hasRealAlbum(item) && <MoreFromAlbum album={item} />}
                 </SelectionScope>
               </div>
               <input

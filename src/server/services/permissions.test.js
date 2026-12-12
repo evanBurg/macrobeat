@@ -26,7 +26,7 @@ describe(`authorize`, () => {
       expect(authorize(event, guest).ok).toBe(true);
     });
     expect(byAccess(`member`)).toEqual(
-      expect.arrayContaining([`queue`, `queueMultiple`, `playNext`, `playNextMultiple`, `playpause`, `removeFromQueue`, `reorder`])
+      expect.arrayContaining([`queue`, `queueMultiple`, `addToLibraryMultiple`, `playNext`, `playNextMultiple`, `playpause`, `removeFromQueue`, `reorder`])
     );
   });
 
