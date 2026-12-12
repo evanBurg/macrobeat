@@ -8,13 +8,16 @@ const SETTLE_MS = 160;
 // The seek bar and volume only take sideways drags, so up and down swipes on them still pull
 const OWN_GESTURE = ".np-grab, .ly, input:not(.vol-range)";
 
-// The Now Playing scroller: pulling past the bottom rubber-bands the content and opens the queue on release
-const PullToQueue = ({ onOpen, children }) => {
+// The Now Playing scroller: pulling past the bottom rubber-bands the content and opens the queue on release,
+// and a swipe down anywhere hands over to the sheet's drag to close
+const PullToQueue = ({ onOpen, onDragDown, children }) => {
   const scroller = useRef(null);
   const inner = useRef(null);
   const hint = useRef(null);
   const open = useRef(onOpen);
   open.current = onOpen;
+  const dragDown = useRef(onDragDown);
+  dragDown.current = onDragDown;
 
   useEffect(() => {
     const el = scroller.current;
@@ -22,6 +25,8 @@ const PullToQueue = ({ onOpen, children }) => {
     let startX = 0;
     let startY = 0;
     let axis = null;
+    let down = null;
+    let closing = false;
     let armed = false;
     let pull = 0;
     let wheelOn = false;
@@ -47,13 +52,24 @@ const PullToQueue = ({ onOpen, children }) => {
       if (fire) open.current();
     };
 
+    // Only touch swipes hand over to the sheet
+    const onPointerDown = e => {
+      down = e.pointerType === "touch" ? e : null;
+    };
+
     const onTouchStart = e => {
-      armed = e.touches.length === 1 && atBottom(el) && !e.target.closest(OWN_GESTURE);
+      closing = false;
+      armed = e.touches.length === 1 && !e.target.closest(OWN_GESTURE);
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       axis = null;
     };
     const onTouchMove = e => {
+      // The browser must not take over the touch while the sheet follows the finger
+      if (closing) {
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
       if (!armed) return;
       const dy = startY - e.touches[0].clientY;
       if (!axis) {
@@ -63,7 +79,17 @@ const PullToQueue = ({ onOpen, children }) => {
           armed = false;
           return;
         }
+        if (dy < 0 && down && dragDown.current) {
+          armed = false;
+          closing = true;
+          if (e.cancelable) e.preventDefault();
+          // Start from where the finger is now, so the sheet picks up without jumping
+          const touch = e.touches[0];
+          dragDown.current(new PointerEvent(`pointerdown`, { pointerId: down.pointerId, pointerType: `touch`, isPrimary: true, clientX: touch.clientX, clientY: touch.clientY, screenX: touch.screenX, screenY: touch.screenY }));
+          return;
+        }
       }
+      if (!atBottom(el)) return;
       if (dy <= 0 && pull <= 0) return;
       if (e.cancelable) e.preventDefault();
       show(Math.max(dy, 0));
@@ -91,6 +117,7 @@ const PullToQueue = ({ onOpen, children }) => {
       }, SETTLE_MS);
     };
 
+    el.addEventListener("pointerdown", onPointerDown, { passive: true });
     el.addEventListener("touchstart", onTouchStart, { passive: true });
     el.addEventListener("touchmove", onTouchMove, { passive: false });
     el.addEventListener("touchend", onTouchEnd);
@@ -98,6 +125,7 @@ const PullToQueue = ({ onOpen, children }) => {
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       clearTimeout(timer);
+      el.removeEventListener("pointerdown", onPointerDown);
       el.removeEventListener("touchstart", onTouchStart);
       el.removeEventListener("touchmove", onTouchMove);
       el.removeEventListener("touchend", onTouchEnd);

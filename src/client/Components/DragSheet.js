@@ -5,6 +5,7 @@ const DISTANCE = 120;
 const VELOCITY = 600;
 
 // A sheet that drags down to dismiss. Only the zones that call `start` begin a drag, so inner lists and sliders keep scrolling.
+// `start` also takes a pointerdown that already moved, for a swipe handed over once it's clearly heading down.
 const DragSheet = ({ onDismiss, children, ...props }) => {
   const controls = useDragControls();
 

@@ -247,7 +247,7 @@ class NowPlaying extends Component {
                   <ScrollLock />
                   <Backdrop image={song ? song.Image : ""} />
                   <FloatingReactions socket={context.socket} variant="phone" />
-                  <PullToQueue onOpen={context.openQueue}>
+                  <PullToQueue onOpen={context.openQueue} onDragDown={start}>
                     <div className="np-header np-grab" onPointerDown={start}>
                       <button type="button" className="np-icon-btn" aria-label="Close" onClick={this.props.toggleNowPlaying}>
                         <IoChevronDown />
