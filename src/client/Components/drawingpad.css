@@ -1,0 +1,26 @@
+.dv { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; overflow: hidden; }
+
+.dp { position: relative; display: flex; flex-direction: column; gap: var(--space-3); width: 100%; }
+.dp-surface { position: relative; width: 100%; aspect-ratio: 2 / 1; border-radius: var(--radius-m); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.dp-lined { background: repeating-linear-gradient(180deg, transparent 0, transparent calc(12.5% - 1px), rgba(var(--accent-rgb), 0.22) calc(12.5% - 1px), rgba(var(--accent-rgb), 0.22) 12.5%), var(--surface-1); }
+.dp-erasing { cursor: cell; }
+.dp-surface .dv { position: absolute; inset: 0; height: 100%; pointer-events: none; }
+
+.dp-palette { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.dp-swatch { width: 100%; height: 44px; min-width: 0; border: 0; border-radius: var(--radius-s); padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.dp-swatch.dp-on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.dp-tool { min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-s); background: var(--fill-2); color: var(--text); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.dp-tool.dp-on { background: var(--accent); color: var(--on-accent); }
+
+.dp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.dp-sizes, .dp-actions { display: flex; gap: var(--space-1); }
+.dp-actions { margin-left: auto; }
+.dp-size, .dp-icon { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-s); padding: 0; background: var(--fill-1); color: var(--text-2); font-size: 20px; cursor: pointer; }
+.dp-size i { display: block; background: var(--text-2); border-radius: 1px; }
+.dp-on.dp-size, .dp-on.dp-icon { background: var(--fill-3); color: var(--accent); }
+.dp-on.dp-size i { background: var(--accent); }
+.dp-icon:disabled { opacity: 0.35; cursor: default; }
+.dp-count { position: absolute; top: 6px; right: 8px; padding: 1px 5px; border-radius: var(--radius-s); background: rgba(11, 13, 20, 0.6); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-3); pointer-events: none; }
+.dp-near { color: var(--warm); }
+.dp-full { color: var(--danger); }
+.dp-limit { font-size: var(--fs-sm); font-weight: 600; color: var(--danger); }

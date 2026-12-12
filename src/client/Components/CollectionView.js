@@ -1,0 +1,146 @@
+import { IoChevronBack, IoEllipsisHorizontal, IoMusicalNotes } from "react-icons/io5";
+import React, { Component } from "react";
+import { AppContext } from "../AppContext";
+import Loader from "./Loader";
+import { motion } from "motion/react";
+import { Header } from "../Components/WrapperComponents";
+import SongRow from "./SongRow";
+import SelectionScope from "./SelectionScope";
+import CollectionActions from "./CollectionActions";
+import { albumLine } from "./songText";
+import { formatDuration, formatLength, plural, totalSeconds } from "../Library/libraryTools";
+import { ScrollLock, overlay } from "./motion";
+import "./collection.css";
+
+const statsLine = (item, type) => {
+  const songs = item.Songs;
+  const albums = type === "artist" ? Object.keys(item.Albums).filter(name => name.toLowerCase() !== "unknown").length : 0;
+  return [plural(songs.length, "song"), albums > 0 && plural(albums, "album"), formatDuration(totalSeconds(songs))].filter(Boolean).join(" · ");
+};
+
+const rowSubtitle = (song, type) => (type === "album" ? formatLength(song.Length) : [albumLine(song), formatLength(song.Length)].filter(Boolean).join(" · "));
+
+class CollectionView extends Component {
+  constructor(props) {
+    super(props);
+
+    this.state = {
+      image: null
+    };
+  }
+
+  base64encode(file) {
+    return new Promise((res, rej) => {
+      var reader = new FileReader();
+      reader.onloadend = function() {
+        res(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  attachFileInput = () => {
+    if (!this.state.eventListenerAdded) {
+      this.fileInput = document.getElementById("image-input");
+      const reactThis = this;
+      const { type, item, setImage } = this.props;
+      if (this.fileInput) {
+        this.setState({ eventListenerAdded: true });
+        this.fileInput.addEventListener("change", async function() {
+          if (this.files && this.files[0]) {
+            const base64 = await reactThis.base64encode(this.files[0]);
+            reactThis.setState({
+              image: base64
+            });
+
+            setImage(type, item.Name, base64);
+          }
+        });
+        this.forceUpdate();
+      }
+    }
+  };
+
+  componentDidMount() {
+    this.attachFileInput();
+  }
+
+  componentDidUpdate() {
+    this.attachFileInput();
+  }
+
+  render() {
+    let { item, type, open, close } = this.props;
+
+    if (!open) {
+      return <React.Fragment />;
+    }
+
+    const image = this.state.image || item.Image;
+    const sub = type === "album" ? item.Artist : "";
+
+    return (
+      <AppContext.Consumer>
+        {context =>
+          context.loading ? (
+            <div className="cv"><Loader /></div>
+          ) : (
+            <motion.div
+              className="cv"
+              {...overlay().panel}
+            >
+              <ScrollLock />
+              <div className="cv-bg" style={{ backgroundImage: `url("${image}")` }} />
+              <div className="cv-scroll">
+                <div className="cv-bar">
+                  <button type="button" className="cv-btn" aria-label="Back" onClick={close}>
+                    <IoChevronBack />
+                  </button>
+                  <button type="button" className="cv-btn" aria-label="More" onClick={() => context.openContextMenu(item, type)}>
+                    <IoEllipsisHorizontal />
+                  </button>
+                </div>
+                <div className="cv-hero">
+                  <div
+                    className={`cv-cover ${type === "artist" ? "cv-round" : ""}`}
+                    role="button"
+                    aria-label="Change picture"
+                    onClick={this.fileInput ? () => this.fileInput.click() : undefined}
+                    style={{ backgroundImage: `url("${image}")` }}
+                    key={image}
+                  />
+                  <div className="cv-meta">
+                    <div className="cv-kind">{type === "artist" ? "Artist" : "Album"}</div>
+                    <Header className="cv-name">{item.Name}</Header>
+                    {sub && <div className="cv-sub">{sub}</div>}
+                    <div className="cv-stats">{statsLine(item, type)}</div>
+                    <CollectionActions songs={item.Songs} queue={context.Queue} notify={context.notify} onPlaylist={songs => context.openAddToPlaylist(songs)} />
+                  </div>
+                </div>
+                <SelectionScope id="collection" songs={item.Songs}>
+                <div className="cv-songs">
+                  {item.Songs.length === 0 && (
+                    <div className="cv-empty"><IoMusicalNotes /> No songs left here</div>
+                  )}
+                  {item.Songs.map((song, index) => (
+                    <SongRow key={index} song={song} type="song" number={type === "album" ? index + 1 : undefined} subtitle={rowSubtitle(song, type)} />
+                  ))}
+                </div>
+                </SelectionScope>
+              </div>
+              <input
+                id="image-input"
+                type="file"
+                accept="image/*"
+                hidden
+              />
+            </motion.div>
+          )
+        }
+      </AppContext.Consumer>
+    );
+  }
+}
+
+export { CollectionView };
+export default CollectionView;

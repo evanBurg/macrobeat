@@ -1,0 +1,13 @@
+{
+  "credit": { "name": "Blobmoji", "author": "C1710, based on Google Noto Emoji", "license": "Apache-2.0", "source": "https://github.com/C1710/blobmoji" },
+  "emoji": {
+    "🔥": "/img/emoji/1f525.svg",
+    "❤️": "/img/emoji/2764.svg",
+    "😂": "/img/emoji/1f602.svg",
+    "👏": "/img/emoji/1f44f.svg",
+    "🙌": "/img/emoji/1f64c.svg",
+    "🎉": "/img/emoji/1f389.svg",
+    "💃": "/img/emoji/1f483.svg",
+    "🤯": "/img/emoji/1f92f.svg"
+  }
+}

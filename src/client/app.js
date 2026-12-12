@@ -1,0 +1,1259 @@
+import { IoAddCircleOutline, IoClose, IoDisc, IoListCircle, IoList, IoMic, IoMusicalNote, IoPlay, IoRemoveCircleOutline, IoShareSocial, IoSparkles } from "react-icons/io5";
+import React, { Component } from "react";
+import { createRoot } from "react-dom/client";
+import Speaker from "./Speaker/Speaker";
+import { SpeakerClient } from "./Speaker/SpeakerClient";
+import "./theme.css";
+import "./Components/ui.css";
+import { AppContext } from "./AppContext";
+import { createSilentAudioUrl } from "./silence";
+import Dexie from 'dexie';
+import { shareLink, shareTrack } from "./Components/shareLink";
+import TabBar from "./Components/TabBar";
+import MiniPlayer from "./Components/MiniPlayer";
+import SelectionBar from "./Components/SelectionBar";
+import { NONE as NO_SELECTION, selectAllEntries, toggleEntry } from "./Components/selection";
+import { applyAccent, getAccent } from "./Components/accent";
+import io from "socket.io-client";
+import { installOutbox, verifySocket, LONG_HIDDEN_MS, GIVE_UP_MESSAGE } from "./outbox";
+
+import Home from "./Home/Home";
+import NowPlaying from "./NowPlaying/NowPlaying";
+
+import Library from "./View Models/Library";
+import Queue from "./View Models/Queue";
+import LibraryScreen from "./Library/Library";
+import History from "./History/History";
+import Search from "./Search/Search";
+import NewUser from "./NewUser/NewUser";
+
+import { AnimatePresence, motion } from "motion/react";
+import ContextMenu from "./Components/ContextMenu";
+import CollectionView from "./Components/CollectionView";
+import People from "./People/People";
+import PartySettings from "./Settings/PartySettings";
+import Removed from "./People/Removed";
+import { canEditSong, isHostRole } from "./Components/permissions";
+import PlayingQueue from "./NowPlaying/PlayingQueueDragnDrop";
+import ScrollToTop from "./Components/ScrollToTop";
+import Settings from "./Settings/Settings";
+import JoinQr from "./Party/JoinQr";
+import HostClaim from "./Party/HostClaim";
+import Chat from "./Chat/Chat";
+import ProfileSheet from "./Status/ProfileSheet";
+import PokeToast from "./Status/PokeToast";
+import AddToPlaylist from "./Playlists/AddToPlaylist";
+import keepFocusVisible from "./Components/keepFocusVisible";
+import { byUser, withoutExpired } from "./Status/statusTools";
+import { DEFAULT_SETTINGS } from "./Party/partyTools";
+import { loadMediaControls, mediaControlsSupported, saveMediaControls } from "./mediaControls";
+
+const CHAT_TAB = 3;
+const MEDIA_SEEKS = ["seekto", "seekforward", "seekbackward"];
+const SEEK_STEP = 10;
+
+//"./View Models/YouTubeSearch.json"
+
+//const Results = require("./View Models/YouTubeSearch.json");
+
+const uuidv4 = () => {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+    var r = (Math.random() * 16) | 0,
+      v = c == "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+};
+
+const variants = {
+  hidden: {
+    opacity: 0
+  },
+  visible: {
+    opacity: 1
+  },
+  exit: {
+    opacity: 0
+  }
+};
+
+const AnimateTabChange = props => (
+  <motion.div
+    onAnimationStart={props.animating}
+    variants={variants}
+    initial="hidden"
+    animate="visible"
+    exit="exit"
+    transition={{
+      duration: 0.2
+    }}
+  >
+    {props.children}
+  </motion.div>
+);
+
+class App extends Component {
+  constructor(props) {
+    super(props);
+
+    window.db = new Dexie("macrobeat");
+    window.db.version(1).stores({
+      user: "ID"
+    });
+
+    this.state = {
+      tab: 0,
+      User: {
+        user: undefined,
+        avatarVersion: undefined
+      },
+      sources: { deezer: true, spotify: { on: false } },
+      Queue: null,
+      Library: null,
+      loading: false,
+      animating: false,
+      nowPlayingOpen: false,
+      contextOpen: false,
+      contextItems: [],
+      selection: NO_SELECTION,
+      collectionOpen: false,
+      collectionItem: null,
+      collectionType: "",
+      queueOpen: false,
+      showScrollToTop: false,
+      playing: false,
+      socket: io({ autoConnect: false }),
+      firstLoginOpen: false,
+      mediaControls: loadMediaControls(),
+      settingsOpen: false,
+      users: [],
+      speakers: [],
+      peopleOpen: false,
+      partyOpen: false,
+      joinQrOpen: false,
+      userID: null,
+      kicked: false,
+      status: "idle",
+      positionMs: 0,
+      positionReceivedAt: performance.now(),
+      currentDuration: 0,
+      repeatState: false,
+      volume: 100,
+      statuses: {},
+      known: {},
+      chatUnread: 0,
+      whisperTo: null,
+      profileId: null,
+      pickerTracks: null,
+      pickerTitle: undefined,
+      poke: null,
+      wiggleId: null,
+      claim: null,
+      settings: DEFAULT_SETTINGS,
+      capabilities: { loudness: false },
+      skipVotes: null,
+      similarRequest: null
+    };
+  }
+
+  getData = async () => {
+    this.setState({ loading: true });
+
+    //Replace with actual fetch
+    // setTimeout(() => {
+    //   const library = new Library([], []);
+    //   this.setState({
+    //     Library: library,
+    //     User: {
+    //       user: "Burgy",
+    //       img: "https://i.imgur.com/nKuE1ep.jpg"
+    //     },
+    //     Queue: new Queue(library.Songs, 0, this.state.socket)
+    //   });
+
+    //   this.setState({ loading: false });
+    // }, 2000);
+  };
+
+  accentImage = null;
+
+  // Every screen follows the artwork of whatever is playing
+  syncAccent = () => {
+    const song = this.state.Queue && this.state.Queue.CurrentSong;
+    const image = song ? song.Image : "";
+    if (image === this.accentImage) return;
+    this.accentImage = image;
+    getAccent(image).then(accent => this.accentImage === image && applyAccent(accent));
+  };
+
+  componentDidUpdate(prevProps, prevState) {
+    this.syncAccent();
+    this.dropStaleSelection(prevState);
+
+    if (prevState.contextOpen !== this.state.contextOpen || prevState.nowPlayingOpen !== this.state.nowPlayingOpen) {
+      if (this.state.contextOpen || this.state.nowPlayingOpen) {
+        document.body.style.overflow = "hidden";
+      } else {
+        document.body.style.overflow = "unset";
+      }
+    }
+  }
+
+  htmlNode = null;
+
+  componentDidMount = async () => {
+    this.getData();
+    this.htmlNode = document.querySelectorAll("html")[0];
+    this.htmlNode.addEventListener("wheel", this.scrollEvent, {
+      capture: false,
+      passive: true
+    });
+    window.addEventListener("scroll", this.scrollEvent, { passive: true });
+    window.addEventListener("keydown", this.escapeSelection);
+
+    let userID = await window.db.user.toArray();
+
+    if (!userID || userID.length < 1) {
+      userID = uuidv4();
+      window.db.user.put({ ID: userID });
+    } else {
+      userID = userID.reduce((acc, row) => row).ID;
+    }
+
+    //Attempt login; the id also rides on every connect so the server knows who this is before any other event
+    this.setState({ userID });
+    this.state.socket.auth = { id: userID };
+    // Actions wait for a live, identified socket and are retried, so none vanish on a flaky reconnect
+    this.outbox = installOutbox({
+      socket: this.state.socket,
+      makeId: uuidv4,
+      isIdentified: () => this.identified,
+      onGiveUp: () => this.showToast({ message: GIVE_UP_MESSAGE })
+    });
+
+    //Set up event listeners
+    this.state.socket.on("queue:state", this.queueState);
+    this.state.socket.on("presence", this.presence);
+    this.state.socket.on("playback", this.playback);
+    this.state.socket.on("init", this.handleLogIn);
+    this.state.socket.on("reloadLibrary", this.reloadLibrary);
+    this.state.socket.on("kicked", this.attemptKick);
+    // Removed by a host: start over at the welcome screen as someone new
+    this.state.socket.on("user:removed", () => window.location.reload());
+    this.state.socket.on("toast", this.showToast);
+    this.state.socket.on("status:changed", this.statusChanged);
+    this.state.socket.on("chat:message", this.chatMessage);
+    this.state.socket.on("poked", this.poked);
+    this.state.socket.on("host:claimed", this.hostClaimed);
+    this.state.socket.on("host:claimFailed", this.hostClaimFailed);
+    this.state.socket.on("settings:changed", this.settingsChanged);
+    this.state.socket.on("skip:votes", this.skipVotesChanged);
+    this.pruneTimer = setInterval(() => this.setState(({ statuses }) => { const live = withoutExpired(statuses); return live === statuses ? null : { statuses: live }; }), 30000);
+    // The reply to init logs in, on the first connect and after every reconnect
+    this.state.socket.on("connect", () => this.state.socket.emit("init", { id: userID }));
+    this.state.socket.on("disconnect", () => (this.identified = false));
+    this.state.socket.connect();
+    // Coming back to the page shouldn't wait out socket.io's reconnect backoff
+    window.addEventListener("online", this.reconnectNow);
+    window.addEventListener("pageshow", this.reconnectNow);
+    document.addEventListener("visibilitychange", this.reconnectIfVisible);
+  };
+
+  componentWillUnmount() {
+    window.removeEventListener("keydown", this.escapeSelection);
+    window.removeEventListener("online", this.reconnectNow);
+    window.removeEventListener("pageshow", this.reconnectNow);
+    document.removeEventListener("visibilitychange", this.reconnectIfVisible);
+  }
+
+  reconnectNow = () => {
+    if (!this.state.socket.connected) this.state.socket.connect();
+  };
+
+  identified = false;
+  hiddenAt = 0;
+
+  reconnectIfVisible = () => {
+    if (document.visibilityState === "hidden") return (this.hiddenAt = Date.now());
+    this.reconnectNow();
+    // The socket can claim to be connected after a long sleep; make it prove it
+    if (this.hiddenAt && Date.now() - this.hiddenAt > LONG_HIDDEN_MS) verifySocket({ socket: this.state.socket });
+    this.hiddenAt = 0;
+  };
+
+  attemptKick = ({ userKicked }) => {
+    if (userKicked === this.state.userID) this.setState({ kicked: true });
+  };
+
+  reloadLibrary = songs => {
+    const library = new Library(songs, []);
+    this.setState({ Library: library });
+  };
+
+  handleLogIn = data => {
+    this.identified = !!data.loggedIn;
+    if (!data.loggedIn) {
+      this.setState({ firstLoginOpen: true });
+    } else {
+      this.outbox.flush();
+      this.setState({
+        User: data.User,
+        firstLoginOpen: false,
+        Library: data.hasOwnProperty("library")
+          ? new Library(data.library, [])
+          : this.state.Library,
+        loading: false,
+        sources: data.sources || this.state.sources,
+        ...(data.settings ? { settings: { ...DEFAULT_SETTINGS, ...data.settings } } : {}),
+        ...(data.capabilities ? { capabilities: data.capabilities } : {})
+      });
+      this.loadSocial();
+      this.claimHost();
+    }
+  };
+
+  loadSocial = async () => {
+    try {
+      const [statuses, unread] = await Promise.all([
+        fetch("/api/statuses").then(r => (r.ok ? r.json() : [])),
+        fetch("/api/chat/unread", { headers: { "x-macrobeat-user": this.state.userID } }).then(r => (r.ok ? r.json() : { unread: 0 }))
+      ]);
+      this.setState({ statuses: byUser(statuses), chatUnread: this.state.tab === CHAT_TAB ? 0 : unread.unread });
+    } catch {
+      // Statuses and the badge are nice to have; the next event fills them in
+    }
+  };
+
+  statusChanged = ({ userId, status }) =>
+    this.setState(({ statuses }) => {
+      const next = { ...statuses };
+      if (status) next[userId] = status;
+      else delete next[userId];
+      return { statuses: next };
+    });
+
+  chatMessage = message => {
+    if (message.from === this.state.userID || (this.state.tab === CHAT_TAB && !document.hidden)) return;
+    this.setState(({ chatUnread }) => ({ chatUnread: chatUnread + 1 }));
+  };
+
+  poked = ({ from }) => {
+    clearTimeout(this.wiggleTimer);
+    this.setState({ poke: { from, key: Date.now() }, wiggleId: from });
+    this.wiggleTimer = setTimeout(() => this.setState({ wiggleId: null }), 1800);
+  };
+
+  pokeBack = () => {
+    const { poke } = this.state;
+    if (poke) this.state.socket.emit("poke", { userId: poke.from });
+    this.setState({ poke: null });
+  };
+
+  // Opening /host/<secret> claims host once this person is signed in
+  claimHost = () => {
+    const { hostSecret } = this.props;
+    if (!hostSecret || this.claimSent) return;
+    this.claimSent = true;
+    this.state.socket.emit("host:claim", { secret: hostSecret });
+  };
+
+  lastError = { message: "", at: 0 };
+
+  settingsChanged = ({ settings }) => {
+    this.pendingSettings = {};
+    this.setState({ settings: { ...DEFAULT_SETTINGS, ...settings } });
+  };
+
+  skipVotesChanged = skipVotes => this.setState({ skipVotes });
+
+  pendingSettings = {};
+
+  // Applies at once; an error toast right after puts the old value back
+  setSetting = (key, value) => {
+    const prev = this.pendingSettings[key] ? this.pendingSettings[key].prev : this.state.settings[key];
+    this.pendingSettings[key] = { prev, at: Date.now() };
+    this.setState(({ settings }) => ({ settings: { ...settings, [key]: value } }));
+    this.state.socket.emit("settings:update", { key, value });
+  };
+
+  rollBackSettings = () => {
+    const stale = Object.entries(this.pendingSettings).filter(([, { at }]) => Date.now() - at < 2500);
+    if (stale.length === 0) return;
+    stale.forEach(([key]) => delete this.pendingSettings[key]);
+    this.setState(({ settings }) => ({ settings: { ...settings, ...Object.fromEntries(stale.map(([key, { prev }]) => [key, prev])) } }));
+  };
+
+  finishClaim = result => {
+    window.history.replaceState(null, "", "/");
+    this.setState({ claim: result });
+  };
+
+  hostClaimed = () => this.finishClaim({ ok: true });
+
+  hostClaimFailed = payload => {
+    const toast = Date.now() - this.lastError.at < 1500 ? this.lastError.message : "";
+    const message = (payload && payload.message) || toast;
+    this.finishClaim({ ok: false, message: /too|fast|moment|limit|again|wait/i.test(message) ? message : "That host link isn't valid" });
+  };
+
+  dismissClaim = () => {
+    window.history.replaceState(null, "", "/");
+    this.setState({ claim: null });
+  };
+
+  rememberUsers = users =>
+    this.setState(({ known }) => ({ known: { ...known, ...Object.fromEntries((users || []).map(u => [u.id, u])) } }));
+
+  userById = id => {
+    const { users, known, userID, User } = this.state;
+    if (id === userID && User) return { id, name: User.user, avatarVersion: User.avatarVersion, role: User.role };
+    return users.find(u => u.id === id) || known[id] || null;
+  };
+
+  openProfile = profileId => this.setState({ profileId });
+
+  openWhisper = id => this.setState({ whisperTo: id, profileId: null, tab: CHAT_TAB });
+
+  openAddToPlaylist = (tracks, title) => this.setState({ pickerTracks: tracks, pickerTitle: title, contextOpen: false });
+
+  scrollEvent = e => {
+    const show = this.htmlNode.scrollTop > 50;
+    if (show !== this.state.showScrollToTop) this.setState({ showScrollToTop: show });
+  };
+
+  scrollToTop = () => {
+    this.setState({ showScrollToTop: false });
+    this.htmlNode.scrollTo(0, 0);
+  };
+
+  toggleSelected = (song, scope) => this.setState(({ selection }) => ({ selection: toggleEntry(selection, song, scope) }));
+
+  selectAllSelected = () => this.setState(({ selection }) => ({ selection: selectAllEntries(selection) }));
+
+  clearSelection = () => this.state.selection.entries.length > 0 && this.setState({ selection: NO_SELECTION });
+
+  escapeSelection = e => e.key === "Escape" && this.clearSelection();
+
+  // Picking belongs to one tab and one overlay, so changing either ends it
+  dropStaleSelection = prev => {
+    const s = this.state;
+    const moved = prev.tab !== s.tab || ["nowPlayingOpen", "contextOpen", "collectionOpen", "queueOpen", "peopleOpen", "partyOpen", "settingsOpen", "joinQrOpen", "firstLoginOpen", "profileId", "pickerTracks"].some(key => !prev[key] !== !s[key]);
+    if (moved) this.clearSelection();
+  };
+
+  setTab = tab => this.setState({ tab, ...(tab === CHAT_TAB ? { chatUnread: 0 } : {}) });
+
+  setAnimating = () => {
+    document.body.style.overflow = "hidden";
+
+    setTimeout(() => (document.body.style.overflow = "unset"), 500);
+  };
+
+  showToast = ({ message, type }) => {
+    // Info toasts announce role changes; ask for fresh state in case presence was missed
+    if (type === "info") this.state.socket.emit("getupdate");
+    clearTimeout(this.toastTimer);
+    if (type === "error") {
+      this.lastError = { message, at: Date.now() };
+      this.rollBackSettings();
+    }
+    this.toastId = (this.toastId || 0) + 1;
+    this.setState({ toast: message, toastKey: this.toastId });
+    this.toastTimer = setTimeout(() => this.setState({ toast: null }), 5000);
+  };
+
+  queueState = ({ queue, currentSong, repeat, people }) => {
+    // People who added songs and have since left still need a name and avatar
+    if (people && people.length) this.rememberUsers(people);
+    this.setState({
+      Queue: new Queue(queue, currentSong, this.state.socket),
+      repeatState: repeat
+    }, this.richMediaNotification);
+  };
+
+  // Roles change live: presence carries everyone's current role, including this user's
+  presence = ({ users }) =>
+    this.setState(state => {
+      const me = users.find(u => u.id === state.userID);
+      const User = me && state.User && me.role !== state.User.role ? { ...state.User, role: me.role } : state.User;
+      return { users, User, peopleOpen: state.peopleOpen && isHostRole(User && User.role), partyOpen: state.partyOpen && isHostRole(User && User.role) };
+    });
+
+  // The position is only a snapshot: NowPlaying adds the time since positionReceivedAt while playing
+  playback = ({ status, playing, positionMs, durationMs, volume, speakers }) => {
+    this.setState({
+      status,
+      playing,
+      positionMs,
+      positionReceivedAt: performance.now(),
+      currentDuration: durationMs / 1000,
+      volume,
+      speakers: speakers || []
+    }, this.richMediaNotification);
+  };
+
+  audioTag = null;
+
+  // Looping silence makes the browser treat the page as playing: the OS shows its media controls and Android keeps the connection alive in the background
+  setUpNotification = () => {
+    if (this.audioTag || !this.state.mediaControls || !mediaControlsSupported()) return;
+    this.audioTag = document.createElement("audio");
+    document.body.appendChild(this.audioTag);
+    this.audioTag.src = createSilentAudioUrl();
+    this.audioTag.loop = true;
+    this.audioTag.play().catch(() => {});
+    const session = navigator.mediaSession;
+    const hostOnly = action => () => isHostRole(this.state.User && this.state.User.role) && this.state.socket.emit(action);
+    session.setActionHandler("previoustrack", hostOnly("prevTrack"));
+    session.setActionHandler("nexttrack", hostOnly("nextTrack"));
+    session.setActionHandler("play", () => !this.state.playing && this.state.socket.emit("playpause"));
+    session.setActionHandler("pause", () => this.state.playing && this.state.socket.emit("playpause"));
+    this.richMediaNotification();
+  };
+
+  tearDownNotification = () => {
+    if (!this.audioTag) return;
+    this.audioTag.pause();
+    URL.revokeObjectURL(this.audioTag.src);
+    this.audioTag.remove();
+    this.audioTag = null;
+    const session = navigator.mediaSession;
+    ["previoustrack", "nexttrack", "play", "pause"].forEach(action => session.setActionHandler(action, null));
+    this.setSeekHandlers(false);
+    session.metadata = null;
+    session.playbackState = "none";
+  };
+
+  // Only hosts get a draggable bar, like the scrubber on Now Playing; older browsers throw on actions they don't know
+  setSeekHandlers = on => {
+    if (this.seekHandlers === on) return;
+    this.seekHandlers = on;
+    MEDIA_SEEKS.forEach(action => {
+      try {
+        navigator.mediaSession.setActionHandler(action, on ? details => this.mediaSeek(action, details) : null);
+      } catch {
+        // not supported here
+      }
+    });
+  };
+
+  mediaSeek = (action, details) => {
+    const { User, Queue, playing, positionMs, positionReceivedAt, currentDuration } = this.state;
+    if (!isHostRole(User && User.role) || !Queue || !(currentDuration > 0)) return;
+    const now = (positionMs + (playing ? performance.now() - positionReceivedAt : 0)) / 1000;
+    const step = (details && details.seekOffset) || SEEK_STEP;
+    const target = action === "seekto" ? details.seekTime : action === "seekforward" ? now + step : now - step;
+    Queue.Seek(Math.max(0, Math.min(currentDuration, target)));
+  };
+
+  setMediaControls = on => {
+    saveMediaControls(on);
+    this.setState({ mediaControls: on }, on ? this.setUpNotification : this.tearDownNotification);
+  };
+
+  richMediaNotification = () => {
+    if (!this.audioTag) return;
+    const session = navigator.mediaSession;
+    const { playing, positionMs, currentDuration } = this.state;
+    // The silence keeps playing while the party is paused so the controls stay up
+    this.audioTag.play().catch(() => {});
+    this.setSeekHandlers(isHostRole(this.state.User && this.state.User.role));
+    const song = this.state.Queue && this.state.Queue.CurrentSong;
+    if (!song) {
+      session.metadata = null;
+    } else if (!session.metadata || song.Name !== session.metadata.title || (song.Artist || "") !== session.metadata.artist) {
+      try {
+        const meta = { title: song.Name || "", artist: song.Artist || "", album: song.Album || "" };
+        if (song.Image) meta.artwork = [{ src: new URL(song.Image, window.location.href).href }];
+        session.metadata = new MediaMetadata(meta);
+      } catch {
+        session.metadata = null;
+      }
+    }
+    session.playbackState = playing ? "playing" : "paused";
+    if (session.setPositionState && currentDuration > 0) {
+      try {
+        session.setPositionState({ duration: currentDuration, position: Math.min(positionMs / 1000, currentDuration), playbackRate: 1 });
+      } catch {
+        // Older browsers reject some position states
+      }
+    }
+  };
+
+  reorderQueue = queue => {
+    this.setState(
+      {
+        Queue: new Queue(
+          queue,
+          this.state.Queue.CurrentSongIndex,
+          this.state.socket
+        )
+      },
+      () => this.state.socket.emit("reorder", queue)
+    );
+  };
+
+  openNowPlaying = () => {
+    this.setState({ nowPlayingOpen: true });
+    this.state.socket.emit("getupdate");
+  };
+
+  toggleNowPlaying = () => {
+    this.setState(s => ({ nowPlayingOpen: !s.nowPlayingOpen }));
+    this.state.socket.emit("getupdate");
+  };
+
+  getTab = () => {
+    switch (this.state.tab) {
+      case 0:
+        return (
+          <AnimateTabChange animating={this.setAnimating} key="home">
+            <Home toggleNowPlaying={this.openNowPlaying} goToSearch={() => this.setTab(1)} />
+          </AnimateTabChange>
+        );
+      case 1:
+        return (
+          <AnimateTabChange animating={this.setAnimating} key="search">
+            <Search />
+          </AnimateTabChange>
+        );
+      case 2:
+        return (
+          <AnimateTabChange animating={this.setAnimating} key="library">
+            <LibraryScreen />
+          </AnimateTabChange>
+        );
+      case 3:
+        return (
+          <AnimateTabChange animating={this.setAnimating} key="chat">
+            <Chat />
+          </AnimateTabChange>
+        );
+      case 4:
+        return (
+          <AnimateTabChange animating={this.setAnimating} key="history">
+            <History />
+          </AnimateTabChange>
+        );
+    }
+  };
+
+  shareItem = () => ({
+    key: "share",
+    title: "Share",
+    onClick: async () => {
+      const result = await shareTrack(this.state.contextSelection);
+      if (result === "copied") this.showToast({ message: "Link copied" });
+      if (result === "failed") this.showToast({ message: "Could not share that link", type: "error" });
+      this.closeContextMenu();
+    },
+    icon: IoShareSocial
+  });
+
+  similarItem = () => ({
+    key: "similar",
+    title: "Find similar",
+    // Similar songs show as a search, so every overlay steps aside for the Search tab
+    onClick: () => this.setState({
+      similarRequest: { track: this.state.contextSelection, at: Date.now() },
+      tab: 1,
+      contextOpen: false,
+      contextItems: [],
+      nowPlayingOpen: false,
+      queueOpen: false,
+      collectionOpen: false,
+      collectionItem: null
+    }),
+    icon: IoSparkles
+  });
+
+  contextItems = type => {
+    type = type.toLowerCase();
+    switch (type) {
+      case "song":
+        return [
+          {
+            key: "next",
+            title: "Play next",
+            onClick: () => {
+              this.state.Queue.PlayNext(this.state.contextSelection);
+              this.closeContextMenu();
+            },
+            icon: IoMusicalNote
+          },
+          {
+            key: "queue",
+            title: "Add to queue",
+            onClick: () => {
+              this.state.Queue.AddToQueue(this.state.contextSelection);
+              this.closeContextMenu();
+            },
+            icon: IoList
+          },
+          {
+            key: "library",
+            title: "Remove song library",
+            onClick: () => {
+              this.state.Queue.RemoveFromLibrary(this.state.contextSelection);
+              this.closeContextMenu();
+            },
+            icon: IoRemoveCircleOutline
+          },
+          {
+            key: "artist",
+            title: "Go to artist",
+            onClick: item => {
+              this.openCollection(
+                this.state.Library.getArtist(item.Artist),
+                "artist"
+              );
+              this.closeContextMenu();
+            },
+            icon: IoMic
+          },
+          {
+            key: "album",
+            title: "Go to album",
+            onClick: item => {
+              this.openCollection(
+                this.state.Library.getAlbum(item.Album),
+                "album"
+              );
+              this.closeContextMenu();
+            },
+            icon: IoDisc
+          },
+          {
+            key: "playlist",
+            title: "Add to playlist…",
+            onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
+            icon: IoListCircle
+          },
+          this.similarItem(),
+          this.shareItem()
+        ];
+      case "queue":
+        return [
+          {
+            key: "playNow",
+            title: "Play now",
+            onClick: () => {
+              this.state.socket.emit("jumpTo", { queueId: this.state.contextSelection.queueId });
+              this.closeContextMenu();
+            },
+            icon: IoPlay
+          },
+          {
+            key: "next",
+            title: "Play next",
+            onClick: () => {
+              this.state.Queue.PlayNext(this.state.contextSelection);
+              this.closeContextMenu();
+            },
+            icon: IoMusicalNote
+          },
+          {
+            key: "queue",
+            title: "Remove from queue",
+            onClick: () => {
+              this.state.Queue.RemoveFromQueue(this.state.contextSelection);
+              this.closeContextMenu();
+            },
+            icon: IoRemoveCircleOutline
+          },
+          {
+            key: "artist",
+            title: "Go to artist",
+            onClick: item => {
+              this.openCollection(
+                this.state.Library.getArtist(item.Artist),
+                "artist"
+              );
+              this.closeContextMenu();
+            },
+            icon: IoMic
+          },
+          {
+            key: "album",
+            title: "Go to album",
+            onClick: item => {
+              this.openCollection(
+                this.state.Library.getAlbum(item.Album),
+                "album"
+              );
+              this.closeContextMenu();
+            },
+            icon: IoDisc
+          },
+          {
+            key: "playlist",
+            title: "Add to playlist…",
+            onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
+            icon: IoListCircle
+          },
+          this.similarItem(),
+          this.shareItem()
+        ];
+      case "searchsong":
+        return [
+          {
+            key: "next",
+            title: "Play next",
+            onClick: () => {
+              this.state.Queue.PlayNext(this.state.contextSelection);
+              this.closeContextMenu();
+            },
+            icon: IoMusicalNote
+          },
+          {
+            key: "queue",
+            title: "Add to queue",
+            onClick: () => {
+              this.state.Queue.AddToQueue(this.state.contextSelection);
+              this.closeContextMenu();
+            },
+            icon: IoList
+          },
+          {
+            key: "library",
+            title: "Add song to library",
+            onClick: () => {
+              this.state.Queue.AddToLibrary(this.state.contextSelection);
+              this.closeContextMenu();
+            },
+            icon: IoAddCircleOutline
+          },
+          {
+            key: "playlist",
+            title: "Add to playlist…",
+            onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
+            icon: IoListCircle
+          },
+          this.similarItem(),
+          this.shareItem()
+        ];
+      case "album":
+        return [
+          {
+            key: "next",
+            title: "Play album next",
+            onClick: () => {
+              this.state.Queue.PlaySongsNext(this.state.contextSelection.Songs);
+              this.closeContextMenu();
+            },
+            icon: IoMusicalNote
+          },
+          {
+            key: "queue",
+            title: "Add all songs to queue",
+            onClick: () => {
+              this.state.Queue.AddSongsToQueue(
+                this.state.contextSelection.Songs
+              );
+              this.closeContextMenu();
+            },
+            icon: IoList
+          },
+          {
+            key: "artist",
+            title: "Go to artist",
+            onClick: item => {
+              this.openCollection(
+                this.state.Library.getArtist(item.Artist),
+                "artist"
+              );
+              this.closeContextMenu();
+            },
+            icon: IoMic
+          },
+          {
+            key: "playlist",
+            title: "Add all to playlist",
+            onClick: () => this.openAddToPlaylist(this.state.contextSelection.Songs),
+            icon: IoListCircle
+          },
+          {
+            key: "library",
+            title: "Remove album from library",
+            onClick: () => {
+              this.state.Queue.RemoveFromAlbumLibrary(
+                this.state.contextSelection
+              );
+              this.closeContextMenu();
+            },
+            icon: IoRemoveCircleOutline
+          }
+          // {
+          //   key: "share",
+          //   title: "Share",
+          //   onClick: () => { console.log("Share"); this.closeContextMenu(); },
+          //   icon: IoShareSocial
+          // }
+        ];
+      case "artist":
+        return [
+          {
+            key: "next",
+            title: "Play all artist's songs next",
+            onClick: () => {
+              this.state.Queue.PlaySongsNext(this.state.contextSelection.Songs);
+              this.closeContextMenu();
+            },
+            icon: IoMusicalNote
+          },
+          {
+            key: "queue",
+            title: "Add all artist's songs to queue",
+            onClick: () => {
+              this.state.Queue.AddSongsToQueue(
+                this.state.contextSelection.Songs
+              );
+              this.closeContextMenu();
+            },
+            icon: IoList
+          },
+          {
+            key: "playlist",
+            title: "Add all to playlist",
+            onClick: () => this.openAddToPlaylist(this.state.contextSelection.Songs),
+            icon: IoListCircle
+          },
+          {
+            key: "library",
+            title: "Remove artist from library",
+            onClick: () => {
+              this.state.Queue.RemoveFromArtistLibrary(
+                this.state.contextSelection
+              );
+              this.closeContextMenu();
+            },
+            icon: IoRemoveCircleOutline
+          }
+          // {
+          //   key: "share",
+          //   title: "Share",
+          //   onClick: () => { console.log("Share"); this.closeContextMenu(); },
+          //   icon: IoShareSocial
+          // }
+        ];
+      default:
+        return [];
+    }
+  };
+
+  openContextMenu = (item, type) => {
+    //attach item to command
+
+    let items = [];
+
+    items = this.contextItems(type);
+
+    if (!shareLink(item)) {
+      items = items.filter(entry => entry.key !== "share");
+    }
+
+    if (type === "queue") {
+      const current = this.state.Queue && this.state.Queue.CurrentSong;
+      const isHost = isHostRole(this.state.User && this.state.User.role);
+      if (!isHost || (current && current.queueId === item.queueId)) {
+        items = items.filter(entry => entry.key !== "playNow");
+      }
+    }
+
+    // Guests can only take their own songs out of the queue
+    if (type === "queue" && !canEditSong(isHostRole(this.state.User && this.state.User.role), this.state.userID, item)) {
+      items = items.filter(entry => entry.key !== "queue");
+    }
+
+    this.setState({
+      contextOpen: true,
+      contextItems: items,
+      contextSelection: item,
+      contextType: type
+    });
+  };
+
+  closeContextMenu = () =>
+    this.setState({ contextOpen: false, contextItems: [] });
+
+  openCollection = (item, type) => {
+    this.setState({
+      contextOpen: false,
+      collectionOpen: true,
+      collectionItem: item,
+      collectionType: type
+    });
+  };
+
+  closeCollection = () =>
+    this.setState({ collectionOpen: false, collectionItem: null });
+
+  openQueue = () => {
+    this.setState({ queueOpen: true });
+  };
+
+  closeQueue = () => {
+    this.setState({ queueOpen: false });
+  };
+
+  setPeopleOpen = peopleOpen => this.setState({ peopleOpen });
+
+  setPartyOpen = partyOpen => this.setState({ partyOpen });
+
+  setJoinQrOpen = joinQrOpen => this.setState({ joinQrOpen });
+
+  setSettingsState = state => {
+    this.setState({ settingsOpen: state });
+  };
+
+  setCollectionImage = (type, name, image) => {
+    const { socket } = this.state;
+
+    switch (type) {
+      case "album":
+        socket.emit("setAlbumImage", { name, image });
+        break;
+      case "artist":
+        socket.emit("setArtistImage", { name, image });
+        break;
+    }
+  };
+
+  render() {
+    let {
+      tab,
+      User,
+      Library,
+      loading,
+      Queue,
+      playing,
+      nowPlayingOpen,
+      contextOpen,
+      contextItems,
+      contextSelection,
+      contextType,
+      collectionOpen,
+      collectionItem,
+      collectionType,
+      queueOpen,
+      sources,
+      userID,
+      users,
+      speakers,
+      peopleOpen,
+      partyOpen,
+      status,
+      positionMs,
+      positionReceivedAt,
+      currentDuration,
+      repeatState,
+      volume,
+      toast,
+      statuses,
+      chatUnread,
+      whisperTo,
+      profileId,
+      pickerTracks,
+      pickerTitle,
+      poke,
+      wiggleId,
+      claim,
+      settings,
+      capabilities,
+      skipVotes,
+      selection
+    } = this.state;
+
+    const overlayOpen = nowPlayingOpen || contextOpen || collectionOpen || queueOpen || peopleOpen || partyOpen || this.state.settingsOpen || this.state.joinQrOpen || this.state.firstLoginOpen || !!profileId || !!pickerTracks;
+
+    const context = {
+      User,
+      Library,
+      Queue,
+      loading,
+      contextOpen,
+      openContextMenu: this.openContextMenu,
+      openCollection: this.openCollection,
+      openQueue: this.openQueue,
+      isHost: isHostRole(User && User.role),
+      openPeople: () => this.setPeopleOpen(true),
+      openPartySettings: () => this.setPartyOpen(true),
+      openJoinQr: () => this.setJoinQrOpen(true),
+      speakers,
+      socket: this.state.socket,
+      settingsOpen: this.setSettingsState,
+      notify: message => this.showToast({ message }),
+      sources,
+      userID,
+      users,
+      statuses,
+      known: this.state.known,
+      userById: this.userById,
+      rememberUsers: this.rememberUsers,
+      openProfile: this.openProfile,
+      openWhisper: this.openWhisper,
+      whisperTo,
+      setWhisperTo: whisperTo => this.setState({ whisperTo }),
+      setChatUnread: chatUnread => this.state.chatUnread !== chatUnread && this.setState({ chatUnread }),
+      openAddToPlaylist: this.openAddToPlaylist,
+      wiggleId,
+      settings,
+      capabilities,
+      skipVotes,
+      setSetting: this.setSetting,
+      mediaControls: this.state.mediaControls,
+      setMediaControls: this.setMediaControls,
+      overlayOpen,
+      similarRequest: this.state.similarRequest,
+      takeSimilarRequest: () => this.setState({ similarRequest: null }),
+      selection: {
+        active: selection.entries.length > 0,
+        count: selection.entries.length,
+        scope: selection.scope,
+        entries: selection.entries,
+        has: key => selection.entries.some(entry => entry.key === key),
+        toggle: this.toggleSelected,
+        selectAll: this.selectAllSelected,
+        clear: this.clearSelection
+      },
+      currentDuration,
+      repeatState,
+      volume,
+      playback: { status, playing, positionMs, receivedAt: positionReceivedAt, duration: currentDuration }
+    };
+
+    return (
+      <div onClick={this.setUpNotification}>
+        <AppContext.Provider value={context}>
+          {this.state.kicked && <Removed />}
+
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                key={this.state.toastKey}
+                className={`mb-toast-at mb-toast-${overlayOpen ? "screen" : selection.entries.length > 0 ? "select" : Queue && Queue.CurrentSong ? "mini" : "tabs"}`}
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="mb-toast" role="status">
+                  <span className="mb-toast-text">{toast}</span>
+                  <button type="button" className="mb-toast-x" aria-label="Dismiss" onClick={() => this.setState({ toast: null })}><IoClose /></button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence mode="wait">{this.getTab()}</AnimatePresence>
+
+          <AnimatePresence>
+            <CollectionView
+              key={JSON.stringify(collectionItem)}
+              open={collectionOpen}
+              item={collectionItem}
+              close={this.closeCollection}
+              type={collectionType}
+              setImage={this.setCollectionImage}
+            />
+          </AnimatePresence>
+
+          <ContextMenu
+            open={contextOpen}
+            items={contextItems}
+            close={this.closeContextMenu}
+            selected={contextSelection}
+            type={contextType}
+          />
+
+          <AnimatePresence>
+            {queueOpen && (
+              <PlayingQueue
+                key="queue"
+                close={this.closeQueue}
+                reorderQueue={this.reorderQueue}
+                queue={this.state.Queue}
+                playing={playing}
+              />
+            )}
+          </AnimatePresence>
+
+          {!collectionOpen && (
+            <React.Fragment>
+              <AnimatePresence>
+                {nowPlayingOpen && (
+                  <NowPlaying
+                    volume={volume}
+                    playing={playing}
+                    ticking={status === "playing"}
+                    positionMs={positionMs}
+                    receivedAt={positionReceivedAt}
+                    duration={currentDuration}
+                    toggleNowPlaying={this.toggleNowPlaying}
+                    key="nowplaying"
+                  />
+                )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {Queue && Queue.CurrentSong && !nowPlayingOpen && (
+                  <MiniPlayer
+                    key="miniplayer"
+                    song={Queue.CurrentSong}
+                    playing={playing}
+                    positionMs={positionMs}
+                    receivedAt={positionReceivedAt}
+                    ticking={status === "playing"}
+                    duration={currentDuration}
+                    onOpen={this.openNowPlaying}
+                    onPlayPause={() => Queue.PlayPause()}
+                  />
+                )}
+              </AnimatePresence>
+              <TabBar tab={tab} onChange={this.setTab} hidden={nowPlayingOpen} badges={{ [CHAT_TAB]: chatUnread }} />
+              <AnimatePresence>
+                {this.state.showScrollToTop && (
+                  <ScrollToTop key={"scroller"} onClick={this.scrollToTop} />
+                )}
+              </AnimatePresence>
+            </React.Fragment>
+          )}
+
+          <SelectionBar />
+
+          <AnimatePresence>
+            {this.state.settingsOpen && <Settings key="settings" />}
+            {peopleOpen && <People key="people" close={() => this.setPeopleOpen(false)} />}
+            {partyOpen && <PartySettings key="party" close={() => this.setPartyOpen(false)} />}
+            {this.state.joinQrOpen && <JoinQr key="joinqr" close={() => this.setJoinQrOpen(false)} />}
+            {this.state.firstLoginOpen && <NewUser key="welcom" />}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {profileId && <ProfileSheet key={`profile`} userId={profileId} onClose={() => this.setState({ profileId: null })} />}
+            {pickerTracks && <AddToPlaylist key="picker" tracks={pickerTracks} title={pickerTitle} onClose={() => this.setState({ pickerTracks: null })} />}
+            {claim && <HostClaim key="claim" result={claim} onClose={this.dismissClaim} />}
+          </AnimatePresence>
+
+          {poke && <PokeToast key={poke.key} from={poke.from} user={this.userById(poke.from)} onBack={this.pokeBack} onClose={() => this.setState({ poke: null })} />}
+        </AppContext.Provider>
+      </div>
+    );
+  }
+}
+
+const { pathname, search } = window.location;
+const speakerFlag = new URLSearchParams(search).get("speaker") === "1";
+const isTv = pathname.replace(/\/$/, "") === "/tv";
+const hostSecret = (pathname.match(/^\/host\/([^/]+)\/?$/) || [])[1];
+const root = createRoot(document.getElementById("react-root"));
+
+if (/^\/(speaker|tv)\/?$/.test(pathname)) {
+  // /tv is the party screen; it only plays audio with ?speaker=1
+  root.render(<Speaker tv={isTv} autostart={speakerFlag} />);
+} else {
+  // ?speaker=1 on any page also makes it the speaker
+  if (speakerFlag) new SpeakerClient({ socket: io(), name: "Browser" }).start();
+  keepFocusVisible();
+  root.render(<App hostSecret={hostSecret && decodeURIComponent(hostSecret)} />);
+}
+
+export { AppContext };

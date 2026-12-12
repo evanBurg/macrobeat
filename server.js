@@ -1,352 +1,798 @@
-require(`dotenv`).config();
-const bodyParser = require(`body-parser`);
-const cookieParser = require(`cookie-parser`);
-const express = require(`express`);
+import "dotenv/config";
+import express from "express";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { Server as SocketServer } from "socket.io";
+import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes, similarroutes } from "./src/server/routes/index.js";
+import { User, Song } from "./src/server/models/index.js";
+import {
+  spotifyservice,
+  resolveToYouTube,
+  rematchToYouTube,
+  lookupTrackFields,
+  enrichSong,
+  QueueEngine,
+  Playback,
+  HistoryRecorder,
+  AudioCache,
+  ensureYtdlp,
+  updateYtdlpInBackground,
+  fetchInfo,
+  permissions,
+  identity,
+  social,
+  chat,
+  playlists,
+  settings,
+  lyrics,
+  reactions as reactionsService,
+  linkQueue,
+  createVoteSkip,
+  createPresenceGrace,
+  createActionDedup,
+  createIntake,
+  duplicateMessage,
+  createAutoplay,
+  Loudness,
+  createParty,
+  createHostSecret,
+  createHostClaim,
+  createQueueStore,
+  advertiseMdns
+} from "./src/server/services/index.js";
+import pkg from "./package.json" with { type: "json" };
+import { util, config, avatarPresets } from "./src/server/utilities/index.js";
+import { cleanTrack, cleanTracks } from "./src/server/utilities/track.js";
+import { createRateLimiter } from "./src/server/utilities/rate-limit.js";
+
 const app = express();
-const http = require(`http`);
-const socketIO = require(`socket.io`);
-const cors = require(`cors`);
-const port = process.env.PORT || 5000;
-const stringSimilarity = require("string-similarity");
-const {
-  searchroutes,
-  spotifyroutes,
-  userroutes,
-  youtuberoutes
-} = require(`./src/back_end/routes`);
-const { Song, User } = require(`./src/back_end/models`);
-const { Player: plr, spotifyservice } = require(`./src/back_end/services`);
+const port = config.PORT;
 
-app.use(cors()); // TODO remove in production, just for testing with postman
+const engine = new QueueEngine();
+const loudness = new Loudness({ enabled: () => settings.get(`normalizeVolume`) });
+const cache = new AudioCache({ onCached: (key, file) => loudness.schedule(key, file) });
+cache.registerResolver(`spotify`, resolveToYouTube, rematchToYouTube);
+cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
+const history = new HistoryRecorder({ onChange: () => emitHistoryChanged(), onLibraryChange: () => emitLibraryChanged() });
+const Player = new Playback({ engine, cache, history, loudness });
+const queueStore = createQueueStore({ engine, player: Player });
+const party = createParty();
+const voteSkip = createVoteSkip();
+const reactions = reactionsService.createReactions();
+const autoplay = createAutoplay();
+const linkLimiter = createRateLimiter({ max: 3, windowMs: 60 * 1000 });
+const nameOf = id => (id ? User.findUser(id)?.user_name || `someone` : `Macrobeat`);
+const intake = createIntake({ engine, settings, nameOf });
+const hostSecret = createHostSecret({ getJoinUrl: party.joinUrl });
+const hostClaim = createHostClaim({ hostSecret });
 
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
-app.use(cookieParser());
+app.use(express.json({ limit: `5mb` }));
 
 app.use(`/api/search`, searchroutes);
-app.use(`/api/spotify`, spotifyroutes);
-app.use(`/api/user`, userroutes);
-app.use(`/api/youtube`, youtuberoutes);
+app.use(`/api`, userroutes({ isOnline: id => onlineIds.has(id) }));
+app.use(`/api`, historyroutes);
+app.use(`/api`, partyroutes(party));
+app.use(`/api`, statusroutes);
+app.use(`/api`, chatroutes);
+app.use(`/api`, playlistroutes);
+app.use(`/api`, similarroutes);
+app.use(`/api`, settingsroutes({ capabilities: () => ({ loudness: loudness.available() }) }));
+app.use(`/api`, lyricsroutes({ findTrack: queueId => engine.items.find(it => it.queueId === queueId)?.track }));
+app.use(`/media`, mediaroutes(cache));
 
-app.use(express.static(`public`));
+const indexHtml = path.join(config.DIST_DIR, `index.html`);
+app.use(express.static(config.DIST_DIR, { index: false }));
 
-app.get(`/`, (req, res) => {
-  res.sendFile(`index.html`);
+// Every page (/, /speaker, /tv) is the same single-page app.
+app.get(`/{*splat}`, (req, res) => {
+  if (!fs.existsSync(indexHtml)) return res.status(503).send(`Frontend not built. Run pnpm build (or pnpm dev).`);
+  res.set(`Cache-Control`, `no-cache`);
+  res.sendFile(indexHtml);
 });
 
 const server = http.createServer(app);
-const io = socketIO(server);
+// Profile pictures arrive as base64 data URLs of up to 2 MB
+const io = new SocketServer(server, { maxHttpBufferSize: 4e6 });
 
-let users = [];
+const HEARTBEAT_MS = 5000;
+const BROADCAST_EVERY_MS = 2000;
+// Someone who puts their phone away stays listed this long
+const PRESENCE_GRACE_MS = 15 * 60 * 1000;
 
-const updateClients = err => {
-  if (err) {
-    io.emit(err);
-  }
+const onlineIds = new Set();
 
-  io.emit(`update`, {
-    queue: Player.queue,
-    currentSong: Player.currentSong,
-    playing: Player.state === "playing",
-    users,
-    timestamp: Player.timestamp,
-    duration: Player.duration,
-    repeat: Player.repeatState,
-    volume: Player.volumeLevel
-  });
-};
-
-const getLibrary = () => {
-  return new Promise((res, rej) => {
-    Song.find({}, (err, songs) => {
-      if (!err) res(songs);
-      else rej(err);
+// Custom URL tracks arrive with the URL as their name; fill in the real details from yt-dlp
+const enrichUrlTrack = async item => {
+  if (item.track.Type !== `url` || item.track.Name !== item.track.ID) return;
+  try {
+    const info = await fetchInfo(item.track.ID);
+    engine.updateTrack(item.queueId, {
+      Name: info.title || item.track.Name,
+      Artist: info.uploader || info.channel || item.track.Artist,
+      Length: Math.round(info.duration || 0),
+      Image: info.thumbnail || item.track.Image
     });
-  });
+  } catch (e) {
+    util.log(`url metadata lookup failed: ${e.message}`);
+  }
 };
 
-attemptCreateUser = data => {
-  return new Promise(async (res, rej) => {
-    let user = await User.findOne({ uniqueId: data.id });
-
-    if (!user) {
-      await User.create({
-        uniqueId: data.id
-      });
-      user = await User.findOne({ uniqueId: data.id });
+// YouTube and URL titles are messy: swap in clean title, artist, album and square cover when a catalog agrees
+const enrichQueueItems = items =>
+  items.forEach(async item => {
+    try {
+      await enrichUrlTrack(item);
+      const fields = await lookupTrackFields(item.track);
+      if (fields) engine.updateTrack(item.queueId, fields);
+    } catch (e) {
+      util.log(`queue metadata lookup failed: ${e.message}`);
     }
-    res(user);
   });
+
+// Queue items go to guests as the flat song object plus queueId/addedBy
+const serializeItem = item => ({
+  ...item.track,
+  queueId: item.queueId,
+  addedBy: item.addedBy,
+  addedAt: item.addedAt
+});
+
+// Profiles of everyone who added a song, online or not, so "added by" survives them leaving
+const getQueuePeople = () => User.findPresent([...new Set(engine.items.map(item => item.addedBy).filter(Boolean))]);
+
+const getQueueState = () => ({
+  queue: engine.items.map(serializeItem),
+  people: getQueuePeople(),
+  currentSong: engine.index,
+  repeat: engine.repeat
+});
+
+const getPresence = () => ({ users: User.findPresent([...onlineIds]) });
+
+const getPlayback = () => {
+  const state = Player.state();
+  return { ...state, positionMs: Math.round(state.positionMs) };
 };
 
-const addSongToLibrary = async song => {
-  try {
-    if (song.Type === "youtube") {
-      //Attempt to get better album art
-      if (await spotifyservice.isLoggedIn()) {
-        let tracks = await spotifyservice.search(song.Name);
-        if (tracks.length > 0) {
-          let trackNames = tracks.map(i => i.track);
-          let ratings = stringSimilarity.findBestMatch(song.Name, trackNames);
-          if (
-            tracks.length > ratings.bestMatchIndex &&
-            ratings.bestMatchIndex > -1
-          ) {
-            song.Album = tracks[ratings.bestMatchIndex].album;
-            song.Image = tracks[ratings.bestMatchIndex].image;
-          }
-        }
+const emitQueue = (to = io) => to.emit(`queue:state`, getQueueState());
+
+const emitPresence = (to = io) => {
+  to.emit(`presence`, getPresence());
+  if (to === io) syncVotes();
+};
+
+const emitSettings = (to = io) => to.emit(`settings:changed`, { settings: settings.all() });
+
+let lastVotesKey = ``;
+
+const emitVotes = (to = io) => {
+  const state = voteSkip.state(onlineIds.size, settings.all());
+  if (to === io) lastVotesKey = JSON.stringify(state);
+  to.emit(`skip:votes`, state);
+};
+
+// Votes follow the current song and the people online; skips once enough agree
+const syncVotes = () => {
+  const options = settings.all();
+  voteSkip.follow(engine.current?.queueId);
+  voteSkip.prune(onlineIds);
+  if (!options.voteSkip) voteSkip.reset();
+  if (JSON.stringify(voteSkip.state(onlineIds.size, options)) !== lastVotesKey) emitVotes();
+  if (options.voteSkip && voteSkip.reached(onlineIds.size, options)) Player.next();
+};
+
+let lyricsTimer = null;
+
+// Wait for track details to settle before warming the lyrics of the current and next song
+const scheduleLyricsPrefetch = () => {
+  clearTimeout(lyricsTimer);
+  lyricsTimer = setTimeout(() => {
+    if (settings.get(`lyrics`)) [engine.current, ...engine.upcoming(1)].filter(Boolean).forEach(item => lyrics.prefetch(item.track));
+  }, 1500);
+  lyricsTimer.unref();
+};
+
+// Everything except the position decides whether a speaker tick is worth broadcasting
+const playbackKey = ({ status, playing, durationMs, volume, speaker, speakerCount, speakers }) =>
+  JSON.stringify([status, playing, durationMs, volume, speaker, speakerCount, speakers]);
+
+let lastPlaybackKey = ``;
+
+const emitPlayback = (to = io) => {
+  const playback = getPlayback();
+  if (to === io) lastPlaybackKey = playbackKey(playback);
+  to.emit(`playback`, playback);
+};
+
+const emitAll = socket => {
+  emitQueue(socket);
+  emitPresence(socket);
+  emitPlayback(socket);
+  emitSettings(socket);
+  emitVotes(socket);
+};
+
+const actionDedup = createActionDedup();
+
+const presenceGrace = createPresenceGrace({
+  graceMs: PRESENCE_GRACE_MS,
+  onExpire: id => {
+    if (socketsOf(id).length) return;
+    onlineIds.delete(id);
+    User.touch(id);
+    emitPresence();
+  }
+});
+
+const setOnline = id => {
+  presenceGrace.cancel(id);
+  onlineIds.add(id);
+  emitPresence();
+};
+
+// Kicks and removals take effect at once, with no grace period
+const setOffline = id => {
+  presenceGrace.cancel(id);
+  onlineIds.delete(id);
+};
+
+const toClientUser = user => ({
+  id: user.unique_id,
+  user: user.user_name,
+  avatarVersion: user.avatar_version,
+  avatarPreset: user.avatar_preset,
+  role: user.account_type
+});
+
+const socketsOf = userId => [...io.sockets.sockets.values()].filter(s => s.userId === userId);
+
+// A null audience is everyone
+const emitTo = (userIds, event, payload) =>
+  userIds ? io.sockets.sockets.forEach(s => userIds.includes(s.userId) && s.emit(event, payload)) : io.emit(event, payload);
+
+const toast = (to, message, type = `error`) => to.emit(`toast`, { type, message });
+
+const dropBanned = (socket, userId) => {
+  socket.emit(`kicked`, { userKicked: userId, Kicker: null });
+  socket.disconnect(true);
+};
+
+
+engine.on(`change`, () => {
+  queueStore.schedule();
+  emitQueue();
+  syncVotes();
+  scheduleLyricsPrefetch();
+  prepareSimilar();
+});
+
+// The speaker reports its position about once a second; guests only hear about it in the heartbeat
+Player.on(`change`, ({ positionOnly }) => {
+  queueStore.schedule();
+  if (positionOnly && playbackKey(Player.state()) === lastPlaybackKey) return;
+  emitPlayback();
+});
+
+setInterval(() => {
+  if (Player.status === `playing`) emitPlayback();
+}, HEARTBEAT_MS);
+
+Player.on(`toast`, toast => io.emit(`toast`, toast));
+
+// While the last song in the queue plays, the similar song after it is picked, given catalog art and downloaded,
+// so it starts straight away when the queue runs out
+let similarPick = null;
+
+const prepareSimilar = () => {
+  const current = engine.current;
+  if (!settings.get(`autoplaySimilar`) || !current || engine.upcoming(1).length > 0) return;
+  if (similarPick?.afterQueueId === current.queueId) return;
+  const pickTrack = async () => {
+    const track = await autoplay.pick({ last: current.track, queued: engine.items.map(item => item.track) });
+    if (!track) return null;
+    const fields = await lookupTrackFields(track).catch(() => null);
+    const ready = fields ? { ...track, ...fields } : track;
+    cache.prefetch([ready]);
+    return ready;
+  };
+  similarPick = { afterQueueId: current.queueId, track: pickTrack().catch(() => null) };
+};
+
+// Out of songs: with autoplay on, queue a related one unless something else got queued meanwhile
+Player.on(`queueEnded`, async last => {
+  if (!settings.get(`autoplaySimilar`)) return;
+  const early = similarPick?.afterQueueId === last.queueId ? similarPick.track : null;
+  similarPick = null;
+  const track = (await early) ?? (await autoplay.pick({ last: last.track, queued: engine.items.map(item => item.track) }));
+  const stillEnded = Player.status === `ended` && engine.current?.queueId === last.queueId && engine.upcoming(1).length === 0;
+  if (!track || !stillEnded || !settings.get(`autoplaySimilar`)) return;
+  const items = engine.addMany([track], null);
+  Player.afterAdd(items);
+  enrichQueueItems(items);
+});
+
+const getLibrary = () => Song.getLibrary();
+
+// Songs get added to the library as they play, so tell everyone at most once per BROADCAST_EVERY_MS
+const emitHistoryChanged = util.throttle(() => io.emit(`history:changed`), BROADCAST_EVERY_MS);
+const emitLibraryChanged = util.throttle(() => io.emit(`reloadLibrary`, getLibrary()), BROADCAST_EVERY_MS);
+const emitPlaylistsChanged = util.throttle(() => io.emit(`playlists:changed`), 1000);
+
+// Changes on every restart, so a TV left running picks up new code by reloading
+const bootId = crypto.randomUUID();
+
+io.on(`connection`, socket => {
+  socket.emit(`server:hello`, { bootId });
+  emitAll(socket);
+
+  // The client sends its id with every (re)connect, so it is known before any other event
+  const handshakeId = socket.handshake.auth?.id;
+  if (typeof handshakeId === `string` && handshakeId) {
+    const known = User.findUser(handshakeId);
+    if (known?.banned) dropBanned(socket, handshakeId);
+    else {
+      socket.userId = handshakeId;
+      if (permissions.isIdentified(known)) setOnline(handshakeId);
+    }
+  }
+
+  const loggedIn = guest => ({
+    User: toClientUser(guest),
+    loggedIn: true,
+    library: getLibrary(),
+    sources: { deezer: true, spotify: spotifyservice.status() },
+    settings: settings.all(),
+    capabilities: { loudness: loudness.available() }
+  });
+
+  // Every event goes through the permission rules, checked against the user's current role.
+  // Clients that want delivery confirmed send (data, { actionId }, ack); handlers still get just (data, user).
+  const on = (event, handler) => {
+    if (!permissions.RULES[event]) throw new Error(`no permission rule for ${event}`);
+    socket.on(event, (...args) => {
+      const ack = typeof args.at(-1) === `function` ? args.pop() : null;
+      const [data, meta] = args;
+      const reply = result => ack?.(result);
+      const user = socket.userId ? User.findUser(socket.userId) : null;
+      if (user?.banned) return dropBanned(socket, user.unique_id);
+      const verdict = permissions.authorize(event, user);
+      if (!verdict.ok) {
+        // Not identified yet (a reconnect still in flight): let the client retry instead of scolding
+        if (ack && !permissions.isIdentified(user)) return reply({ ok: false, retry: true });
+        toast(socket, verdict.message);
+        return reply({ ok: false });
       }
-    }
-  } catch (e) {
-    console.log(e);
-  }
+      if (!actionDedup.claim(user?.unique_id || socket.id, meta?.actionId)) return reply({ ok: true });
+      handler(data ?? undefined, user);
+      reply({ ok: true });
+    });
+  };
 
-  let artistImage = undefined;
-  try {
-    artistImage = await spotifyservice.attemptFindArtistImage(song.Artist);
-  } catch (e) {
-    console.log(e);
-  }
-  //Add to users mongo library
-  const newsong = new Song({
-    id: song.ID,
-    title: song.Name,
-    artist: song.Artist,
-    lengthS: song.Length,
-    album: song.Album,
-    image: song.Image,
-    source: song.Type,
-    artistImage: artistImage || undefined
-  });
+  on(`ping:check`, () => {});
 
-  return newsong;
-};
+  on(`init`, ({ id } = {}) => {
+    if (!id || typeof id !== `string`) return;
+    socket.userId = id;
+    const user = User.findOrCreate(id);
+    if (user.banned) return dropBanned(socket, id);
 
-const Player = new plr(updateClients);
-
-io.on("connection", async socket => {
-  updateClients();
-  socket.on("init", async data => {
-    socket.userId = data.id;
-    let user = await attemptCreateUser({ id: data.id });
-
-    if (
-      user &&
-      !!user.userName &&
-      !!user.profilePicBase64 &&
-      user.userName !== " " &&
-      user.profilePicBase64 != +" "
-    ) {
-      users = users.filter(usr => usr.id !== data.id && !!usr.id);
-      let User = {
-        user: user.username,
-        img: user.profilePicBase64,
-        id: data.id
-      };
-      socket.username = User.user;
-      users.push(User);
-      socket.emit("init", {
-        User,
-        loggedIn: true,
-        library: await getLibrary(),
-        spotify: await spotifyservice.isLoggedIn()
-      });
+    if (permissions.isIdentified(user)) {
+      const guest = identity.electHost(user);
+      User.touch(id);
+      setOnline(id);
+      socket.emit(`init`, loggedIn(guest));
     } else {
       //Notify the front end that the user needs to identify themselves
-      socket.emit("init", {
+      socket.emit(`init`, {
         User: null,
         loggedIn: false
       });
     }
-    updateClients();
   });
 
-  socket.on("kickuser", ({ userKicked, Kicker }) => {
-    //if(Kicker is admin)
-    io.emit("kicked", { userKicked, Kicker });
+  // A name is enough; the avatar stays as it is unless a preset or an upload is sent
+  on(`identify`, (data = {}) => {
+    const id = socket.userId || data.id;
+    if (!id || typeof id !== `string`) return toast(socket, `Couldn't tell who you are. Refresh and try again`);
+    const profile = identity.parseIdentify(data);
+    if (profile.error) return toast(socket, profile.error);
+    const existing = User.findOrCreate(id);
+    if (existing.banned) return dropBanned(socket, id);
+    socket.userId = id;
+    const joining = !permissions.isIdentified(existing);
+    const user = identity.electHost(identity.applyProfile(id, profile));
+    if (joining) chat.startFresh(id);
+    User.touch(id);
+    setOnline(id);
+    emitQueue();
+    socket.emit(`init`, loggedIn(user));
   });
 
-  socket.on("reorder", newQueue => Player.reorder(newQueue));
+  on(`getupdate`, () => emitAll(socket));
 
-  socket.on("identify", async data => {
-    if (data.username && data.icon) {
-      users = users.filter(usr => usr.id !== socket.userId && usr.id);
-      const userData = {
-        user: data.username,
-        img: data.icon,
-        id: data.id
-      };
-      users.push(userData);
-      await User.updateOne(
-        { uniqueId: userData.id },
-        { userName: userData.user, profilePicBase64: userData.img }
-      );
-      //Also save in the database
-      socket.username = data.username;
-      socket.emit("init", {
-        User: userData,
-        loggedIn: true,
-        library: await getLibrary(),
-        spotify: await spotifyservice.isLoggedIn()
-      });
+  on(`kickuser`, ({ userId } = {}, host) => {
+    const target = typeof userId === `string` ? User.findUser(userId) : null;
+    if (!permissions.isIdentified(target)) return toast(socket, `Couldn't find that person`);
+    if (target.unique_id === host.unique_id) return toast(socket, `You can't kick yourself`);
+    User.setBanned(target.unique_id, true);
+    socketsOf(target.unique_id).forEach(s => dropBanned(s, target.unique_id));
+    setOffline(target.unique_id);
+    emitPresence();
+    if (social.clearStatus(host, target.unique_id).cleared) io.emit(`status:changed`, { userId: target.unique_id, status: null });
+  });
+
+  // Unlike a kick this forgets them entirely; they can come back as someone new
+  on(`user:remove`, ({ userId } = {}, host) => {
+    const target = typeof userId === `string` ? User.findUser(userId) : null;
+    if (!target) return toast(socket, `Couldn't find that person`);
+    if (target.unique_id === host.unique_id) return toast(socket, `You can't remove yourself`);
+    if (permissions.isHost(target) && User.countHosts() <= 1) return toast(socket, `There must always be at least one host`);
+    User.removeUser(target.unique_id);
+    socketsOf(target.unique_id).forEach(s => s.emit(`user:removed`));
+    setOffline(target.unique_id);
+    emitPresence();
+    io.emit(`status:changed`, { userId: target.unique_id, status: null });
+  });
+
+  on(`user:unban`, ({ userId } = {}) => {
+    if (typeof userId === `string` && User.findUser(userId)) User.setBanned(userId, false);
+  });
+
+  on(`user:setRole`, ({ userId, role } = {}) => {
+    const target = typeof userId === `string` ? User.findUser(userId) : null;
+    const verdict = permissions.canSetRole(target, role, User.countHosts());
+    if (!verdict.ok) return toast(socket, verdict.message);
+    if (target.account_type === role) return;
+    User.setRole(target.unique_id, role);
+    emitPresence();
+    socketsOf(target.unique_id).forEach(s =>
+      toast(s, role === permissions.HOST ? `You're now a host` : `You're no longer a host`, `info`)
+    );
+  });
+
+  on(`host:claim`, ({ secret } = {}, user) => {
+    if (permissions.isHost(user)) {
+      toast(socket, `You're already a host`, `info`);
+      return socket.emit(`host:claimed`);
     }
-
-    updateClients();
-  });
-
-  socket.on("removeFromQueue", song => Player.removeSongFromQueue(song));
-
-  socket.on("shuffle", () => Player.shuffle());
-
-  socket.on("repeat", () => Player.repeat());
-
-  socket.on("queue", song => Player.addSongToQueue(song));
-
-  socket.on("queueMultiple", songArray =>
-    Player.addMultipleSongsToQueue(songArray)
-  );
-
-  socket.on("playNextMultiple", songArray =>
-    Player.playMultipleSongsNext(songArray)
-  );
-
-  socket.on("playNext", song => Player.playSongNext(song));
-
-  socket.on("play", song => Player.play(song));
-
-  socket.on("volume", volume => Player.volume(volume));
-
-  socket.on("playpause", song => {
-    if (Player.state === "playing") {
-      Player.pause();
-    } else if (Player.state === "paused") {
-      Player.resume();
-    } else if (Player.state === "constructed") {
-      Player.play();
+    const verdict = hostClaim.check({ userId: user.unique_id, address: socket.handshake.address, secret });
+    if (!verdict.ok) {
+      toast(socket, verdict.message);
+      return socket.emit(`host:claimFailed`);
     }
-    updateClients();
+    User.setRole(user.unique_id, permissions.HOST);
+    emitPresence();
+    socketsOf(user.unique_id).forEach(s => toast(s, `You're now a host`, `info`));
+    socket.emit(`host:claimed`);
   });
 
-  socket.on("prevTrack", song => Player.prevTrack());
+  // ---- queue ----
+  const finishAdd = ({ items, duplicates, limited }, requested) => {
+    if (limited) toast(socket, limited);
+    if (duplicates.length) toast(socket, duplicateMessage(duplicates, requested), items.length ? `info` : `error`);
+    if (!items.length) return items;
+    Player.afterAdd(items);
+    enrichQueueItems(items);
+    return items;
+  };
 
-  socket.on("nextTrack", data => Player.nextTrack());
+  on(`queue`, (song, user) => {
+    const track = cleanTrack(song);
+    if (!track) return socket.emit(`queueError`);
+    finishAdd(intake.add(user, [track]), 1);
+  });
 
-  socket.on("scrub", data => {
-    if (data.timestamp) {
-      Player.scrub(data.timestamp);
+  on(`queueMultiple`, (songArray, user) => {
+    const tracks = cleanTracks(songArray);
+    if (!tracks.length) return socket.emit(`queueError`);
+    finishAdd(intake.add(user, tracks), tracks.length);
+  });
+
+  on(`queueUrl`, async (data, user) => {
+    const url = util.asObject(data).url;
+    if (typeof url !== `string` || url.length > 2000) return toast(socket, `That doesn't look like a link`);
+    if (!linkLimiter.take(user.unique_id)) return toast(socket, `Slow down, you can paste 3 links a minute`);
+    try {
+      const result = await linkQueue.linkToTracks(url);
+      if (!result.tracks) return toast(socket, result.message, result.type);
+      const items = finishAdd(intake.add(user, result.tracks), result.tracks.length);
+      if (result.playlist && items.length) toast(socket, `Added ${items.length} songs from ${result.playlist}`, `info`);
+    } catch (e) {
+      util.log(`queueUrl failed: ${e.message}`);
+      toast(socket, `Couldn't read that link`);
+    }
+  });
+
+  on(`playNext`, (song, user) => {
+    // A song already in the queue moves up instead of being added twice
+    const queued = song?.queueId && engine.items.find(it => it.queueId === song.queueId);
+    if (queued) {
+      const verdict = permissions.canRemove(user, queued);
+      if (!verdict.ok) return toast(socket, `Only hosts can move songs others added`);
+      engine.moveNext(queued.queueId);
+      return;
+    }
+    const track = cleanTrack(song);
+    if (!track) return socket.emit(`playNextError`);
+    finishAdd(intake.playNext(user, [track]), 1);
+  });
+
+  on(`playNextMultiple`, (songArray, user) => {
+    const tracks = cleanTracks(songArray);
+    if (!tracks.length) return socket.emit(`playNextError`);
+    finishAdd(intake.playNext(user, tracks), tracks.length);
+  });
+
+  on(`removeFromQueue`, (song, user) => {
+    if (!song || !song.queueId) return socket.emit(`queueError`);
+    const item = engine.items.find(it => it.queueId === song.queueId);
+    if (item) {
+      const verdict = permissions.canRemove(user, item);
+      if (!verdict.ok) return toast(socket, verdict.message);
+    }
+    Player.afterRemove(engine.remove(song.queueId));
+  });
+
+  on(`removeFromQueueMultiple`, (songs, user) => {
+    const ids = new Set((Array.isArray(songs) ? songs : []).map(song => song?.queueId).filter(Boolean));
+    const { allowed, denied } = permissions.splitRemovable(user, engine.items.filter(it => ids.has(it.queueId)));
+    if (denied) toast(socket, `Only hosts can remove songs others added`);
+    if (allowed.length) Player.afterRemove(engine.removeMany(allowed.map(it => it.queueId)));
+  });
+
+  on(`reorder`, (newQueue, user) => {
+    const order = Array.isArray(newQueue) ? newQueue : [];
+    const verdict = permissions.canReorder(user, engine.items, engine.resolveOrder(order));
+    if (!verdict.ok) return toast(socket, verdict.message);
+    engine.reorder(order);
+  });
+
+  on(`clearQueue`, () => {
+    Player.clear();
+    queueStore.flush();
+  });
+
+  on(`shuffle`, () => engine.shuffle());
+
+  on(`repeat`, () => engine.cycleRepeat());
+
+  on(`jumpTo`, ({ queueId } = {}) => Player.jumpTo(queueId));
+
+  // ---- transport ----
+  on(`play`, () => Player.resume());
+
+  on(`volume`, volume => Player.setVolume(volume));
+
+  on(`playpause`, () => Player.toggle());
+
+  on(`prevTrack`, () => Player.prev());
+
+  on(`nextTrack`, () => Player.next());
+
+  on(`scrub`, data => {
+    const ms = data && Number.isFinite(data.positionMs) ? data.positionMs : Number(data && data.timestamp) * 1000;
+    if (Number.isFinite(ms)) {
+      Player.seek(ms);
     } else {
-      socket.emit("scrubError");
+      socket.emit(`scrubError`);
     }
-    updateClients();
   });
 
-  socket.on("addToLibrary", async song => {
-    if (song.Type && song.ID) {
-      let newSong = await addSongToLibrary(song);
-      newSong.save(async err => {
-        if (err) {
-          console.log(err);
-          socket.emit("addToLibraryError");
-        } else {
-          io.emit("reloadLibrary", await getLibrary());
-        }
-      });
+  on(`skip:vote`, (data, user) => {
+    if (!settings.get(`voteSkip`)) return toast(socket, `Vote to skip is off`);
+    const current = engine.current;
+    const { queueId } = util.asObject(data);
+    if (!current || (queueId && queueId !== current.queueId)) return;
+    voteSkip.follow(current.queueId);
+    voteSkip.toggle(user.unique_id);
+    syncVotes();
+  });
+
+  on(`react`, (data, user) => {
+    const { emoji, sticker } = util.asObject(data);
+    const result = sticker !== undefined ? reactions.sticker(user.unique_id, sticker) : reactions.react(user.unique_id, emoji);
+    if (!result.ok) return toast(socket, result.message);
+    io.emit(`reaction`, result.reaction);
+  });
+
+  on(`settings:update`, data => {
+    const result = settings.update(data);
+    if (!result.ok) return toast(socket, result.message);
+    emitSettings();
+    if (result.key === `normalizeVolume`) {
+      if (result.value) loudness.scheduleUnmeasured();
+      Player.refreshGain();
+    }
+    if (result.key === `lyrics`) scheduleLyricsPrefetch();
+    if (result.key === `autoplaySimilar`) prepareSimilar();
+    syncVotes();
+  });
+
+  // ---- library ----
+  on(`addToLibrary`, song => {
+    if (song && song.Type && song.ID) {
+      try {
+        const record = Song.toRecord(song);
+        Song.save(record, socket.userId);
+        io.emit(`reloadLibrary`, getLibrary());
+        enrichSong(record, () => io.emit(`reloadLibrary`, getLibrary()));
+      } catch (err) {
+        util.log(err.message);
+        socket.emit(`addToLibraryError`);
+      }
     } else {
-      socket.emit("addToLibraryError");
+      socket.emit(`addToLibraryError`);
     }
-    updateClients();
   });
 
-  socket.on("removeFromLibrary", song => {
-    if (song.Type && song.ID) {
-      //Add to users mongo library
-      Song.deleteOne({ id: song.ID, source: song.Type }, async err => {
-        if (err) {
-          console.log(err);
-          socket.emit("removeFromLibraryError");
-        } else {
-          io.emit("reloadLibrary", await getLibrary());
-        }
-      });
+  on(`removeFromLibrary`, song => {
+    if (song && song.Type && song.ID) {
+      Song.remove(song.ID, song.Type);
+      io.emit(`reloadLibrary`, getLibrary());
     } else {
-      socket.emit("removeFromLibraryError");
+      socket.emit(`removeFromLibraryError`);
     }
-    updateClients();
   });
 
-  socket.on("removeArtistFromLibrary", songArray => {
-    let ids = songArray.map(song => song.ID);
+  const removeMany = songArray => {
+    const ids = Array.isArray(songArray) ? songArray.map(song => song.ID).filter(Boolean) : [];
 
     if (ids.length > 0) {
-      //Add to users mongo library
-      Song.deleteMany({ id: { $in: ids } }, async err => {
-        if (err) {
-          console.log(err);
-          socket.emit("removeFromLibraryError");
-        } else {
-          io.emit("reloadLibrary", await getLibrary());
-        }
-      });
+      Song.removeMany(ids);
+      io.emit(`reloadLibrary`, getLibrary());
     } else {
-      socket.emit("removeFromLibraryError");
+      socket.emit(`removeFromLibraryError`);
     }
-    updateClients();
+  };
+
+  on(`removeArtistFromLibrary`, removeMany);
+
+  on(`removeAlbumFromLibrary`, removeMany);
+
+  on(`setArtistImage`, ({ name, image }) => {
+    Song.setArtistImage(name, image);
+    io.emit(`reloadLibrary`, getLibrary());
   });
 
-  socket.on("removeAlbumFromLibrary", songArray => {
-    let ids = songArray.map(song => song.ID);
+  on(`setAlbumImage`, ({ name, image }) => {
+    Song.setAlbumImage(name, image);
+    io.emit(`reloadLibrary`, getLibrary());
+  });
 
-    if (ids.length > 0) {
-      //Add to users mongo library
-      Song.deleteMany({ id: { $in: ids } }, async err => {
-        if (err) {
-          console.log(err);
-          socket.emit("removeFromLibraryError");
-        } else {
-          io.emit("reloadLibrary", await getLibrary());
-        }
-      });
-    } else {
-      socket.emit("removeFromLibraryError");
+  // ---- statuses, chat and pokes ----
+  on(`status:set`, data => {
+    const result = social.setStatus(socket.userId, data);
+    if (!result.ok) return toast(socket, result.message);
+    io.emit(`status:changed`, { userId: socket.userId, status: result.status });
+  });
+
+  on(`status:clear`, (data, user) => {
+    const result = social.clearStatus(user, util.asObject(data).userId);
+    if (!result.ok) return toast(socket, result.message);
+    if (result.cleared) io.emit(`status:changed`, { userId: result.userId, status: null });
+  });
+
+  on(`chat:send`, (data, user) => {
+    const result = chat.send(user, data);
+    if (!result.ok) return toast(socket, result.message);
+    emitTo(chat.audience(result.message), `chat:message`, result.message);
+  });
+
+  on(`chat:delete`, (data, user) => {
+    const result = chat.remove(user, util.asObject(data).id);
+    if (!result.ok) return toast(socket, result.message);
+    emitTo(chat.audience(result), `chat:deleted`, { id: result.id });
+  });
+
+  on(`chat:read`, (data, user) => chat.markRead(user.unique_id, data));
+
+  on(`poke`, (data, user) => {
+    const result = social.poke(user.unique_id, util.asObject(data).userId);
+    if (!result.ok) return toast(socket, result.message);
+    emitTo([result.to], `poked`, { from: user.unique_id });
+  });
+
+  // ---- playlists ----
+  const playlistResult = (result, onOk) => {
+    if (!result.ok) return toast(socket, result.message);
+    emitPlaylistsChanged();
+    onOk?.(result);
+  };
+
+  on(`playlist:create`, (data, user) =>
+    playlistResult(playlists.create(user, data), ({ id, name }) => socket.emit(`playlist:created`, { id, name }))
+  );
+
+  on(`playlist:rename`, (data, user) => playlistResult(playlists.rename(user, data)));
+
+  on(`playlist:delete`, (data, user) => playlistResult(playlists.remove(user, data)));
+
+  on(`playlist:addTracks`, (data, user) =>
+    playlistResult(playlists.addTracks(user, data), ({ added, name }) => toast(socket, `Added ${added} to ${name}`, `info`))
+  );
+
+  on(`playlist:removeTrack`, (data, user) => playlistResult(playlists.removeTrack(user, data)));
+
+  on(`playlist:removeTracks`, (data, user) => playlistResult(playlists.removeTracks(user, data)));
+
+  on(`playlist:reorder`, (data, user) => playlistResult(playlists.reorder(user, data)));
+
+  on(`playlist:queue`, (data, user) => {
+    const result = playlists.tracksToQueue(data);
+    if (!result.ok) return toast(socket, result.message);
+    const items = finishAdd(intake.add(user, result.tracks), result.tracks.length);
+    if (items.length) toast(socket, `Queued ${items.length} from ${result.name}`, `info`);
+  });
+
+  on(`playlist:saveDay`, (data, user) =>
+    playlistResult(playlists.saveDay(user, data), ({ id, name }) => socket.emit(`playlist:created`, { id, name }))
+  );
+
+  // ---- speaker protocol ----
+  on(`speaker:select`, ({ speakerId } = {}) => {
+    if (!Player.selectSpeaker(speakerId)) toast(socket, `That speaker isn't connected`);
+  });
+
+  on(`speaker:register`, ({ name, kind } = {}) => Player.registerSpeaker(socket, name, kind));
+
+  on(`speaker:position`, data => Player.onPosition(socket.id, data));
+
+  on(`speaker:ended`, data => Player.onEnded(socket.id, data));
+
+  on(`speaker:error`, data => Player.onError(socket.id, data));
+
+  on(`speaker:control`, ({ action } = {}) => {
+    if (!Player.control(socket.id, action)) toast(socket, `Only the TV can use the remote`);
+  });
+
+  socket.on(`disconnect`, () => {
+    Player.removeSpeaker(socket.id);
+    if (socket.userId) {
+      const stillHere = [...io.sockets.sockets.values()].some(s => s.userId === socket.userId);
+      if (!stillHere && onlineIds.has(socket.userId)) {
+        presenceGrace.schedule(socket.userId);
+        syncVotes();
+      }
     }
-    updateClients();
   });
-
-  socket.on("setArtistImage", async ({ name, image }) => {
-    await Song.updateMany({ artist: name }, { artistImage: image }).exec();
-    io.emit("reloadLibrary", await getLibrary());
-  });
-
-  socket.on("setAlbumImage", async ({ name, image }) => {
-    await Song.updateMany({ album: name }, { image: image }).exec();
-    io.emit("reloadLibrary", await getLibrary());
-  });
-
-  socket.on("disconnect", function() {
-    users = users.filter(usr => usr.id !== socket.userId && usr.id);
-  });
-
-  socket.on("getupdate", () => updateClients());
 });
 
-const mongoose = require(`mongoose`);
-mongoose.set(`useNewUrlParser`, true);
-mongoose.set(`useFindAndModify`, false);
-mongoose.set(`useCreateIndex`, true);
-mongoose.set(`useUnifiedTopology`, true);
-mongoose.connect(`${process.env.DBURL}/${process.env.DB}`, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-  useCreateIndex: true
-});
-const db = mongoose.connection;
+ensureYtdlp()
+  .then(() => {
+    Player.warm();
+    updateYtdlpInBackground();
+  })
+  .catch(err => util.log(`yt-dlp unavailable, playback will fail: ${err.message}`));
 
-db.on(`error`, console.error.bind(console, `connection error: `));
+cache.evict();
+spotifyservice.probe();
 
-db.once(`open`, () => {
-  console.log(`connected to MongoDB`);
-  server.listen(port, () => {
-    console.log(`listening on port ${port} - ${process.env.NODE_ENV}`);
-  });
+const DAY_MS = 24 * 3600 * 1000;
+const pruneChat = () => chat.prune();
+pruneChat();
+setInterval(pruneChat, DAY_MS).unref();
+setInterval(
+  () => social.sweepExpired().forEach(userId => io.emit(`status:changed`, { userId, status: null })),
+  60 * 1000
+).unref();
+
+party.watch(() => io.emit(`party:changed`));
+
+queueStore.restore();
+
+const reassigned = User.reassignRetiredPresets(avatarPresets.findPreset, avatarPresets.randomPreset);
+if (reassigned) util.log(`gave ${reassigned} user(s) a new avatar after the preset set changed`);
+
+server.listen(port, () => {
+  util.log(`listening on port ${port}`);
+  util.log(`host link (keep private): ${hostSecret.claimUrl()}`);
+  const stopMdns = advertiseMdns({ port, version: pkg.version });
+  const shutdown = () => {
+    stopMdns();
+    queueStore.flush();
+    setTimeout(() => process.exit(0), 300).unref();
+  };
+  process.on(`SIGINT`, shutdown);
+  process.on(`SIGTERM`, shutdown);
 });

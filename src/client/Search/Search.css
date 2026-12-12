@@ -1,0 +1,33 @@
+.sx-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-3); background: linear-gradient(180deg, var(--bg) 80%, transparent); }
+.sx-field { display: flex; align-items: center; gap: var(--space-2); }
+.sx-custom { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; padding: 0; background: transparent; color: var(--accent); font-size: 34px; cursor: pointer; }
+.sx-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line); }
+.sx-chip { container-type: inline-size; min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.sx-chip-in { display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; white-space: nowrap; }
+.sx-chip-in i { display: block; flex: none; line-height: 1; }
+@container (max-width: 100px) { .sx-chip-in { gap: 4px; font-size: var(--fs-xs); } }
+@container (max-width: 84px) { .sx-chip-in i { display: none; } }
+@container (max-width: 64px) { .sx-chip-label { display: none; } .sx-chip-in i { display: block; font-size: 16px; } }
+.sx-chip-on { background: var(--accent); color: var(--on-accent); }
+.sx { padding-bottom: var(--space-3); }
+.sx-tools { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 var(--space-4); }
+.sx-count { font-size: var(--fs-sm); font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sx-sort { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; }
+.sx-sort select { appearance: none; min-height: 44px; padding: 0 var(--space-1) 0 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.sx-sort select option { color: #000; }
+.sx-clear { min-height: 44px; padding: 0 var(--space-2); border: 0; background: transparent; color: var(--accent); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.sx-recent { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 48px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-m); background: transparent; color: var(--text); font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.sx-recent svg { flex: none; color: var(--text-3); font-size: 18px; }
+.sx-recent span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-stale { opacity: 0.5; transition: opacity 0.2s; }
+
+.sx-link { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); margin: var(--space-3) var(--space-4); padding: var(--space-4); border-left: 3px solid var(--accent); border-radius: var(--radius-m); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line); }
+.sx-link-icon { font-size: 28px; color: var(--accent); }
+.sx-link-title { font-size: var(--fs-lg); font-weight: 800; color: var(--text); }
+.sx-link-kind { margin-top: 2px; font-size: var(--fs-md); font-weight: 600; color: var(--accent); }
+.sx-link-url { margin-top: 2px; font-size: var(--fs-sm); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-link .mb-button { grid-column: 1 / -1; }
+
+.sx-similar { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) var(--space-4) 0; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-l); background: rgba(var(--accent-rgb), 0.14); color: var(--accent); }
+.sx-similar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-sm); }
+.sx-similar-close { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); font-size: 20px; cursor: pointer; }

@@ -1,0 +1,33 @@
+.ly { position: relative; box-sizing: border-box; width: 100%; max-width: 560px; height: min(72vw, 40dvh, 420px); min-height: 200px; margin: 0 auto; padding: 38% var(--space-4); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; text-align: center; -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent); }
+.ly::-webkit-scrollbar { display: none; }
+.ly-note { display: flex; align-items: center; justify-content: center; padding: 0; font-size: var(--fs-lg); font-weight: 700; color: var(--text-3); -webkit-mask-image: none; mask-image: none; }
+.ly-line { margin: 0; padding: 6px 0; font-size: clamp(20px, 5.6vw, 26px); font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; color: var(--text-3); transition: color 0.4s, transform 0.4s; transform-origin: center; }
+.ly-past { color: var(--text-4); }
+.ly-on { color: var(--accent); transform: scale(1.04); }
+.ly-plain { padding: 3px 0; font-size: var(--fs-lg); font-weight: 600; color: var(--text-2); }
+.ly-gap { height: 14px; }
+
+@media (min-width: 900px) {
+  .ly { height: min(40vw, 60dvh, 460px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ly-line { transition: none; }
+  .ly-on { transform: none; }
+}
+
+.ly-tv-band { position: relative; min-height: 0; overflow: hidden; font-size: calc(var(--u) * 2.9); }
+.ly-tv-line { --y: 0px; --s: 0.92; position: absolute; top: 50%; left: 0; right: 0; font-weight: 800; line-height: 1.2; text-wrap: balance; color: var(--text-3); opacity: 0; transform: translateY(calc(-50% + var(--y))) scale(var(--s)); transform-origin: left center; transition: transform 0.4s ease-out, opacity 0.4s ease-out; will-change: transform, opacity; }
+.ly-tv-o0 { --s: 1; opacity: 1; color: var(--text); }
+.ly-tv-o1 { opacity: 0.5; }
+.ly-tv-o2 { opacity: 0.28; --s: 0.88; }
+.ly-tv-o-1 { opacity: 0.4; --s: 0.86; }
+.ly-tv-o-2 { opacity: 0; --s: 0.8; }
+.ly-tv-o3 { opacity: 0; --s: 0.84; }
+.ly-tv-gap { color: var(--text-3); animation: ly-note 2.4s ease-in-out infinite; }
+@keyframes ly-note { 50% { opacity: 0.45; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ly-tv-line { transition: opacity 0.4s; transform: translateY(calc(-50% + var(--y))); }
+  .ly-tv-gap { animation: none; }
+}

@@ -1,0 +1,26 @@
+/* Tab bar and mini player */
+.tb { position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; box-sizing: border-box; height: calc(var(--tabbar-h) + var(--safe-b)); padding: 0 max(var(--space-2), env(safe-area-inset-right)) var(--safe-b) max(var(--space-2), env(safe-area-inset-left)); background: rgba(18, 20, 29, 0.88); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); border-top: 1px solid var(--line); transition: transform 0.3s ease; }
+.tb-hidden { transform: translateY(100%); }
+.tb-item { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; color: var(--text-3); font-size: 22px; cursor: pointer; transition: color 0.2s; }
+.tb-item span { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.02em; }
+.tb-on { color: var(--accent); }
+
+.mp { position: fixed; z-index: 20; left: var(--space-2); right: var(--space-2); max-width: 640px; margin: 0 auto; bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--space-2)); height: calc(var(--mini-h) - var(--space-2)); box-sizing: border-box; display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1) 0 var(--space-2); border-radius: var(--radius-l); overflow: hidden; background: rgba(35, 39, 56, 0.9); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line); }
+.mp::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.28), transparent 70%); }
+.mp-main { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); height: 100%; border: 0; padding: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.mp-art { width: 42px; height: 42px; flex: none; border-radius: var(--radius-s); background: var(--surface-2) center / cover; display: flex; align-items: center; justify-content: center; color: var(--text-4); font-size: 20px; }
+.mp-info { min-width: 0; }
+.mp-name { font-size: var(--fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-artist { font-size: var(--fs-sm); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-play, .mp-up { position: relative; width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; padding: 0; background: transparent; color: var(--text); font-size: 26px; cursor: pointer; }
+.mp-up { font-size: 20px; color: var(--text-3); }
+.mp-play { background: var(--accent); color: var(--on-accent); font-size: 22px; }
+.mp-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--fill-2); }
+.mp-progress i { display: block; height: 100%; background: var(--accent); transition: width 0.25s linear; }
+
+@media (prefers-reduced-motion: reduce) { .tb, .mp-progress i { transition: none; } }
+
+.stt { position: fixed; z-index: 19; right: var(--space-4); bottom: calc(var(--chrome-h) + var(--space-3)); width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; padding: 0; background: var(--surface-3); color: var(--text); font-size: 22px; box-shadow: var(--shadow-2); cursor: pointer; }
+.tb-item { min-width: 0; padding: 0; }
+.tb-item .tb-icon { position: relative; display: flex; font-size: 22px; letter-spacing: 0; }
+.tb-badge { position: absolute; top: -4px; right: -10px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: var(--radius-s); background: var(--danger); color: #fff; font-size: 10px; font-weight: 800; font-style: normal; line-height: 16px; text-align: center; letter-spacing: 0; }

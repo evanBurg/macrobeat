@@ -2,13 +2,12 @@
   "short_name": "Macrobeat",
   "name": "Macrobeat",
   "icons": [
-    {
-      "src": "./img/logo/logo.png",
-      "sizes": "48x48 144x144 192x192 512x512"
-    }
+    { "src": "./img/logo/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./img/logo/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./img/logo/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "start_url": "./",
   "display": "standalone",
-  "theme_color": "#333333",
-  "background_color": "#ffffff"
+  "theme_color": "#0b0d14",
+  "background_color": "#0b0d14"
 }

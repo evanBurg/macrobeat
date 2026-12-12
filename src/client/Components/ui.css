@@ -1,0 +1,47 @@
+/* Small local replacements for the gestalt components the app used, built on theme.css tokens. */
+.mb-text { font-family: var(--font); font-size: var(--fs-md); line-height: 1.4; color: var(--text-2); margin: 0; word-break: break-word; }
+.mb-header { font-family: var(--font); font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; color: var(--text); margin: 0; }
+.mb-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); line-height: 1.2; cursor: pointer; border: 0; border-radius: var(--radius-pill); background: var(--fill-2); padding: 12px 18px; min-height: 44px; color: var(--text); font-weight: 700; font-size: var(--fs-md); transition: background 0.2s, transform 0.1s; }
+.mb-button svg { display: block; flex: none; font-size: 1.25em; }
+.mb-button:hover { background: var(--fill-3); }
+.mb-button:active { transform: scale(0.97); }
+.mb-button-primary { background: var(--accent); color: var(--on-accent); }
+.mb-button-primary:hover { background: var(--accent); filter: brightness(1.1); }
+.mb-mask { overflow: hidden; }
+.mb-input { box-sizing: border-box; width: 100%; border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--fill-2); padding: 12px 18px; min-height: 48px; font-size: var(--fs-lg); color: var(--text); outline: none; transition: border-color 0.2s, background 0.2s; }
+.mb-input::placeholder { color: var(--text-3); }
+.mb-input:focus { border-color: var(--accent); background: var(--fill-1); }
+.mb-input::-webkit-search-cancel-button { filter: invert(1); opacity: 0.6; }
+.mb-segmented { display: flex; background: var(--fill-1); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 4px; margin: 0 var(--space-4); }
+.mb-segmented-item { flex: 1; display: flex; justify-content: center; align-items: center; min-height: 36px; border: 0; background: transparent; border-radius: var(--radius-pill); padding: 4px 8px; color: var(--text-3); font-size: var(--fs-md); font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.mb-segmented-item.selected { background: var(--accent); color: var(--on-accent); }
+.mb-label { font-size: var(--fs-xs); color: var(--text-3); }
+
+/* Toasts look like Android's: a dark see-through pill near the bottom. Only the close button takes touches. */
+.mb-toast-at { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--space-2)); display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none; }
+.mb-toast-mini { bottom: calc(var(--chrome-h) + var(--space-2)); }
+.mb-toast-select { bottom: calc(120px + var(--safe-b)); }
+.mb-toast-screen { bottom: calc(var(--space-4) + var(--safe-b)); }
+.mb-toast { display: flex; align-items: center; gap: var(--space-1); max-width: min(420px, 100%); box-sizing: border-box; padding: 6px 6px 6px var(--space-4); border-radius: 999px; background: rgba(20, 20, 22, 0.88); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); color: #fff; font-size: var(--fs-md); font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.mb-toast-text { padding: 4px 0; }
+.mb-toast-x { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgba(255, 255, 255, 0.7); font-size: 18px; cursor: pointer; pointer-events: auto; }
+.mb-toast-x:active { background: rgba(255, 255, 255, 0.12); }
+
+.mb-page { display: flex; flex-direction: column; width: 100%; min-height: 100dvh; box-sizing: border-box; padding-bottom: calc(var(--chrome-h) + var(--space-6)); overflow-x: clip; }
+.mb-page-head { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--space-5) + env(safe-area-inset-top, 0px)) var(--space-5) var(--space-3); }
+.mb-page-title { font-size: var(--fs-display); }
+.mb-page-avatar { padding: 2px; border: 0; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 0 0 2px var(--fill-3); }
+.mb-row { display: flex; width: 100%; justify-content: space-between; align-items: center; }
+
+.mb-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); box-sizing: border-box; width: calc(100% - 2 * var(--space-5)); max-width: 420px; margin: var(--space-5) auto; padding: var(--space-6) var(--space-5); border-radius: var(--radius-l); background: var(--fill-1); border: 1px dashed var(--fill-3); text-align: center; color: var(--text-3); }
+.mb-empty-icon { font-size: 40px; color: var(--accent); opacity: 0.85; }
+.mb-empty-title { font-size: var(--fs-lg); font-weight: 700; color: var(--text-2); }
+.mb-empty-hint { font-size: var(--fs-sm); }
+
+.mb-input-invalid { border-color: var(--danger); }
+.mb-button:disabled { opacity: 0.6; cursor: default; }
+
+/* Dense controls keep their look but reach a 44px touch target */
+.mb-segmented-item, .lb-chip, .hm-qr, .hm-head-link, .ua-open, .ch-chip button { position: relative; }
+.mb-segmented-item::after, .lb-chip::after, .hm-qr::after, .hm-head-link::after { content: ""; position: absolute; inset: calc(50% - 22px) 0; }
+.ua-open::after, .ch-chip button::after { content: ""; position: absolute; inset: calc(50% - 22px); }

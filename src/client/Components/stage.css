@@ -1,0 +1,28 @@
+/* Backdrop and cover-with-vinyl shared by Now Playing and the speaker. Size it with --art. */
+.st-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(120% 70% at 50% 0%, rgba(var(--accent-rgb), 0.35), transparent 70%), var(--bg); transition: background 0.8s; }
+.st-bg-img { position: absolute; inset: -12%; background-size: cover; background-position: center; filter: blur(48px) saturate(1.5) brightness(0.7); will-change: transform; }
+.st-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 9, 14, 0.25), rgba(8, 9, 14, 0.7)); }
+.st-stage { position: relative; --art: min(72vw, 40dvh, 420px); width: var(--art); height: var(--art); transform: translateX(-13%); flex: none; }
+.st-vinyl { position: absolute; inset: 0; transform: translateX(26%) scale(0.96); }
+.st-vinyl-disc { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: repeating-radial-gradient(circle at center, #23252e 0, #23252e 2px, #121319 3px, #121319 4px), #121319; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.5); animation: st-spin 14s linear infinite; animation-play-state: paused; }
+.st-vinyl-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 20%, rgba(255, 255, 255, 0.09) 25%, transparent 30% 70%, rgba(255, 255, 255, 0.09) 75%, transparent 80%); }
+.st-spinning .st-vinyl-disc { animation-play-state: running; }
+.st-vinyl-label { position: relative; overflow: hidden; width: 34%; height: 34%; border-radius: 50%; background-color: var(--accent); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; transition: background-color 0.6s; }
+.st-vinyl-label-img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.st-vinyl-hole { position: relative; z-index: 1; width: 14%; height: 14%; border-radius: 50%; background: var(--bg); }
+.st-cover { position: absolute; inset: 0; border-radius: var(--radius-l); overflow: hidden; box-shadow: var(--shadow-3); background: var(--surface-2); }
+.st-cover-img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.st-cover-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--art) * 0.3); color: var(--text-4); background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.35), var(--surface-2)); }
+@keyframes st-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .st-vinyl-disc { animation: none; }
+  .st-bg { transition: none; }
+}
+
+/* Registered so the accent glides to the new artwork's colour instead of snapping (see applyAccent) */
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #7c9cff; }
+@property --accent-rgb { syntax: "<number>#"; inherits: true; initial-value: 124, 156, 255; }
+@property --on-accent { syntax: "<color>"; inherits: true; initial-value: #0b0d14; }
+:root { transition: --accent 0.9s ease, --accent-rgb 0.9s ease, --on-accent 0.9s ease; }
+@media (prefers-reduced-motion: reduce) { :root { transition: none; } }

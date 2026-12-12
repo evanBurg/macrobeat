@@ -1,0 +1,15 @@
+.sr { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-2) var(--space-1) var(--space-2) var(--space-2); box-sizing: border-box; }
+.sr-art { position: relative; width: 48px; height: 48px; flex: none; border-radius: var(--radius-s); overflow: hidden; background: var(--surface-3) center / cover; display: flex; align-items: center; justify-content: center; color: var(--text-4); font-size: 22px; }
+.sr-info { flex: 1; min-width: 0; }
+.sr-name { font-size: var(--fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr-sub { font-size: var(--fs-sm); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr-add { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; padding: 0; background: transparent; color: var(--text-3); font-size: 24px; cursor: pointer; transition: color 0.2s, background 0.2s; }
+.sr-add:hover { background: var(--fill-2); color: var(--text); }
+.sr-added { color: var(--accent); }
+.sr-picked { background: rgba(var(--accent-rgb), 0.14); }
+.sr-check { flex: none; box-sizing: border-box; width: 24px; height: 24px; margin: 0 10px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--track); border-radius: 50%; color: var(--on-accent); font-size: 16px; transition: background 0.15s, border-color 0.15s; }
+.sr-on { background: var(--accent); border-color: var(--accent); }
+.sr-skeleton .sr-art { background: none; }
+.sr-line { height: 14px; margin: 4px 0; }
+.sr-line-sub { height: 11px; }
+.sr-num { flex: none; width: 28px; text-align: center; font-size: var(--fs-md); font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }

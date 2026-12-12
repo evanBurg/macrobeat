@@ -1,0 +1,54 @@
+/* Now Playing widgets: marquee, equalizer, wave scrubber, volume slider. Colors come from --accent / --on-accent. */
+.mq { overflow: hidden; white-space: nowrap; max-width: 100%; }
+.mq-track { display: inline-flex; will-change: transform; }
+.mq-run { -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.mq-run .mq-track { animation: mq-scroll var(--mq-dur) linear infinite; }
+@keyframes mq-scroll { 0%, 8% { transform: translateX(0); } 100% { transform: translateX(calc(-1 * var(--mq-dist))); } }
+
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; flex: none; }
+.eq i { display: block; width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: eq-bounce 0.9s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -0.4s; animation-duration: 0.7s; }
+.eq i:nth-child(3) { animation-delay: -0.2s; animation-duration: 1.1s; }
+.eq-paused i { animation-play-state: paused; transform: scaleY(0.3); }
+@keyframes eq-bounce { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+
+.ws { width: 100%; }
+.ws-track { position: relative; height: 64px; touch-action: pan-y; cursor: pointer; outline: none; user-select: none; -webkit-user-select: none; border-radius: var(--radius-s); }
+.ws-track:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.ws-off { opacity: 0.4; cursor: default; }
+.ws-bars { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; }
+.ws-bars i { display: block; width: 3px; border-radius: 2px; }
+.ws-dim i { background: var(--track); }
+.ws-lit { transition: clip-path 0.25s linear; }
+.ws-lit i { background: var(--accent); }
+.ws-drag .ws-lit { transition: none; }
+.ws-thumb { position: absolute; top: 4px; bottom: 4px; width: 0; transition: left 0.25s linear; }
+.ws-drag .ws-thumb { transition: none; }
+.ws-thumb::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--text); opacity: 0; transition: opacity 0.15s; }
+.ws-drag .ws-thumb::before, .ws-track:focus-visible .ws-thumb::before { opacity: 0.9; }
+.ws-bubble { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); margin-bottom: 4px; padding: 3px 8px; border-radius: var(--radius-s); background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-times { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.ws-total { font: inherit; color: inherit; background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0 0 0 16px; cursor: pointer; text-align: right; }
+.ws-times > span { min-height: 44px; display: flex; align-items: center; }
+
+.vol { display: flex; align-items: center; gap: 12px; color: var(--text-2); min-height: 44px; }
+.vol-icon { font-size: 22px; flex: none; }
+.vol-value { width: 28px; text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vol-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0; background: transparent; cursor: pointer; touch-action: none; }
+.vol-range:focus { outline: none; }
+.vol-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--fill), var(--track) var(--fill)); }
+.vol-range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+.vol-range::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+.vol-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; border: 0; background: var(--text); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+.vol-range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--text); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+.vol-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mq-run .mq-track { animation: none; }
+  .mq-run { -webkit-mask-image: none; mask-image: none; }
+  .mq { text-overflow: ellipsis; }
+  .eq i { animation: none; transform: scaleY(0.6); }
+  .ws-lit, .ws-thumb { transition: none; }
+}
+.ws-ro { cursor: default; }
+.ws-ro .ws-thumb { display: none; }

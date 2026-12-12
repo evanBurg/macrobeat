@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="dark" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0b0d14" />
+    <link rel="icon" href="/img/logo/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/logo/icon-192.png" />
+    <link
+      rel="stylesheet"
+      href="https://use.fontawesome.com/releases/v5.7.2/css/all.css"
+      integrity="sha384-fnmOCqbTlWIlj8LyTjo7mOUStjsKC4pOpQbqyi7RrhN7udi9RwhKkMHpvLbHG9Sr"
+      crossorigin="anonymous"
+    />
+    <title>Macrobeat</title>
+  <script>
+    // This prevents unnecessary errors when Media Session API is not available.
+    navigator.mediaSession = navigator.mediaSession || {};
+    navigator.mediaSession.setActionHandler =
+      navigator.mediaSession.setActionHandler || function() {};
+    window.MediaMetadata = window.MediaMetadata || function() {};
+  </script>
+  </head>
+  <body>
+    <div id="react-root">
+      <noscript
+        ><h1 style="text-align: center;">
+          If you are seeing this text, there was an issue loading the
+          Javascript, try again!
+        </h1></noscript
+      >
+    </div>
+    <script type="module" src="/src/client/app.js"></script>
+  </body>
+</html>
