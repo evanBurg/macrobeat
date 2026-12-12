@@ -43,6 +43,7 @@ import AddToPlaylist from "./Playlists/AddToPlaylist";
 import keepFocusVisible from "./Components/keepFocusVisible";
 import { byUser, withoutExpired } from "./Status/statusTools";
 import { DEFAULT_SETTINGS } from "./Party/partyTools";
+import { loadMediaControls, mediaControlsSupported, saveMediaControls } from "./mediaControls";
 
 const CHAT_TAB = 3;
 
@@ -116,6 +117,7 @@ class App extends Component {
       playing: false,
       socket: io({ autoConnect: false }),
       firstLoginOpen: false,
+      mediaControls: loadMediaControls(),
       settingsOpen: false,
       users: [],
       speakers: [],
@@ -447,43 +449,68 @@ class App extends Component {
   };
 
   audioTag = null;
+
+  // Looping silence makes the browser treat the page as playing: the OS shows its media controls and Android keeps the connection alive in the background
   setUpNotification = () => {
-    if (!this.audioTag && navigator.mediaSession) {
-      this.audioTag = document.createElement('audio');
-      document.body.appendChild(this.audioTag);
-      // Looping silence keeps the browser's media notification (lock-screen controls) alive.
-      this.audioTag.src = createSilentAudioUrl();
-      this.audioTag.loop = true;
-      this.audioTag.play().catch(() => {});
-    }
-  }
+    if (this.audioTag || !this.state.mediaControls || !mediaControlsSupported()) return;
+    this.audioTag = document.createElement("audio");
+    document.body.appendChild(this.audioTag);
+    this.audioTag.src = createSilentAudioUrl();
+    this.audioTag.loop = true;
+    this.audioTag.play().catch(() => {});
+    const session = navigator.mediaSession;
+    const hostOnly = action => () => isHostRole(this.state.User && this.state.User.role) && this.state.socket.emit(action);
+    session.setActionHandler("previoustrack", hostOnly("prevTrack"));
+    session.setActionHandler("nexttrack", hostOnly("nextTrack"));
+    session.setActionHandler("play", () => !this.state.playing && this.state.socket.emit("playpause"));
+    session.setActionHandler("pause", () => this.state.playing && this.state.socket.emit("playpause"));
+    this.richMediaNotification();
+  };
+
+  tearDownNotification = () => {
+    if (!this.audioTag) return;
+    this.audioTag.pause();
+    URL.revokeObjectURL(this.audioTag.src);
+    this.audioTag.remove();
+    this.audioTag = null;
+    const session = navigator.mediaSession;
+    ["previoustrack", "nexttrack", "play", "pause"].forEach(action => session.setActionHandler(action, null));
+    session.metadata = null;
+    session.playbackState = "none";
+  };
+
+  setMediaControls = on => {
+    saveMediaControls(on);
+    this.setState({ mediaControls: on }, on ? this.setUpNotification : this.tearDownNotification);
+  };
 
   richMediaNotification = () => {
-    if (this.audioTag && navigator.mediaSession && window.MediaMetadata) {
-
-      let { playing } = this.state;
-      playing ? this.audioTag.play().catch(() => {}) : this.audioTag.pause()
-      let song = this.state.Queue && this.state.Queue.CurrentSong;
-      
-      if (song && (!navigator.mediaSession.metadata || song.Name !== navigator.mediaSession.metadata.title)) {
-        try {
-          const meta = { title: song.Name || "", artist: song.Artist || "", album: song.Album || "" };
-          if (song.Image) meta.artwork = [{ src: new URL(song.Image, window.location.href).href }];
-          navigator.mediaSession.metadata = new MediaMetadata(meta);
-        } catch (err) {
-          navigator.mediaSession.metadata = null;
-        }
-
-        navigator.mediaSession.playbackState = playing ? "playing" : "paused"
-
-        const hostOnly = action => () => isHostRole(this.state.User && this.state.User.role) && this.state.socket.emit(action);
-        navigator.mediaSession.setActionHandler('previoustrack', hostOnly("prevTrack"));
-        navigator.mediaSession.setActionHandler('nexttrack', hostOnly("nextTrack"));
-        navigator.mediaSession.setActionHandler('play', () => { this.audioTag.play().catch(() => {}); this.state.socket.emit("playpause") });
-        navigator.mediaSession.setActionHandler('pause', () => { this.audioTag.pause(); this.state.socket.emit("playpause") });
+    if (!this.audioTag) return;
+    const session = navigator.mediaSession;
+    const { playing, positionMs, currentDuration } = this.state;
+    // The silence keeps playing while the party is paused so the controls stay up
+    this.audioTag.play().catch(() => {});
+    const song = this.state.Queue && this.state.Queue.CurrentSong;
+    if (!song) {
+      session.metadata = null;
+    } else if (!session.metadata || song.Name !== session.metadata.title || (song.Artist || "") !== session.metadata.artist) {
+      try {
+        const meta = { title: song.Name || "", artist: song.Artist || "", album: song.Album || "" };
+        if (song.Image) meta.artwork = [{ src: new URL(song.Image, window.location.href).href }];
+        session.metadata = new MediaMetadata(meta);
+      } catch {
+        session.metadata = null;
       }
     }
-  }
+    session.playbackState = playing ? "playing" : "paused";
+    if (session.setPositionState && currentDuration > 0) {
+      try {
+        session.setPositionState({ duration: currentDuration, position: Math.min(positionMs / 1000, currentDuration), playbackRate: 1 });
+      } catch {
+        // Older browsers reject some position states
+      }
+    }
+  };
 
   reorderQueue = queue => {
     this.setState(
@@ -985,6 +1012,8 @@ class App extends Component {
       capabilities,
       skipVotes,
       setSetting: this.setSetting,
+      mediaControls: this.state.mediaControls,
+      setMediaControls: this.setMediaControls,
       overlayOpen,
       currentDuration,
       repeatState,

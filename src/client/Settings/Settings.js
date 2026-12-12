@@ -8,6 +8,7 @@ import ProfileScreen from "./ProfileScreen";
 import { HostBadge } from "../People/HostBadge";
 import StatusEditor from "../Status/StatusEditor";
 import { ScrollLock, overlay } from "../Components/motion";
+import { mediaControlsSupported } from "../mediaControls";
 import "./Settings.css";
 
 class Settings extends Component {
@@ -53,6 +54,18 @@ class Settings extends Component {
             </div>
           )}
         </div>
+
+        {mediaControlsSupported() && (
+          <div className="se-group se-device">
+            <button type="button" role="switch" aria-checked={ctx.mediaControls} className="se-row se-toggle" onClick={() => ctx.setMediaControls(!ctx.mediaControls)}>
+              <span className="se-text">
+                <span className="se-label">Show in media controls</span>
+                <span className="se-hint">Now playing appears in your notifications and lock screen. Might pause other audio on this device.</span>
+              </span>
+              <span className={`se-switch ${ctx.mediaControls ? "se-switch-on" : ""}`} aria-hidden="true"><i /></span>
+            </button>
+          </div>
+        )}
 
         <div className="se-title">Your status</div>
         <StatusEditor />

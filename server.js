@@ -95,8 +95,8 @@ const io = new SocketServer(server, { maxHttpBufferSize: 4e6 });
 
 const HEARTBEAT_MS = 5000;
 const BROADCAST_EVERY_MS = 2000;
-// Someone who switches apps for a moment stays listed this long
-const PRESENCE_GRACE_MS = 45 * 1000;
+// Someone who puts their phone away stays listed this long
+const PRESENCE_GRACE_MS = 15 * 60 * 1000;
 
 const onlineIds = new Set();
 
@@ -162,10 +162,13 @@ const emitPresence = (to = io) => {
 
 const emitSettings = (to = io) => to.emit(`settings:changed`, { settings: settings.all() });
 
+// Vote skip counts people with the page open, not those still listed after leaving
+const connectedCount = () => new Set([...io.sockets.sockets.values()].map(s => s.userId).filter(id => onlineIds.has(id))).size;
+
 let lastVotesKey = ``;
 
 const emitVotes = (to = io) => {
-  const state = voteSkip.state(onlineIds.size, settings.all());
+  const state = voteSkip.state(connectedCount(), settings.all());
   if (to === io) lastVotesKey = JSON.stringify(state);
   to.emit(`skip:votes`, state);
 };
@@ -176,8 +179,8 @@ const syncVotes = () => {
   voteSkip.follow(engine.current?.queueId);
   voteSkip.prune(onlineIds);
   if (!options.voteSkip) voteSkip.reset();
-  if (JSON.stringify(voteSkip.state(onlineIds.size, options)) !== lastVotesKey) emitVotes();
-  if (options.voteSkip && voteSkip.reached(onlineIds.size, options)) Player.next();
+  if (JSON.stringify(voteSkip.state(connectedCount(), options)) !== lastVotesKey) emitVotes();
+  if (options.voteSkip && voteSkip.reached(connectedCount(), options)) Player.next();
 };
 
 let lyricsTimer = null;
@@ -724,7 +727,10 @@ io.on(`connection`, socket => {
     Player.removeSpeaker(socket.id);
     if (socket.userId) {
       const stillHere = [...io.sockets.sockets.values()].some(s => s.userId === socket.userId);
-      if (!stillHere && onlineIds.has(socket.userId)) presenceGrace.schedule(socket.userId);
+      if (!stillHere && onlineIds.has(socket.userId)) {
+        presenceGrace.schedule(socket.userId);
+        syncVotes();
+      }
     }
   });
 });

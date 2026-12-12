@@ -1,7 +1,7 @@
-// One second of 8-bit mono silence as a WAV blob URL (replaces a remote silent mp3).
-export const createSilentAudioUrl = () => {
+// Silent 8-bit mono WAV as a blob URL. Android only shows a media notification for clips of 5 seconds or more.
+export const createSilentAudioUrl = (seconds = 30) => {
   const sampleRate = 8000;
-  const samples = sampleRate;
+  const samples = sampleRate * seconds;
   const buffer = new ArrayBuffer(44 + samples);
   const view = new DataView(buffer);
   const str = (offset, text) => [...text].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
