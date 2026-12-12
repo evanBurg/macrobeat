@@ -24,7 +24,7 @@ class Songs extends Component {
     this.measure();
   }
 
-  // The A–Z headers stick just under the search field
+  // The A-Z headers stick just under the search field
   measure() {
     const height = this.tools.current ? this.tools.current.offsetHeight : 0;
     if (height !== this.state.toolsHeight) this.setState({ toolsHeight: height });

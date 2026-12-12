@@ -10,8 +10,8 @@ export const letterOf = name => {
   return /[A-Z]/.test(first) ? first : "#";
 };
 
-export const ARTIST_SORTS = [{ key: "plays", label: "Most played" }, { key: "az", label: "A–Z" }];
-export const ALBUM_SORTS = [{ key: "recent", label: "Recent" }, { key: "az", label: "A–Z" }, { key: "artist", label: "Artist" }];
+export const ARTIST_SORTS = [{ key: "plays", label: "Most played" }, { key: "az", label: "A-Z" }];
+export const ALBUM_SORTS = [{ key: "recent", label: "Recent" }, { key: "az", label: "A-Z" }, { key: "artist", label: "Artist" }];
 export const SONG_SORTS = ALBUM_SORTS;
 
 // `plays` maps an artist name to its play count; artists it doesn't know about count as 0
@@ -38,7 +38,7 @@ export const sortSongs = (songs, mode) => {
   });
 };
 
-// Consecutive songs sharing a first letter, for the A–Z headers
+// Consecutive songs sharing a first letter, for the A-Z headers
 export const sectionsByLetter = (items, nameOf) => {
   const sections = [];
   items.forEach(item => {

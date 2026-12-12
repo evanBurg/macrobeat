@@ -3,6 +3,7 @@ import { AppContext } from "../AppContext";
 import { UserAvatar } from "../Components/avatar";
 import { IoChevronForward, IoQrCode } from "react-icons/io5";
 import HeadButton from "./HeadButton";
+import { plural } from "../Library/libraryTools";
 import { isActive } from "../Status/statusTools";
 import "../Status/status.css";
 
@@ -49,7 +50,7 @@ const Presence = ({ contributors }) => {
             </span>
             <span className="hm-person-name">{user.id === userID ? "You" : user.name || "Guest"}</span>
             {user.role === "host" && <span className="hm-person-host">Host</span>}
-            {plays.has(user.id) && <span className="hm-person-plays">{plays.get(user.id)} plays</span>}
+            {plays.has(user.id) && <span className="hm-person-plays">{plural(plays.get(user.id), "play")}</span>}
           </div>
         ))}
       </div>
