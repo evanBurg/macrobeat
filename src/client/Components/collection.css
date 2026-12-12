@@ -1,5 +1,5 @@
-.cv { position: fixed; z-index: 29; inset: 0; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; isolation: isolate; }
-.cv-bg { position: absolute; inset: -10%; z-index: -1; background-size: cover; background-position: center; filter: blur(50px) saturate(1.4) brightness(0.5); }
+.cv { position: fixed; z-index: 29; inset: 0; will-change: transform; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; isolation: isolate; }
+.cv-bg { position: absolute; inset: -10%; z-index: -1; background-size: cover; background-position: center; filter: blur(50px) saturate(1.4) brightness(0.5); will-change: transform; }
 .cv::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, transparent 30%, rgba(11, 13, 20, 0.85) 75%, var(--bg)); }
 .cv-scroll { height: 100%; overflow-y: auto; box-sizing: border-box; padding: env(safe-area-inset-top, 0px) var(--space-3) calc(var(--space-6) + var(--safe-b)); }
 .cv-bar { display: flex; justify-content: space-between; max-width: 900px; margin: 0 auto; padding: var(--space-2) 0; }

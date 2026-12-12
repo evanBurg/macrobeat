@@ -1,4 +1,4 @@
-import { IoAddCircleOutline, IoDisc, IoListCircle, IoList, IoMic, IoMusicalNote, IoPlay, IoRemoveCircleOutline, IoShareSocial, IoSparkles } from "react-icons/io5";
+import { IoAddCircleOutline, IoClose, IoDisc, IoListCircle, IoList, IoMic, IoMusicalNote, IoPlay, IoRemoveCircleOutline, IoShareSocial, IoSparkles } from "react-icons/io5";
 import React, { Component } from "react";
 import { createRoot } from "react-dom/client";
 import Speaker from "./Speaker/Speaker";
@@ -456,7 +456,8 @@ class App extends Component {
       this.lastError = { message, at: Date.now() };
       this.rollBackSettings();
     }
-    this.setState({ toast: message });
+    this.toastId = (this.toastId || 0) + 1;
+    this.setState({ toast: message, toastKey: this.toastId });
     this.toastTimer = setTimeout(() => this.setState({ toast: null }), 5000);
   };
 
@@ -1125,11 +1126,23 @@ class App extends Component {
         <AppContext.Provider value={context}>
           {this.state.kicked && <Removed />}
 
-          {toast && (
-            <div className={`mb-toast mb-toast-${overlayOpen ? "screen" : selection.entries.length > 0 ? "select" : Queue && Queue.CurrentSong ? "mini" : "tabs"}`} role="status" onClick={() => this.setState({ toast: null })}>
-              {toast}
-            </div>
-          )}
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                key={this.state.toastKey}
+                className={`mb-toast-at mb-toast-${overlayOpen ? "screen" : selection.entries.length > 0 ? "select" : Queue && Queue.CurrentSong ? "mini" : "tabs"}`}
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="mb-toast" role="status">
+                  <span className="mb-toast-text">{toast}</span>
+                  <button type="button" className="mb-toast-x" aria-label="Dismiss" onClick={() => this.setState({ toast: null })}><IoClose /></button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <AnimatePresence mode="wait">{this.getTab()}</AnimatePresence>
 

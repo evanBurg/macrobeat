@@ -1,6 +1,6 @@
 /* Backdrop and cover-with-vinyl shared by Now Playing and the speaker. Size it with --art. */
 .st-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(120% 70% at 50% 0%, rgba(var(--accent-rgb), 0.35), transparent 70%), var(--bg); transition: background 0.8s; }
-.st-bg-img { position: absolute; inset: -12%; background-size: cover; background-position: center; filter: blur(48px) saturate(1.5) brightness(0.7); }
+.st-bg-img { position: absolute; inset: -12%; background-size: cover; background-position: center; filter: blur(48px) saturate(1.5) brightness(0.7); will-change: transform; }
 .st-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 9, 14, 0.25), rgba(8, 9, 14, 0.7)); }
 .st-stage { position: relative; --art: min(72vw, 40dvh, 420px); width: var(--art); height: var(--art); transform: translateX(-13%); flex: none; }
 .st-vinyl { position: absolute; inset: 0; transform: translateX(26%) scale(0.96); }
