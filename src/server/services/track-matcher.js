@@ -1,7 +1,9 @@
-import yts from "yt-search";
 import { MetadataCache } from "../models/index.js";
 import { diceCoefficient, log } from "../utilities/util.js";
 import * as youtubemusicservice from "./youtube-music-service.js";
+import * as youtubeservice from "./youtube-service.js";
+
+const FALLBACK_RESULTS = 20;
 
 const EXACT_SECONDS = 5;
 const MAX_SECONDS = 30;
@@ -28,8 +30,9 @@ export const scoreCandidate = (track, video) => {
 };
 
 const searchYouTube = async (track, exclude) => {
-  const { videos } = await yts(`${track.Artist} - ${track.Name}`);
-  const best = videos
+  const results = await youtubeservice.search(`${track.Artist} - ${track.Name}`, FALLBACK_RESULTS);
+  const best = results
+    .map(result => ({ videoId: result.id, title: result.title, seconds: result.lengthS }))
     .filter(video => !exclude.includes(video.videoId))
     .map(video => ({ video, score: scoreCandidate(track, video) }))
     .sort((a, b) => b.score - a.score)[0];

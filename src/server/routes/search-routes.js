@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { util } from "../utilities/index.js";
-import { spotifyservice, deezerservice, youtubeservice, youtubemusicservice, bandcampservice, soundcloudservice } from "../services/index.js";
+import { spotifyservice, deezerservice, youtubeservice, youtubemusicservice, soundcloudservice } from "../services/index.js";
 import { createSearchCache, parseLimit } from "../services/search-cache.js";
 
 const router = Router();
@@ -35,7 +35,6 @@ router.get(`/:searchQuery`, async (req, res) => {
   const providers = {
     youtube: remembered(`youtube`, youtubeservice.search),
     ytmusic: remembered(`ytmusic`, youtubemusicservice.search),
-    bandcamp: () => bandcampservice.search(searchQuery),
     soundcloud: remembered(`soundcloud`, soundcloudservice.search),
     deezer: () => deezerservice.search(searchQuery, limit),
     spotify: () => spotifyservice.search(searchQuery, limit)
