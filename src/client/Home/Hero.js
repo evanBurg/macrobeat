@@ -9,7 +9,7 @@ import { artistLine } from "../Components/songText";
 // Now playing card: blurred artwork, a live progress bar and a play/pause control. Tapping it opens Now Playing.
 const Hero = ({ onOpen, onSearch }) => {
   const ctx = useContext(AppContext);
-  const { Queue, playback, users, loading } = ctx;
+  const { Queue, playback, loading } = ctx;
   const song = Queue && !Queue.Empty ? Queue.CurrentSong : null;
   const seconds = usePosition({
     positionMs: playback.positionMs,
@@ -32,7 +32,7 @@ const Hero = ({ onOpen, onSearch }) => {
     );
   }
 
-  const adder = song.addedBy && (users || []).find(u => u.id === song.addedBy);
+  const adder = song.addedBy && ctx.userById(song.addedBy);
   const pct = playback.duration > 0 ? Math.min(100, (seconds / playback.duration) * 100) : 0;
 
   return (

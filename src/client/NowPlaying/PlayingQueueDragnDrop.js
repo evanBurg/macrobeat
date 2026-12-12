@@ -1,5 +1,5 @@
 import { IoChevronDown, IoClose, IoMusicalNotes, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
-import React, { useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
@@ -30,12 +30,13 @@ const Playing = (ctx, song) => {
 };
 
 const QueueRow = ({ ctx, song, index, playing, isPlaying, played, provided, snapshot, still }) => {
-  const adder = song.addedBy && (ctx.users || []).find(u => u.id === song.addedBy);
+  const adder = song.addedBy && ctx.userById(song.addedBy);
   const open = () => ctx.openContextMenu(song, "queue");
   const editable = canEditSong(ctx.isHost, ctx.userID, song);
   return (
     <div
       className={`pq-item ${snapshot.isDragging ? "pq-dragging" : ""}`}
+      data-current={isPlaying ? "true" : undefined}
       ref={provided.innerRef}
       {...provided.draggableProps}
       style={lockToList(provided.draggableProps.style, ".pq-list")}
@@ -103,6 +104,16 @@ function App(props) {
   const [fairOpen, setFairOpen] = useState(false);
   // Rows slide to a new spot when the queue changes under them, but not while this person is dragging
   const still = useRef(false);
+  const listRef = useRef(null);
+
+  // Open at the playing song, keeping the row before it in view
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const current = list && list.querySelector("[data-current]");
+    if (!current) return;
+    const previous = current.previousElementSibling;
+    list.scrollTop += (previous || current).getBoundingClientRect().top - list.getBoundingClientRect().top - 4;
+  }, []);
 
   function onDragEnd(result) {
     setTimeout(() => (still.current = false), 700);
@@ -230,7 +241,7 @@ function App(props) {
             </>
           )}
         </AppContext.Consumer>
-        <div className="pq-list">
+        <div className="pq-list" ref={listRef}>
           <DragDropContext sensors={SENSORS} onDragStart={() => (still.current = true)} onDragEnd={onDragEnd}>
             <Droppable
               droppableId="droppable"

@@ -91,4 +91,69 @@ describe(`addFairMany`, () => {
     expect(events).toEqual([`add`]);
     expect(fair(e, `a`)).toEqual([]);
   });
+
+  it(`inserts before the first later round even when the queue is unsorted (a round-1 song at the tail)`, () => {
+    e.addMany([t(`cur`), t(`nxt`)], `h`);
+    fair(e, `a`, `a1`, `a2`);
+    e.addMany([t(`h1`)], `h`);
+    expect(order(e)).toBe(`cur nxt a1 a2 h1`);
+    fair(e, `b`, `b1`);
+    expect(order(e)).toBe(`cur nxt a1 b1 a2 h1`);
+    fair(e, `c`, `c1`);
+    expect(order(e)).toBe(`cur nxt a1 b1 c1 a2 h1`);
+  });
+
+  it(`keeps guests taking turns after a host appends a single song`, () => {
+    e.addMany([t(`cur`), t(`nxt`)], `h`);
+    e.addMany([t(`h1`)], `h`);
+    fair(e, `a`, `a1`);
+    fair(e, `b`, `b1`);
+    expect(order(e)).toBe(`cur nxt h1 a1 b1`);
+    fair(e, `a`, `a2`);
+    fair(e, `b`, `b2`);
+    expect(order(e)).toBe(`cur nxt h1 a1 b1 a2 b2`);
+  });
+
+  it(`handles several guests taking turns one song at a time`, () => {
+    e.addMany([t(`cur`), t(`nxt`)], `h`);
+    [`a`, `b`, `c`, `a`, `b`, `a`].forEach((who, i) => fair(e, who, `${who}${i}`));
+    expect(order(e)).toBe(`cur nxt a0 b1 c2 a3 b4 a5`);
+  });
+
+  it(`interleaves a batch with others without disturbing an unsorted tail`, () => {
+    e.addMany([t(`cur`), t(`nxt`)], `h`);
+    fair(e, `b`, `b1`, `b2`);
+    e.playNextMany([t(`pn`)], `z`);
+    e.addMany([t(`h1`)], `h`);
+    fair(e, `a`, `a1`, `a2`, `a3`);
+    expect(order(e)).toBe(`cur pn nxt b1 a1 b2 h1 a2 a3`);
+  });
+
+  it(`counts autoplay songs (null adder) as one person`, () => {
+    e.addMany([t(`cur`), t(`nxt`)], `h`);
+    e.addMany([t(`r1`), t(`r2`)], null);
+    fair(e, `a`, `a1`);
+    expect(order(e)).toBe(`cur nxt r1 a1 r2`);
+  });
+
+  it(`breaks ties by joining the end of the same round`, () => {
+    e.addMany([t(`cur`), t(`nxt`)], `h`);
+    fair(e, `a`, `a1`);
+    fair(e, `b`, `b1`);
+    fair(e, `c`, `c1`);
+    expect(order(e)).toBe(`cur nxt a1 b1 c1`);
+  });
+
+  it(`appends after only the current song`, () => {
+    e.addMany([t(`cur`)], `h`);
+    fair(e, `a`, `a1`, `a2`);
+    expect(order(e)).toBe(`cur a1 a2`);
+    expect(e.index).toBe(0);
+  });
+
+  it(`appends behind a current song and its successor when nothing is later`, () => {
+    e.addMany([t(`cur`), t(`nxt`)], `h`);
+    fair(e, `a`, `a1`);
+    expect(order(e)).toBe(`cur nxt a1`);
+  });
 });

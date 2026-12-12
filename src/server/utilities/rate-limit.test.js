@@ -22,4 +22,13 @@ describe(`createRateLimiter`, () => {
     limiter.hit(`a`);
     expect(limiter.allows(`a`)).toBe(false);
   });
+
+  it(`takes a per-call limit so the rule can change at runtime`, () => {
+    let time = 0;
+    const limiter = createRateLimiter({ max: 1, windowMs: 1000, now: () => time });
+    const rule = { max: 2, windowMs: 5000 };
+    expect([limiter.take(`a`, rule), limiter.take(`a`, rule), limiter.take(`a`, rule)]).toEqual([true, true, false]);
+    time = 5001;
+    expect(limiter.take(`a`, rule)).toBe(true);
+  });
 });

@@ -10,6 +10,7 @@ import "../People/People.css";
 
 const TOGGLES = [
   { key: "fairQueue", label: "Fair queue", hint: "Songs from different people take turns." },
+  { key: "playNextLimit", label: "Limit Play Next", hint: "Guests can only jump the queue a few times. Hosts aren't limited." },
   { key: "voteSkip", label: "Vote to skip", hint: "Guests can vote to skip the current song." },
   { key: "lyrics", label: "Lyrics", hint: "Show synced lyrics on Now Playing and the TV." },
   { key: "autoplaySimilar", label: "Similar songs when the queue ends", hint: "Keep the music going with a related song." },
@@ -34,7 +35,7 @@ const Row = ({ label, hint, on, disabled, onToggle }) => (
 class PartySettings extends Component {
   static contextType = AppContext;
 
-  state = { percent: null, min: null };
+  state = { percent: null, min: null, count: null, minutes: null };
 
   timers = {};
 
@@ -51,6 +52,54 @@ class PartySettings extends Component {
       this.setState({ [draft]: null });
     }, SLIDER_DELAY);
   };
+
+  renderStepper({ label, hint, value, min, max, step, unit, settingKey, draft, less, more }) {
+    return (
+      <div className="se-row">
+        <span className="se-text">
+          <span className="se-label">{label}</span>
+          <span className="se-hint">{hint}</span>
+        </span>
+        <div className="se-stepper" role="group" aria-label={label}>
+          <button type="button" aria-label={less} disabled={value <= min} onClick={() => this.commit(settingKey, draft, value - step)}><IoRemove /></button>
+          <span className="se-step-value" aria-live="polite">{value}{unit}</span>
+          <button type="button" aria-label={more} disabled={value >= max} onClick={() => this.commit(settingKey, draft, value + step)}><IoAdd /></button>
+        </div>
+      </div>
+    );
+  }
+
+  renderLimit(settings) {
+    return (
+      <>
+        {this.renderStepper({
+          label: "Play Nexts allowed",
+          hint: "How many each guest gets.",
+          value: this.state.count ?? settings.playNextLimitCount,
+          min: 1,
+          max: 10,
+          step: 1,
+          settingKey: "playNextLimitCount",
+          draft: "count",
+          less: "Fewer Play Nexts",
+          more: "More Play Nexts"
+        })}
+        {this.renderStepper({
+          label: "Per this many minutes",
+          hint: "How long before a use comes back.",
+          value: this.state.minutes ?? settings.playNextLimitMinutes,
+          min: 5,
+          max: 120,
+          step: 5,
+          unit: " min",
+          settingKey: "playNextLimitMinutes",
+          draft: "minutes",
+          less: "Shorter time",
+          more: "Longer time"
+        })}
+      </>
+    );
+  }
 
   renderVote(settings) {
     const percent = this.state.percent ?? settings.voteSkipPercent;
@@ -107,6 +156,7 @@ class PartySettings extends Component {
             return (
               <React.Fragment key={key}>
                 <Row label={label} hint={disabled ? "Needs ffmpeg on the server" : hint} on={disabled ? false : settings[key]} disabled={disabled} onToggle={() => setSetting(key, !settings[key])} />
+                {key === "playNextLimit" && settings.playNextLimit && this.renderLimit(settings)}
                 {key === "voteSkip" && settings.voteSkip && this.renderVote(settings)}
               </React.Fragment>
             );

@@ -3,7 +3,7 @@ import { UserAvatar } from "../Components/avatar";
 import { artistLine } from "../Components/songText";
 import { AutoPick, isAutoPick } from "../Components/AutoPick";
 
-export const UpNext = ({ songs, users, more = 0 }) => (
+export const UpNext = ({ songs, userById, more = 0 }) => (
   <div className="sp-next">
     <div className="sp-next-label">Up next</div>
     {songs.length === 0 ? (
@@ -11,7 +11,7 @@ export const UpNext = ({ songs, users, more = 0 }) => (
     ) : (
       <div className="sp-next-list">
         {songs.map((song, i) => {
-          const adder = song.addedBy && users.find(u => u.id === song.addedBy);
+          const adder = song.addedBy && userById(song.addedBy);
           return (
             <div className="sp-next-item" key={song.queueId || i}>
               <div className="sp-next-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null} />

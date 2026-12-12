@@ -47,7 +47,7 @@ class Speaker extends Component {
       onChange: patch => this.setState(patch)
     });
     this.state = {
-      started: false, blocked: false, queue: [], currentSong: -1, playing: false, speaker: null,
+      started: false, blocked: false, queue: [], queuePeople: {}, currentSong: -1, playing: false, speaker: null,
       users: [], positionMs: 0, durationMs: 0, receivedAt: performance.now(), status: "idle", tick: 0,
       party: null, notices: [], qrOpen: false, controls: false, focus: 0, shift: 0,
       settings: DEFAULT_SETTINGS, skipVotes: null, finished: false, gaveUp: false, lastSong: null, recap: ""
@@ -170,7 +170,9 @@ class Speaker extends Component {
     this.later(() => this.setState(s => ({ notices: s.notices.filter(n => n.id !== id) })), ms);
   }
 
-  onQueue = ({ queue, currentSong }) => this.setState({ queue, currentSong });
+  // People who added songs stay known after they leave, so "added by" survives
+  onQueue = ({ queue, currentSong, people }) =>
+    this.setState(({ queuePeople }) => ({ queue, currentSong, queuePeople: { ...queuePeople, ...Object.fromEntries((people || []).map(u => [u.id, u])) } }));
 
   onPresence = ({ users }) => {
     const before = this.userIds;
@@ -260,7 +262,7 @@ class Speaker extends Component {
     );
   }
 
-  userById = id => this.state.users.find(u => u.id === id);
+  userById = id => this.state.users.find(u => u.id === id) || this.state.queuePeople[id];
 
   renderSkipVotes(song) {
     const { settings, skipVotes } = this.state;
@@ -277,8 +279,8 @@ class Speaker extends Component {
   }
 
   renderNow(song, rows) {
-    const { users, playing, durationMs } = this.state;
-    const adder = song.addedBy && users.find(u => u.id === song.addedBy);
+    const { playing, durationMs } = this.state;
+    const adder = song.addedBy && this.userById(song.addedBy);
     return (
       <div className={`sp-now ${rows ? "sp-now-lyrics" : ""}`}>
         <motion.div layout="position" className="sp-stage-wrap">
@@ -327,7 +329,7 @@ class Speaker extends Component {
             {settings.showJoinUrl && <JoinUrl url={party.joinUrl} />}
           </>
         )}
-        <UpNext songs={queue.slice(currentSong + 1, currentSong + 1 + count)} more={Math.max(0, queue.length - currentSong - 1 - count)} users={users} />
+        <UpNext songs={queue.slice(currentSong + 1, currentSong + 1 + count)} more={Math.max(0, queue.length - currentSong - 1 - count)} userById={this.userById} />
         <Here users={users} />
       </aside>
     );
@@ -354,7 +356,7 @@ class Speaker extends Component {
   renderEnd() {
     const { party, settings, lastSong, recap, gaveUp, users } = this.state;
     const similar = settings.autoplaySimilar && !gaveUp;
-    const adder = lastSong && lastSong.addedBy && users.find(u => u.id === lastSong.addedBy);
+    const adder = lastSong && lastSong.addedBy && this.userById(lastSong.addedBy);
     return (
       <div className="sp-hero sp-end">
         <h1 className={`sp-hero-name ${similar ? "sp-pick" : ""}`}>{similar ? "Picking something similar…" : "Queue's empty"}</h1>

@@ -69,7 +69,8 @@ export class QueueEngine extends EventEmitter {
 
   /**
    * Round-robin add for guests. Each upcoming song gets a round number (the nth song by its adder);
-   * the new song joins its adder's next round, after the last song whose round is not later.
+   * the new song joins its adder's next round, right before the first song in a later round (or at the end).
+   * A null adder (autoplay) counts as one person.
    * The current song and the one after it never move, so everything lands after them.
    */
   addFairMany(tracks, addedBy) {
@@ -86,11 +87,12 @@ export class QueueEngine extends EventEmitter {
   }
 
   _fairIndex(addedBy) {
+    const start = this.index + 2;
     const counts = new Map();
-    const rounds = this.items.slice(this.index + 2).map(it => counts.set(it.addedBy, (counts.get(it.addedBy) ?? 0) + 1).get(it.addedBy));
+    const rounds = this.items.slice(start).map(it => counts.set(it.addedBy, (counts.get(it.addedBy) ?? 0) + 1).get(it.addedBy));
     const mine = (counts.get(addedBy) ?? 0) + 1;
-    const last = rounds.findLastIndex(round => round <= mine);
-    return this.index + 2 + last + 1;
+    const later = rounds.findIndex(round => round > mine);
+    return later === -1 ? this.items.length : start + later;
   }
 
   playNext(track, addedBy) {

@@ -29,6 +29,7 @@ import {
   reactions as reactionsService,
   linkQueue,
   createVoteSkip,
+  createPresenceGrace,
   createIntake,
   duplicateMessage,
   createAutoplay,
@@ -94,6 +95,8 @@ const io = new SocketServer(server, { maxHttpBufferSize: 4e6 });
 
 const HEARTBEAT_MS = 5000;
 const BROADCAST_EVERY_MS = 2000;
+// Someone who switches apps for a moment stays listed this long
+const PRESENCE_GRACE_MS = 45 * 1000;
 
 const onlineIds = new Set();
 
@@ -133,8 +136,12 @@ const serializeItem = item => ({
   addedAt: item.addedAt
 });
 
+// Profiles of everyone who added a song, online or not, so "added by" survives them leaving
+const getQueuePeople = () => User.findPresent([...new Set(engine.items.map(item => item.addedBy).filter(Boolean))]);
+
 const getQueueState = () => ({
   queue: engine.items.map(serializeItem),
+  people: getQueuePeople(),
   currentSong: engine.index,
   repeat: engine.repeat
 });
@@ -204,9 +211,26 @@ const emitAll = socket => {
   emitVotes(socket);
 };
 
+const presenceGrace = createPresenceGrace({
+  graceMs: PRESENCE_GRACE_MS,
+  onExpire: id => {
+    if (socketsOf(id).length) return;
+    onlineIds.delete(id);
+    User.touch(id);
+    emitPresence();
+  }
+});
+
 const setOnline = id => {
+  presenceGrace.cancel(id);
   onlineIds.add(id);
   emitPresence();
+};
+
+// Kicks and removals take effect at once, with no grace period
+const setOffline = id => {
+  presenceGrace.cancel(id);
+  onlineIds.delete(id);
 };
 
 const toClientUser = user => ({
@@ -298,6 +322,17 @@ io.on(`connection`, socket => {
   socket.emit(`server:hello`, { bootId });
   emitAll(socket);
 
+  // The client sends its id with every (re)connect, so it is known before any other event
+  const handshakeId = socket.handshake.auth?.id;
+  if (typeof handshakeId === `string` && handshakeId) {
+    const known = User.findUser(handshakeId);
+    if (known?.banned) dropBanned(socket, handshakeId);
+    else {
+      socket.userId = handshakeId;
+      if (permissions.isIdentified(known)) setOnline(handshakeId);
+    }
+  }
+
   const loggedIn = guest => ({
     User: toClientUser(guest),
     loggedIn: true,
@@ -353,6 +388,7 @@ io.on(`connection`, socket => {
     if (joining) chat.startFresh(id);
     User.touch(id);
     setOnline(id);
+    emitQueue();
     socket.emit(`init`, loggedIn(user));
   });
 
@@ -364,7 +400,7 @@ io.on(`connection`, socket => {
     if (target.unique_id === host.unique_id) return toast(socket, `You can't kick yourself`);
     User.setBanned(target.unique_id, true);
     socketsOf(target.unique_id).forEach(s => dropBanned(s, target.unique_id));
-    onlineIds.delete(target.unique_id);
+    setOffline(target.unique_id);
     emitPresence();
     if (social.clearStatus(host, target.unique_id).cleared) io.emit(`status:changed`, { userId: target.unique_id, status: null });
   });
@@ -377,7 +413,7 @@ io.on(`connection`, socket => {
     if (permissions.isHost(target) && User.countHosts() <= 1) return toast(socket, `There must always be at least one host`);
     User.removeUser(target.unique_id);
     socketsOf(target.unique_id).forEach(s => s.emit(`user:removed`));
-    onlineIds.delete(target.unique_id);
+    setOffline(target.unique_id);
     emitPresence();
     io.emit(`status:changed`, { userId: target.unique_id, status: null });
   });
@@ -415,7 +451,8 @@ io.on(`connection`, socket => {
   });
 
   // ---- queue ----
-  const finishAdd = ({ items, duplicates }, requested) => {
+  const finishAdd = ({ items, duplicates, limited }, requested) => {
+    if (limited) toast(socket, limited);
     if (duplicates.length) toast(socket, duplicateMessage(duplicates, requested), items.length ? `info` : `error`);
     if (!items.length) return items;
     Player.afterAdd(items);
@@ -687,11 +724,7 @@ io.on(`connection`, socket => {
     Player.removeSpeaker(socket.id);
     if (socket.userId) {
       const stillHere = [...io.sockets.sockets.values()].some(s => s.userId === socket.userId);
-      if (!stillHere) {
-        onlineIds.delete(socket.userId);
-        User.touch(socket.userId);
-        emitPresence();
-      }
+      if (!stillHere && onlineIds.has(socket.userId)) presenceGrace.schedule(socket.userId);
     }
   });
 });

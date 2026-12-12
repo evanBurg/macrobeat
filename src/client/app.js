@@ -114,7 +114,7 @@ class App extends Component {
       queueOpen: false,
       showScrollToTop: false,
       playing: false,
-      socket: io(),
+      socket: io({ autoConnect: false }),
       firstLoginOpen: false,
       settingsOpen: false,
       users: [],
@@ -208,9 +208,9 @@ class App extends Component {
       userID = userID.reduce((acc, row) => row).ID;
     }
 
-    //Attempt login
+    //Attempt login; the id also rides on every connect so the server knows who this is before any other event
     this.setState({ userID });
-    this.state.socket.emit("init", { id: userID });
+    this.state.socket.auth = { id: userID };
 
     //Set up event listeners
     this.state.socket.on("queue:state", this.queueState);
@@ -230,10 +230,27 @@ class App extends Component {
     this.state.socket.on("settings:changed", this.settingsChanged);
     this.state.socket.on("skip:votes", this.skipVotesChanged);
     this.pruneTimer = setInterval(() => this.setState(({ statuses }) => { const live = withoutExpired(statuses); return live === statuses ? null : { statuses: live }; }), 30000);
-    // Events sent on connect may have arrived before the listeners were attached
-    this.state.socket.emit("getupdate");
-    // After a dropped connection the server has forgotten who this is
-    this.state.socket.io.on("reconnect", () => this.state.socket.emit("init", { id: userID }));
+    // The reply to init logs in, on the first connect and after every reconnect
+    this.state.socket.on("connect", () => this.state.socket.emit("init", { id: userID }));
+    this.state.socket.connect();
+    // Coming back to the page shouldn't wait out socket.io's reconnect backoff
+    window.addEventListener("online", this.reconnectNow);
+    window.addEventListener("pageshow", this.reconnectNow);
+    document.addEventListener("visibilitychange", this.reconnectIfVisible);
+  };
+
+  componentWillUnmount() {
+    window.removeEventListener("online", this.reconnectNow);
+    window.removeEventListener("pageshow", this.reconnectNow);
+    document.removeEventListener("visibilitychange", this.reconnectIfVisible);
+  }
+
+  reconnectNow = () => {
+    if (!this.state.socket.connected) this.state.socket.connect();
+  };
+
+  reconnectIfVisible = () => {
+    if (document.visibilityState === "visible") this.reconnectNow();
   };
 
   attemptKick = ({ userKicked }) => {
@@ -399,7 +416,9 @@ class App extends Component {
     this.toastTimer = setTimeout(() => this.setState({ toast: null }), 5000);
   };
 
-  queueState = ({ queue, currentSong, repeat }) => {
+  queueState = ({ queue, currentSong, repeat, people }) => {
+    // People who added songs and have since left still need a name and avatar
+    if (people && people.length) this.rememberUsers(people);
     this.setState({
       Queue: new Queue(queue, currentSong, this.state.socket),
       repeatState: repeat

@@ -78,7 +78,7 @@ class NowPlaying extends Component {
   setVolume = (ctx, value) => ctx.socket.emit("volume", value);
 
   renderMeta(song, context) {
-    const adder = song.addedBy && (context.users || []).find(u => u.id === song.addedBy);
+    const adder = song.addedBy && context.userById(song.addedBy);
     return (
       <div className="np-meta">
         <Marquee className="np-song">{song.Name || "Unknown track"}</Marquee>
