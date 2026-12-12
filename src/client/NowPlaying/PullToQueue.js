@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from "react";
 import { IoChevronUp } from "react-icons/io5";
 import { THRESHOLD, atBottom, progressOf, reached, shiftFor } from "./pullMath";
+import { axisOf } from "../Components/axisLock";
 
 const SETTLE_MS = 160;
 // Drags that start on these keep their own gestures
-const OWN_GESTURE = ".np-grab, .ws-track, .vol-range, .ly, input";
+// The seek bar and volume only take sideways drags, so up and down swipes on them still pull
+const OWN_GESTURE = ".np-grab, .ly, input:not(.vol-range)";
 
 // The Now Playing scroller: pulling past the bottom rubber-bands the content and opens the queue on release
 const PullToQueue = ({ onOpen, children }) => {
@@ -17,7 +19,9 @@ const PullToQueue = ({ onOpen, children }) => {
   useEffect(() => {
     const el = scroller.current;
     const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let startX = 0;
     let startY = 0;
+    let axis = null;
     let armed = false;
     let pull = 0;
     let wheelOn = false;
@@ -45,11 +49,21 @@ const PullToQueue = ({ onOpen, children }) => {
 
     const onTouchStart = e => {
       armed = e.touches.length === 1 && atBottom(el) && !e.target.closest(OWN_GESTURE);
+      startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
+      axis = null;
     };
     const onTouchMove = e => {
       if (!armed) return;
       const dy = startY - e.touches[0].clientY;
+      if (!axis) {
+        axis = axisOf(e.touches[0].clientX - startX, dy);
+        if (!axis) return;
+        if (axis === "x") {
+          armed = false;
+          return;
+        }
+      }
       if (dy <= 0 && pull <= 0) return;
       if (e.cancelable) e.preventDefault();
       show(Math.max(dy, 0));

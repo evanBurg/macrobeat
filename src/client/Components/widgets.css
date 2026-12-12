@@ -13,7 +13,7 @@
 @keyframes eq-bounce { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
 
 .ws { width: 100%; }
-.ws-track { position: relative; height: 64px; touch-action: none; cursor: pointer; outline: none; user-select: none; -webkit-user-select: none; border-radius: var(--radius-s); }
+.ws-track { position: relative; height: 64px; touch-action: pan-y; cursor: pointer; outline: none; user-select: none; -webkit-user-select: none; border-radius: var(--radius-s); }
 .ws-track:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .ws-off { opacity: 0.4; cursor: default; }
 .ws-bars { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; }

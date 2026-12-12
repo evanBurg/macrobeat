@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import { axisOf } from "./axisLock";
 import "./widgets.css";
 
 const BAR = 3;
@@ -102,19 +103,41 @@ class WaveScrubber extends Component {
     return Math.max(0, Math.min(1, ratio)) * this.props.duration;
   };
 
+  touch = null;
+
+  // A finger only scrubs once it moves sideways, so swiping up or down across the bar never seeks
   onPointerDown = e => {
     if (!this.props.duration || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (e.pointerType === "touch") {
+      this.touch = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: null };
+      return;
+    }
     this.track.current.setPointerCapture(e.pointerId);
     this.setState({ dragValue: this.valueAt(e.clientX) });
   };
 
   onPointerMove = e => {
-    if (this.state.dragValue !== null) this.setState({ dragValue: this.valueAt(e.clientX) });
+    const touch = this.touch;
+    if (touch && touch.id === e.pointerId && !touch.axis) {
+      touch.axis = axisOf(e.clientX - touch.x, e.clientY - touch.y);
+      if (touch.axis === "y") this.touch = null;
+      if (touch.axis !== "x") return;
+      this.track.current.setPointerCapture(e.pointerId);
+    }
+    if (this.state.dragValue !== null || (this.touch && this.touch.axis === "x")) this.setState({ dragValue: this.valueAt(e.clientX) });
   };
 
   onPointerUp = e => {
+    const touch = this.touch;
+    this.touch = null;
+    if (touch && touch.id === e.pointerId && !touch.axis) return this.commit(this.valueAt(e.clientX));
     if (this.state.dragValue === null) return;
     this.commit(this.valueAt(e.clientX));
+  };
+
+  onPointerCancel = () => {
+    this.touch = null;
+    this.setState({ dragValue: null });
   };
 
   onKeyDown = e => {
@@ -173,7 +196,7 @@ class WaveScrubber extends Component {
           onPointerDown={readOnly ? undefined : this.onPointerDown}
           onPointerMove={readOnly ? undefined : this.onPointerMove}
           onPointerUp={readOnly ? undefined : this.onPointerUp}
-          onPointerCancel={readOnly ? undefined : () => this.setState({ dragValue: null })}
+          onPointerCancel={readOnly ? undefined : this.onPointerCancel}
           onKeyDown={readOnly ? undefined : this.onKeyDown}
         >
           <div className="ws-bars ws-dim">{bars}</div>
