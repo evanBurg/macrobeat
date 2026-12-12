@@ -50,7 +50,7 @@ const MiniPlayer = ({ song, playing, positionMs, receivedAt, ticking, duration, 
       <button type="button" className="mp-up" aria-label="Open Now Playing" onClick={onOpen}>
         <IoChevronUp />
       </button>
-      <div className="mp-progress"><i style={{ width: `${pct}%` }} /></div>
+      <div className="mp-progress"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
     </motion.div>
   );
 };

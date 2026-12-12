@@ -1,4 +1,4 @@
-.sw { position: relative; overflow: hidden; border-radius: var(--radius-m); --sw-bg: var(--bg); }
+.sw { position: relative; overflow: hidden; border-radius: var(--radius-m); --sw-bg: var(--bg); content-visibility: auto; contain-intrinsic-size: auto 64px; }
 .sw-front { position: relative; background: var(--sw-bg); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 .sw-reveal { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--space-5); color: #fff; opacity: 0; pointer-events: none; }
 .sw-reveal-right { justify-content: flex-start; }

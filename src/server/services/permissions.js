@@ -34,6 +34,7 @@ export const RULES = {
   play: { access: MEMBER },
   playpause: { access: MEMBER },
   addToLibrary: { access: MEMBER },
+  addToLibraryMultiple: { access: MEMBER },
   removeFromLibrary: { access: MEMBER },
   removeArtistFromLibrary: { access: MEMBER },
   removeAlbumFromLibrary: { access: MEMBER },

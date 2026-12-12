@@ -19,10 +19,11 @@
 .ws-bars { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; }
 .ws-bars i { display: block; width: 3px; border-radius: 2px; }
 .ws-dim i { background: var(--track); }
-.ws-lit { transition: clip-path 0.25s linear; }
+.ws-lit { position: absolute; inset: 0; overflow: hidden; will-change: transform; transition: transform 0.25s linear; }
+.ws-lit .ws-bars { will-change: transform; transition: transform 0.25s linear; }
 .ws-lit i { background: var(--accent); }
-.ws-drag .ws-lit { transition: none; }
-.ws-thumb { position: absolute; top: 4px; bottom: 4px; width: 0; transition: left 0.25s linear; }
+.ws-drag .ws-lit, .ws-drag .ws-lit .ws-bars { transition: none; }
+.ws-thumb { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; will-change: transform; transition: transform 0.25s linear; }
 .ws-drag .ws-thumb { transition: none; }
 .ws-thumb::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--text); opacity: 0; transition: opacity 0.15s; }
 .ws-drag .ws-thumb::before, .ws-track:focus-visible .ws-thumb::before { opacity: 0.9; }
@@ -48,7 +49,7 @@
   .mq-run { -webkit-mask-image: none; mask-image: none; }
   .mq { text-overflow: ellipsis; }
   .eq i { animation: none; transform: scaleY(0.6); }
-  .ws-lit, .ws-thumb { transition: none; }
+  .ws-lit, .ws-lit .ws-bars, .ws-thumb { transition: none; }
 }
 .ws-ro { cursor: default; }
 .ws-ro .ws-thumb { display: none; }

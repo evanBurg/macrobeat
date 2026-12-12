@@ -2,6 +2,7 @@ import { MetadataCache } from "../models/index.js";
 import { QUERY_LIMIT, SEARCH_TTL, LOOKUP_TTL, MISS_TTL } from "../utilities/config.js";
 import { createRequestGate } from "../utilities/request-gate.js";
 import { diceCoefficient } from "../utilities/util.js";
+import { pickAlbum } from "./album-match.js";
 
 const API_URL = `https://api.deezer.com`;
 const QUOTA_ERROR = 4;
@@ -106,4 +107,36 @@ export const findArtistImage = async name => {
     )
   );
   return body.image ?? false;
+};
+
+const slimAlbum = album => ({ id: String(album.id), title: album.title, artist: album.artist?.name });
+
+const findAlbum = async ({ artist, album }) => {
+  const search = async q => {
+    const found = await get(`/search/album`, { q, limit: `10` });
+    return (found.data ?? []).map(slimAlbum);
+  };
+  const wanted = { artist, album };
+  return pickAlbum(await search(`artist:"${artist}" album:"${album}"`), wanted) ?? pickAlbum(await search(`${artist} ${album}`), wanted);
+};
+
+/** Every track on the best matching Deezer album, in track order, shaped like search results (empty when there is no match). */
+export const albumTracks = async ({ artist, album }) => {
+  const key = `deezer:album:${normal(artist)}|${normal(album)}`;
+  const body = await gate.dedupe(key, () =>
+    cached(
+      key,
+      found => (found.tracks.length ? LOOKUP_TTL : MISS_TTL),
+      async () => {
+        const match = await findAlbum({ artist, album });
+        if (!match) return { tracks: [] };
+        const full = await get(`/album/${match.id}`, {});
+        const tracks = (full.tracks?.data ?? []).map(track =>
+          slim({ ...track, album: { title: full.title, cover_xl: full.cover_xl }, artist: track.artist ?? full.artist })
+        );
+        return { tracks };
+      }
+    )
+  );
+  return body.tracks.map(format);
 };

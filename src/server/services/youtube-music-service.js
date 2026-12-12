@@ -1,6 +1,7 @@
 import { Innertube, Log } from "youtubei.js";
 import { createRequestGate } from "../utilities/request-gate.js";
 import { diceCoefficient } from "../utilities/util.js";
+import { pickAlbum } from "./album-match.js";
 
 const EXACT_SECONDS = 3;
 const MAX_SECONDS = 15;
@@ -127,4 +128,33 @@ export const search = async (query, limit = 30) => {
     page = await gate.run(() => current.getContinuation());
   }
   return songs.slice(0, limit);
+};
+
+const albumCandidate = item => ({
+  id: item.id,
+  title: item.title?.toString() ?? ``,
+  artist: item.artists?.[0]?.name ?? item.author?.name ?? ``,
+  year: item.year
+});
+
+/** Every track on the best matching YouTube Music album, shaped like search results (empty when there is no match). */
+export const albumTracks = async ({ artist, album }) => {
+  const yt = await getClient();
+  const found = await gate.run(() => yt.music.search(`${artist} ${album}`, { type: `album` }));
+  const candidates = (found.contents?.[0]?.contents ?? []).filter(item => item.id).map(albumCandidate);
+  const match = pickAlbum(candidates, { artist, album });
+  if (!match) return [];
+  const page = await gate.run(() => yt.music.getAlbum(match.id));
+  const image = largeArtwork(page.header?.thumbnails ?? page.background?.contents);
+  return (page.contents ?? [])
+    .filter(item => item.id)
+    .map(item => ({
+      id: item.id,
+      title: item.title?.toString() ?? ``,
+      artist: (item.artists ?? []).map(a => a.name).join(`, `) || match.artist || artist,
+      album: match.title,
+      image,
+      lengthS: item.duration?.seconds ?? 0,
+      source: `youtube`
+    }));
 };

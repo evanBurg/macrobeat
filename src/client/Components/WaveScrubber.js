@@ -200,8 +200,10 @@ class WaveScrubber extends Component {
           onKeyDown={readOnly ? undefined : this.onKeyDown}
         >
           <div className="ws-bars ws-dim">{bars}</div>
-          <div className="ws-bars ws-lit" style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }}>{bars}</div>
-          <div className="ws-thumb" style={{ left: `${pct}%` }}>
+          <div className="ws-lit" style={{ transform: `translateX(${pct - 100}%)` }}>
+            <div className="ws-bars" style={{ transform: `translateX(${100 - pct}%)` }}>{bars}</div>
+          </div>
+          <div className="ws-thumb" style={{ transform: `translateX(${(pct / 100) * width}px)` }}>
             {dragging && <span className="ws-bubble">{formatTime(value)}</span>}
           </div>
         </div>

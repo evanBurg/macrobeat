@@ -10,7 +10,10 @@ import { Header } from "../Components/WrapperComponents";
 import { plural } from "../Library/libraryTools";
 import Collage from "./Collage";
 import TrackList from "./TrackList";
+import SelectionScope from "../Components/SelectionScope";
+import SelectButton from "../Components/SelectButton";
 import ExportSheet from "./ExportSheet";
+import { positionsOf } from "../Components/selection";
 import { applyOrder, canEditPlaylist, reorderOrder } from "./playlistTools";
 import "./playlists.css";
 
@@ -113,7 +116,7 @@ class PlaylistDetail extends Component {
           {status === "loading" && <SkeletonRows count={6} />}
 
           {playlist && (
-            <>
+            <SelectionScope id="playlist" songs={playlist.tracks} onRemove={editable ? songs => this.removeMany(positionsOf(songs, playlist.tracks)) : undefined}>
               <div className="pl-hero">
                 <Collage className="pl-hero-art" covers={playlist.covers} />
                 <div className="pl-meta">
@@ -142,7 +145,8 @@ class PlaylistDetail extends Component {
                   <div className="pl-actions">
                     <button type="button" className="mb-button mb-button-primary" disabled={empty} onClick={() => this.emit("playlist:queue", {})}><IoPlay /> Play all</button>
                     <button type="button" className="mb-button" disabled={empty} onClick={() => this.emit("playlist:queue", { shuffle: true })}><IoShuffle /> Shuffle</button>
-                    <button type="button" className="mb-button pl-wide" disabled={empty} onClick={() => this.setState({ exporting: true })}><IoShareOutline /> Export</button>
+                    <button type="button" className="mb-button" disabled={empty} onClick={() => this.setState({ exporting: true })}><IoShareOutline /> Export</button>
+                    <SelectButton />
                   </div>
                 </div>
               </div>
@@ -153,7 +157,7 @@ class PlaylistDetail extends Component {
                   <TrackList tracks={playlist.tracks} editable={editable} onMove={this.move} onRemove={this.remove} onRemoveMany={this.removeMany} />
                 )}
               </div>
-            </>
+            </SelectionScope>
           )}
         </div>
         <AnimatePresence>

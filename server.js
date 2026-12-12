@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { Server as SocketServer } from "socket.io";
-import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes, similarroutes } from "./src/server/routes/index.js";
+import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes, similarroutes, albumroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
 import {
   spotifyservice,
@@ -77,6 +77,7 @@ app.use(`/api`, statusroutes);
 app.use(`/api`, chatroutes);
 app.use(`/api`, playlistroutes);
 app.use(`/api`, similarroutes);
+app.use(`/api`, albumroutes);
 app.use(`/api`, settingsroutes({ capabilities: () => ({ loudness: loudness.available() }) }));
 app.use(`/api`, lyricsroutes({ findTrack: queueId => engine.items.find(it => it.queueId === queueId)?.track }));
 app.use(`/media`, mediaroutes(cache));
@@ -622,6 +623,19 @@ io.on(`connection`, socket => {
         socket.emit(`addToLibraryError`);
       }
     } else {
+      socket.emit(`addToLibraryError`);
+    }
+  });
+
+  on(`addToLibraryMultiple`, (songArray, user) => {
+    const records = cleanTracks(songArray).slice(0, 100).map(Song.toRecord);
+    if (!records.length) return socket.emit(`addToLibraryError`);
+    try {
+      records.forEach(record => Song.save(record, user.unique_id));
+      io.emit(`reloadLibrary`, getLibrary());
+      records.forEach(record => enrichSong(record, () => io.emit(`reloadLibrary`, getLibrary())));
+    } catch (err) {
+      util.log(err.message);
       socket.emit(`addToLibraryError`);
     }
   });

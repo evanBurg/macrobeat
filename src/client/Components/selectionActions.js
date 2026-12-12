@@ -54,7 +54,7 @@ export const runAction = (ctx, { key, songs }, scope) => {
     case "queue": queue.AddSongsToQueue(songs); break;
     case "next": queue.PlaySongsNext(songs); break;
     case "shuffle": queue.PlaySongsNext(shuffled(songs)); break;
-    case "save": songs.forEach(song => queue.AddToLibrary(song)); break;
+    case "save": queue.AddSongsToLibrary(songs); break;
     case "unsave": songs.forEach(song => queue.RemoveFromLibrary(song)); break;
     case "playlistRemove": scope.remove(songs); break;
     // Each one goes right after the playing song, so the last picked goes first to land in pick order

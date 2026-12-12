@@ -89,6 +89,9 @@ class Queue {
   AddToLibrary(Song){
     this._Socket.emit("addToLibrary", this.JSONCopy(Song));
   }
+  AddSongsToLibrary(SongArray){
+    this._Socket.emit("addToLibraryMultiple", SongArray.map(Song => this.JSONCopy(Song)));
+  }
   RemoveFromLibrary(Song){
     this._Socket.emit("removeFromLibrary", this.JSONCopy(Song));
   }

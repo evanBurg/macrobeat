@@ -9,6 +9,7 @@ import playlistroutes from "./playlist-routes.js";
 import settingsroutes from "./settings-routes.js";
 import lyricsroutes from "./lyrics-routes.js";
 import similarroutes from "./similar-routes.js";
+import albumroutes from "./album-routes.js";
 
 export {
   searchroutes,
@@ -21,5 +22,6 @@ export {
   playlistroutes,
   settingsroutes,
   lyricsroutes,
-  similarroutes
+  similarroutes,
+  albumroutes
 };

@@ -127,3 +127,29 @@ describe(`deezer artist images`, () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe(`deezer album tracks`, () => {
+  const api = url => {
+    if (url.pathname === `/search/album`) {
+      return { data: [{ id: 7, title: `Hurry Up, We're Dreaming`, artist: { name: `M83` } }, { id: 8, title: `Other`, artist: { name: `M83` } }] };
+    }
+    return {
+      title: `Hurry Up, We're Dreaming`,
+      cover_xl: `http://cover/7`,
+      artist: { name: `M83` },
+      tracks: { data: [{ id: 1, title: `Intro`, duration: 100, rank: 5 }, { id: 2, title: `Midnight City`, duration: 244, rank: 9 }] }
+    };
+  };
+
+  it(`returns the whole album in track order, shaped like search results`, async () => {
+    mockDeezer(api);
+    const tracks = await service.albumTracks({ artist: `M83`, album: `Hurry up, we're dreaming` });
+    expect(tracks.map(t => t.title)).toEqual([`Intro`, `Midnight City`]);
+    expect(tracks[1]).toMatchObject({ id: `2`, artist: `M83`, album: `Hurry Up, We're Dreaming`, image: `http://cover/7`, lengthS: 244, source: `deezer` });
+  });
+
+  it(`returns nothing when no album is close`, async () => {
+    mockDeezer(() => ({ data: [{ id: 9, title: `Unrelated`, artist: { name: `Someone` } }] }));
+    expect(await service.albumTracks({ artist: `M83`, album: `Junk Drawer` })).toEqual([]);
+  });
+});

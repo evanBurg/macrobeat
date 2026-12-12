@@ -12,7 +12,7 @@ import { shareLink, shareTrack } from "./Components/shareLink";
 import TabBar from "./Components/TabBar";
 import MiniPlayer from "./Components/MiniPlayer";
 import SelectionBar from "./Components/SelectionBar";
-import { NONE as NO_SELECTION, selectAllEntries, toggleEntry } from "./Components/selection";
+import { NONE as NO_SELECTION, selectAllEntries, songKey, toggleEntry } from "./Components/selection";
 import { applyAccent, getAccent } from "./Components/accent";
 import io from "socket.io-client";
 import { installOutbox, verifySocket, LONG_HIDDEN_MS, GIVE_UP_MESSAGE } from "./outbox";
@@ -426,6 +426,11 @@ class App extends Component {
   };
 
   toggleSelected = (song, scope) => this.setState(({ selection }) => ({ selection: toggleEntry(selection, song, scope) }));
+
+  startSelection = scope => {
+    const entries = new Map(scope.songs.map(song => [songKey(song), { key: songKey(song), song }]));
+    this.setState({ selection: { entries: [...entries.values()], scope } });
+  };
 
   selectAllSelected = () => this.setState(({ selection }) => ({ selection: selectAllEntries(selection) }));
 
@@ -984,6 +989,13 @@ class App extends Component {
     });
   };
 
+  // The open album or artist follows library changes, so songs added or removed show up right away
+  liveCollection = (item, type, library) => {
+    if (!item || !library) return item;
+    const fresh = type === "album" ? library.getAlbum(item.Name) : type === "artist" ? library.getArtist(item.Name) : null;
+    return fresh || item;
+  };
+
   closeCollection = () =>
     this.setState({ collectionOpen: false, collectionItem: null });
 
@@ -1112,6 +1124,7 @@ class App extends Component {
         entries: selection.entries,
         has: key => selection.entries.some(entry => entry.key === key),
         toggle: this.toggleSelected,
+        start: this.startSelection,
         selectAll: this.selectAllSelected,
         clear: this.clearSelection
       },
@@ -1148,9 +1161,9 @@ class App extends Component {
 
           <AnimatePresence>
             <CollectionView
-              key={JSON.stringify(collectionItem)}
+              key={collectionItem && `${collectionType}:${collectionItem.Name}`}
               open={collectionOpen}
-              item={collectionItem}
+              item={this.liveCollection(collectionItem, collectionType, Library)}
               close={this.closeCollection}
               type={collectionType}
               setImage={this.setCollectionImage}

@@ -5,6 +5,7 @@ import { AppContext } from "../AppContext";
 import { ScrollLock, overlay } from "../Components/motion";
 import SongRow from "../Components/SongRow";
 import SelectionScope from "../Components/SelectionScope";
+import SelectButton from "../Components/SelectButton";
 import SkeletonRows from "../Components/SkeletonRows";
 import Empty from "../Components/Empty";
 import { Header } from "../Components/WrapperComponents";
@@ -94,6 +95,7 @@ class DayDetail extends Component {
           {status === "loading" && <SkeletonRows count={6} />}
           {data && (
             <>
+              <SelectionScope id="day" songs={tracks}>
               <div className="pl-hero">
                 <Collage className="pl-hero-art" covers={covers} />
                 <div className="pl-meta">
@@ -108,15 +110,15 @@ class DayDetail extends Component {
                     </button>
                     <button type="button" className="mb-button" onClick={() => this.queue(tracks)}><IoPlay /> Play all</button>
                     <button type="button" className="mb-button" onClick={() => this.queue(shuffled(tracks))}><IoShuffle /> Shuffle</button>
-                    <button type="button" className="mb-button pl-wide" disabled={tracks.length === 0} onClick={() => this.setState({ exporting: true })}><IoShareOutline /> Export</button>
+                    <button type="button" className="mb-button" disabled={tracks.length === 0} onClick={() => this.setState({ exporting: true })}><IoShareOutline /> Export</button>
+                    <SelectButton />
                   </div>
                 </div>
               </div>
               <div className="pl-tracks">
-                <SelectionScope id="day" songs={tracks}>
-                  {tracks.map(track => <SongRow key={`${track.Type}:${track.ID}`} song={track} />)}
-                </SelectionScope>
+                {tracks.map(track => <SongRow key={`${track.Type}:${track.ID}`} song={track} />)}
               </div>
+              </SelectionScope>
             </>
           )}
         </div>
