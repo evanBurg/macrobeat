@@ -27,3 +27,7 @@
 .sx-link-kind { margin-top: 2px; font-size: var(--fs-md); font-weight: 600; color: var(--accent); }
 .sx-link-url { margin-top: 2px; font-size: var(--fs-sm); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sx-link .mb-button { grid-column: 1 / -1; }
+
+.sx-similar { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) var(--space-4) 0; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-l); background: rgba(var(--accent-rgb), 0.14); color: var(--accent); }
+.sx-similar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-sm); }
+.sx-similar-close { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); font-size: 20px; cursor: pointer; }

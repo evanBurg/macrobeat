@@ -43,7 +43,6 @@ import Chat from "./Chat/Chat";
 import ProfileSheet from "./Status/ProfileSheet";
 import PokeToast from "./Status/PokeToast";
 import AddToPlaylist from "./Playlists/AddToPlaylist";
-import SimilarSheet from "./Similar/SimilarSheet";
 import keepFocusVisible from "./Components/keepFocusVisible";
 import { byUser, withoutExpired } from "./Status/statusTools";
 import { DEFAULT_SETTINGS } from "./Party/partyTools";
@@ -150,7 +149,7 @@ class App extends Component {
       settings: DEFAULT_SETTINGS,
       capabilities: { loudness: false },
       skipVotes: null,
-      similarTrack: null
+      similarRequest: null
     };
   }
 
@@ -626,7 +625,17 @@ class App extends Component {
   similarItem = () => ({
     key: "similar",
     title: "Find similar",
-    onClick: () => this.setState({ similarTrack: this.state.contextSelection, contextOpen: false, contextItems: [] }),
+    // Similar songs show as a search, so every overlay steps aside for the Search tab
+    onClick: () => this.setState({
+      similarRequest: { track: this.state.contextSelection, at: Date.now() },
+      tab: 1,
+      contextOpen: false,
+      contextItems: [],
+      nowPlayingOpen: false,
+      queueOpen: false,
+      collectionOpen: false,
+      collectionItem: null
+    }),
     icon: IoSparkles
   });
 
@@ -1067,6 +1076,8 @@ class App extends Component {
       mediaControls: this.state.mediaControls,
       setMediaControls: this.setMediaControls,
       overlayOpen,
+      similarRequest: this.state.similarRequest,
+      takeSimilarRequest: () => this.setState({ similarRequest: null }),
       selection: {
         active: selection.entries.length > 0,
         count: selection.entries.length,
@@ -1180,7 +1191,6 @@ class App extends Component {
           <AnimatePresence>
             {profileId && <ProfileSheet key={`profile`} userId={profileId} onClose={() => this.setState({ profileId: null })} />}
             {pickerTracks && <AddToPlaylist key="picker" tracks={pickerTracks} title={pickerTitle} onClose={() => this.setState({ pickerTracks: null })} />}
-            {this.state.similarTrack && <SimilarSheet key={`similar:${this.state.similarTrack.Type}:${this.state.similarTrack.ID}`} track={this.state.similarTrack} onClose={() => this.setState({ similarTrack: null })} />}
             {claim && <HostClaim key="claim" result={claim} onClose={this.dismissClaim} />}
           </AnimatePresence>
 

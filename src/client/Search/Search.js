@@ -1,4 +1,4 @@
-import { IoAddCircle, IoSearch, IoTimeOutline, IoSwapVertical } from "react-icons/io5";
+import { IoAddCircle, IoClose, IoSearch, IoSparkles, IoTimeOutline, IoSwapVertical } from "react-icons/io5";
 import React, { Component } from "react";
 import { AppContext } from "../AppContext";
 import { SearchField, TextField } from "../Components/ui";
@@ -69,6 +69,8 @@ class CustomSong extends Component {
 }
 
 class Search extends Component {
+  static contextType = AppContext;
+
   constructor(props) {
     super(props);
 
@@ -80,9 +82,54 @@ class Search extends Component {
       loading: false,
       sort: "relevance",
       recents: loadRecents(localStorage),
-      customOpen: false
+      customOpen: false,
+      similarOf: null
     };
   }
+
+  componentDidMount() {
+    this.takeSimilar();
+  }
+
+  componentDidUpdate() {
+    this.takeSimilar();
+  }
+
+  // Find similar in a song menu lands here as a request; the list then shows like any search
+  takeSimilar = () => {
+    const request = this.context.similarRequest;
+    if (!request) return;
+    this.context.takeSimilarRequest();
+    this.loadSimilar(request.track);
+  };
+
+  loadSimilar = async track => {
+    clearTimeout(this.timer);
+    this.controller?.abort();
+    const controller = new AbortController();
+    this.controller = controller;
+    this.setState({ similarOf: track, search: "", results: [], failed: false, loading: true, sort: "relevance" });
+    try {
+      const response = await fetch("/api/similar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-macrobeat-user": this.context.userID },
+        body: JSON.stringify({ track }),
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error(`similar failed: ${response.status}`);
+      const raw = await response.json();
+      if (controller.signal.aborted) return;
+      this.setState({ results: this.toEntries(raw), loading: false });
+    } catch (e) {
+      if (controller.signal.aborted || e.name === "AbortError") return;
+      this.setState({ results: [], failed: true, loading: false });
+    }
+  };
+
+  leaveSimilar = () => {
+    this.controller?.abort();
+    this.setState({ similarOf: null, results: [], failed: false, loading: false });
+  };
 
   componentWillUnmount() {
     this.controller?.abort();
@@ -143,7 +190,7 @@ class Search extends Component {
   };
 
   handleSearchChange = ({ value }, ctx) => {
-    this.setState({ search: value }, () => {
+    this.setState({ search: value, similarOf: null }, () => {
       if (!linkKind(value)) return this.debounce(ctx);
       // A link is added, not searched for
       clearTimeout(this.timer);
@@ -153,15 +200,15 @@ class Search extends Component {
   };
 
   selectPlatform = (platform, ctx) => {
-    if (platform === this.platformFor(ctx)) return;
+    if (platform === this.platformFor(ctx) && !this.state.similarOf) return;
     savePlatform(localStorage, platform);
     clearTimeout(this.timer);
-    this.setState({ platform, results: [] }, () => !linkKind(this.state.search) && this.getResults(ctx));
+    this.setState({ platform, results: [], similarOf: null }, () => !linkKind(this.state.search) && this.getResults(ctx));
   };
 
   useRecent = (query, ctx) => {
     clearTimeout(this.timer);
-    this.setState({ search: query }, () => this.getResults(ctx));
+    this.setState({ search: query, similarOf: null }, () => this.getResults(ctx));
   };
 
   clearRecents = () => {
@@ -187,12 +234,22 @@ class Search extends Component {
     this.setState({ customOpen: false });
   };
 
+  renderSimilarHead = () => (
+    <div className="sx-similar">
+      <IoSparkles />
+      <span className="sx-similar-text">Similar to <b>{this.state.similarOf.Name}</b></span>
+      <button type="button" className="sx-similar-close" aria-label="Back to search" onClick={this.leaveSimilar}><IoClose /></button>
+    </div>
+  );
+
   renderList = (platform, label) => {
-    const { search, results, loading, failed, sort } = this.state;
+    const { search, results, loading, failed, sort, similarOf } = this.state;
     const sorted = sortResults(results, sort);
 
     if (results.length === 0) {
       if (loading) return <SkeletonRows count={6} />;
+      if (similarOf && failed) return <Empty icon={IoSparkles} title="Couldn't find similar songs" hint="YouTube Music didn't answer. Try again in a bit" />;
+      if (similarOf) return <Empty icon={IoSparkles} title="Nothing similar found" hint="Try a different song" />;
       if (failed) return <Empty icon={IoSearch} title={`Couldn't search ${label}`} hint="Try again, or switch platform" />;
       return <Empty icon={IoSearch} title="No results" hint={`Nothing on ${label} for "${search.trim()}". Try another platform.`} />;
     }
@@ -286,7 +343,10 @@ class Search extends Component {
                   ))}
                 </div>
               </div>
-              {linkKind(this.state.search) ? (
+              {this.state.similarOf && this.renderSimilarHead()}
+              {this.state.similarOf ? (
+                this.renderList("similar", label)
+              ) : linkKind(this.state.search) ? (
                 <LinkCard kind={linkKind(this.state.search)} url={this.state.search} onAdd={url => this.queueLink(url, context)} />
               ) : !this.state.search.trim() ? (
                 this.renderRecents(context)
