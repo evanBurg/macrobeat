@@ -32,7 +32,7 @@ class LinkCard extends Component {
           <div className="sx-link-kind">{kind.label}</div>
           <div className="sx-link-url">{url.trim()}</div>
         </div>
-        <Button primary disabled={this.state.sending} onClick={this.add}>{this.state.sending ? "Adding..." : "Add to queue"}</Button>
+        {!kind.unsupported && <Button primary disabled={this.state.sending} onClick={this.add}>{this.state.sending ? "Adding..." : "Add to queue"}</Button>}
       </div>
     );
   }

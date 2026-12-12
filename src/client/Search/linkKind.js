@@ -24,6 +24,7 @@ export const linkKind = text => {
   const music = host === "music.youtube.com";
   if (YOUTUBE.test(host) && list && !MIX.test(list)) return { label: music ? "YouTube Music playlist" : "YouTube playlist", playlist: true };
   if (YOUTUBE.test(host) || host === "youtu.be") return { label: music ? "YouTube Music song" : "YouTube video", playlist: false };
+  if (/(^|\.)spotify\.(com|link)$/.test(host)) return { label: "Spotify links aren't supported. Search for the song instead", playlist: false, unsupported: true };
   const known = KNOWN.find(([pattern]) => pattern.test(host));
   return { label: known ? known[1] : "Web link", playlist: false };
 };

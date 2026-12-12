@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { classifyUrl, linkToTracks, urlTrack, MAX_PLAYLIST_SONGS } from "./link-queue.js";
+import { classifyUrl, linkToTracks, urlTrack, MAX_PLAYLIST_SONGS, SPOTIFY_MESSAGE } from "./link-queue.js";
 
 describe(`classifyUrl`, () => {
   it(`recognizes YouTube and YouTube Music playlists`, () => {
@@ -58,6 +58,11 @@ describe(`linkToTracks`, () => {
 
   it(`queues single links like a pasted url track`, async () => {
     expect(await linkToTracks(`https://soundcloud.com/a/b`)).toEqual({ tracks: [urlTrack(`https://soundcloud.com/a/b`)] });
+  });
+
+  it(`turns Spotify links away instead of queueing something that won't play`, async () => {
+    expect(await linkToTracks(`https://open.spotify.com/track/abc`)).toEqual({ message: SPOTIFY_MESSAGE, type: `error` });
+    expect(await linkToTracks(`https://spotify.link/xyz`)).toMatchObject({ type: `error` });
   });
 
   it(`says so for things that are not links`, async () => {

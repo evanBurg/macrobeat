@@ -27,6 +27,10 @@ describe("linkKind", () => {
     expect(label("https://artist.bandcamp.com/track/x")).toBe("Bandcamp link");
     expect(label("  https://example.com/a.mp3 ")).toBe("Web link");
   });
+  it("flags Spotify links as unsupported", () => {
+    expect(linkKind("https://open.spotify.com/track/abc").unsupported).toBe(true);
+    expect(linkKind("https://example.com/a.mp3").unsupported).toBeUndefined();
+  });
   it("marks what can bring many songs", () => {
     expect(linkKind("https://www.youtube.com/playlist?list=PLabc").playlist).toBe(true);
     expect(linkKind("https://example.com/a.mp3").playlist).toBe(false);
