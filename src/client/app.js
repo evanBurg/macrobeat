@@ -1089,7 +1089,7 @@ class App extends Component {
           {this.state.kicked && <Removed />}
 
           {toast && (
-            <div className="mb-toast" role="status" onClick={() => this.setState({ toast: null })}>
+            <div className={`mb-toast mb-toast-${overlayOpen ? "screen" : selection.entries.length > 0 ? "select" : Queue && Queue.CurrentSong ? "mini" : "tabs"}`} role="status" onClick={() => this.setState({ toast: null })}>
               {toast}
             </div>
           )}
