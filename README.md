@@ -64,7 +64,6 @@ Set these in `.env` (see [.env.example](.env.example)).
 | --- | --- | --- |
 | `PORT` | `5000` | Port the server listens on |
 | `QUERY_LIMIT` | `15` | Default results per search when the caller doesn't ask (the app asks for 30) |
-| `BANDCAMP_MAX_PAGE` | `5` | Most Bandcamp result pages to scan |
 | `YTDLP_PATH` | (auto) | Path to yt-dlp; otherwise PATH, then `data/bin` |
 | `YTDLP_COOKIES` | empty | A cookies.txt from a signed-in YouTube session, for when YouTube asks to confirm you're not a bot (or your age) |
 | `YTDLP_COOKIES_FROM_BROWSER` | empty | Read those cookies from a browser instead, for example `firefox` |

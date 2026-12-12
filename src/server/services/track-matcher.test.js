@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock(`yt-search`, () => ({ default: vi.fn() }));
+vi.mock(`./youtube-service.js`, () => ({ search: vi.fn() }));
 vi.mock(`./youtube-music-service.js`, () => ({ findSong: vi.fn() }));
 
-const { default: yts } = await import(`yt-search`);
+const { search } = await import(`./youtube-service.js`);
+const found = videos => search.mockResolvedValue(videos.map(v => ({ id: v.videoId, title: v.title, lengthS: v.seconds })));
 const { findSong } = await import(`./youtube-music-service.js`);
 const { MetadataCache } = await import(`../models/index.js`);
 const { scoreCandidate, resolveToYouTube, matchToYouTube, rematchToYouTube } = await import(`./track-matcher.js`);
@@ -23,8 +24,8 @@ beforeEach(() => {
   vi.spyOn(console, `log`).mockImplementation(() => {});
   findSong.mockReset();
   findSong.mockResolvedValue(null);
-  yts.mockReset();
-  yts.mockResolvedValue({ videos: candidates });
+  search.mockReset();
+  found(candidates);
 });
 
 describe(`scoreCandidate`, () => {
@@ -55,14 +56,14 @@ describe(`resolveToYouTube`, () => {
   it(`falls back to a YouTube search, stores the winner and returns its URL`, async () => {
     expect(await resolveToYouTube(track)).toBe(`https://www.youtube.com/watch?v=right`);
     expect(findSong).toHaveBeenCalledWith({ artist: `M83`, title: `Midnight City`, durationS: 244, exclude: [] });
-    expect(yts).toHaveBeenCalledWith(`M83 - Midnight City`);
+    expect(search).toHaveBeenCalledWith(`M83 - Midnight City`, 20);
     expect(MetadataCache.getResolution(`spotify`, `sp1`)).toBe(`right`);
   });
 
   it(`prefers the YouTube Music match and skips the YouTube search`, async () => {
     findSong.mockResolvedValue(`ytm1`);
     expect(await resolveToYouTube({ ...track, Type: `deezer`, ID: `dz1` })).toBe(`https://www.youtube.com/watch?v=ytm1`);
-    expect(yts).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
     expect(MetadataCache.getResolution(`deezer`, `dz1`)).toBe(`ytm1`);
   });
 
@@ -81,17 +82,17 @@ describe(`resolveToYouTube`, () => {
     MetadataCache.setResolution(`spotify`, `known`, `abc123`);
     expect(await resolveToYouTube({ ...track, ID: `known` })).toBe(`https://www.youtube.com/watch?v=abc123`);
     expect(findSong).not.toHaveBeenCalled();
-    expect(yts).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
   });
 
   it(`returns null and stores nothing when every candidate is junk`, async () => {
-    yts.mockResolvedValue({ videos: [video(`a`, `Cooking pasta tutorial`, 900), video(`b`, `Cat compilation`, 30)] });
+    found([video(`a`, `Cooking pasta tutorial`, 900), video(`b`, `Cat compilation`, 30)]);
     expect(await resolveToYouTube({ ...track, ID: `junk` })).toBeNull();
     expect(MetadataCache.getResolution(`spotify`, `junk`)).toBeNull();
   });
 
   it(`returns null when nothing is found`, async () => {
-    yts.mockResolvedValue({ videos: [] });
+    found([]);
     expect(await resolveToYouTube({ ...track, ID: `none` })).toBeNull();
   });
 });
@@ -112,7 +113,7 @@ describe(`rematchToYouTube`, () => {
   });
 
   it(`never offers the failed video again from the YouTube search`, async () => {
-    yts.mockResolvedValue({ videos: [video(`right`, `M83 - Midnight City (Official Video)`, 243)] });
+    found([video(`right`, `M83 - Midnight City (Official Video)`, 243)]);
     expect(await rematchToYouTube({ ...track, ID: `rematch2` }, `https://www.youtube.com/watch?v=right`)).toBeNull();
   });
 });
