@@ -2,12 +2,14 @@ import React from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
 import SongRow from "../Components/SongRow";
+import SelectionScope from "../Components/SelectionScope";
+import { positionsOf, songKey } from "../Components/selection";
 import DragHandle, { SENSORS, lockToList } from "../Components/DragHandle";
 import { addAction, removeAction } from "../Components/songActions";
 import { formatLength } from "../Library/libraryTools";
 import { toTrack } from "./playlistTools";
 
-const keyOf = track => `${track.Type}:${track.ID}`;
+const keyOf = songKey;
 
 const Row = ({ ctx, track, index, editable, onRemove, provided, snapshot }) => (
   <div ref={provided.innerRef} {...provided.draggableProps} style={lockToList(provided.draggableProps.style, ".pl-scroll")} className={snapshot.isDragging ? "pl-dragging" : ""}>
@@ -22,7 +24,9 @@ const Row = ({ ctx, track, index, editable, onRemove, provided, snapshot }) => (
 );
 
 // A playlist's songs. Editors drag the handle to reorder and swipe left to remove; everyone swipes right to queue.
-const TrackList = ({ tracks, editable, onMove, onRemove }) => (
+// Long-press picks songs; editors can then remove all the picked ones at once.
+const TrackList = ({ tracks, editable, onMove, onRemove, onRemoveMany }) => (
+  <SelectionScope id="playlist" songs={tracks} onRemove={editable && onRemoveMany ? songs => onRemoveMany(positionsOf(songs, tracks)) : undefined}>
   <AppContext.Consumer>
     {ctx => (
       <DragDropContext sensors={SENSORS} enableDefaultSensors={false} onDragEnd={({ source, destination }) => destination && destination.index !== source.index && onMove(source.index, destination.index)}>
@@ -47,6 +51,7 @@ const TrackList = ({ tracks, editable, onMove, onRemove }) => (
       </DragDropContext>
     )}
   </AppContext.Consumer>
+  </SelectionScope>
 );
 
 export default TrackList;

@@ -1,9 +1,9 @@
 import React, { useRef } from "react";
-import { IoBrush, IoClose, IoLockClosed, IoPaperPlane } from "react-icons/io5";
+import { IoBrush, IoClose, IoHappyOutline, IoLockClosed, IoPaperPlane } from "react-icons/io5";
 import DrawingView from "../Components/DrawingView";
 import { MAX_CHARS, hasContent } from "./chatTools";
 
-const Composer = ({ text, drawing, whisper, onText, onDraw, onClearDrawing, onWhisper, onClearWhisper, onSend }) => {
+const Composer = ({ text, drawing, whisper, onText, onDraw, onClearDrawing, onWhisper, onClearWhisper, onReact, onSend }) => {
   const field = useRef(null);
   const ready = hasContent(text, drawing);
 
@@ -57,6 +57,7 @@ const Composer = ({ text, drawing, whisper, onText, onDraw, onClearDrawing, onWh
               }
             }}
           />
+          <button type="button" className="ch-react" aria-label="Reactions and stickers" onClick={onReact}><IoHappyOutline /></button>
           {text.length > MAX_CHARS - 80 && <span className={`ch-count ${text.length >= MAX_CHARS ? "ch-count-full" : ""}`}>{text.length}/{MAX_CHARS}</span>}
         </div>
         <button type="button" className="ch-send" aria-label="Send" disabled={!ready} onClick={send}><IoPaperPlane /></button>

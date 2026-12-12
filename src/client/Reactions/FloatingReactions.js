@@ -40,7 +40,7 @@ class FloatingReactions extends Component {
         {this.state.items.map(item => {
           const user = tv && userById ? userById(item.userId) : null;
           return (
-            <span key={item.id} className="rx-item" style={{ left: `${item.left}%`, "--drift": `${item.drift}px`, animationDelay: `${item.delay}ms` }}>
+            <span key={item.id} className="rx-item" style={{ left: `${item.left}%`, "--drift": `${item.drift}px`, animationDuration: `${FLOAT_MS}ms`, animationDelay: `${item.delay}ms` }}>
               {item.sticker
                 ? <Sticker className="rx-sticker" id={item.sticker} size="var(--rx-sticker)" />
                 : <BlobEmoji className="rx-emoji" emoji={item.emoji} size="var(--rx-size)" />}

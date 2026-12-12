@@ -6,6 +6,9 @@
 .sr-add { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; padding: 0; background: transparent; color: var(--text-3); font-size: 24px; cursor: pointer; transition: color 0.2s, background 0.2s; }
 .sr-add:hover { background: var(--fill-2); color: var(--text); }
 .sr-added { color: var(--accent); }
+.sr-picked { background: rgba(var(--accent-rgb), 0.14); }
+.sr-check { flex: none; box-sizing: border-box; width: 24px; height: 24px; margin: 0 10px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--track); border-radius: 50%; color: var(--on-accent); font-size: 16px; transition: background 0.15s, border-color 0.15s; }
+.sr-on { background: var(--accent); border-color: var(--accent); }
 .sr-skeleton .sr-art { background: none; }
 .sr-line { height: 14px; margin: 4px 0; }
 .sr-line-sub { height: 11px; }

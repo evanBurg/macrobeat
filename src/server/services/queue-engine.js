@@ -136,6 +136,19 @@ export class QueueEngine extends EventEmitter {
     return { item, wasCurrent };
   }
 
+  /** Removes several items with one change. Returns `{ removed, wasCurrent }` or null if none were known. */
+  removeMany(queueIds) {
+    const ids = new Set(queueIds);
+    const removed = this.items.filter(it => ids.has(it.queueId));
+    if (!removed.length) return null;
+    const wasCurrent = ids.has(this.current?.queueId);
+    const before = this.items.slice(0, this.index).filter(it => !ids.has(it.queueId)).length;
+    this.items = this.items.filter(it => !ids.has(it.queueId));
+    this.index = this.items.length === 0 ? -1 : Math.min(before, this.items.length - 1);
+    this._changed(`remove`);
+    return { removed, wasCurrent };
+  }
+
   /** Merges new track fields (cleaner title, artwork...) into one item. Returns the item or null if unknown. */
   updateTrack(queueId, fields) {
     const item = this.items.find(it => it.queueId === queueId);

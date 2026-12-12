@@ -4,7 +4,7 @@ import { THRESHOLD, atBottom, progressOf, reached, shiftFor } from "./pullMath";
 
 const SETTLE_MS = 160;
 // Drags that start on these keep their own gestures
-const OWN_GESTURE = ".np-grab, .ws-track, .vol-range, input";
+const OWN_GESTURE = ".np-grab, .ws-track, .vol-range, .ly, input";
 
 // The Now Playing scroller: pulling past the bottom rubber-bands the content and opens the queue on release
 const PullToQueue = ({ onOpen, children }) => {

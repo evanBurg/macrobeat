@@ -19,8 +19,8 @@ export const UpNext = ({ songs, userById, more = 0 }) => (
                 <div className="sp-next-title">{song.Name}</div>
                 <div className="sp-next-artist">{artistLine(song)}</div>
               </div>
-              {!song.addedBy && isAutoPick(song) && <AutoPick size="calc(var(--u) * 2.6)" />}
-              {song.addedBy && <UserAvatar id={song.addedBy} name={adder?.name} version={adder?.avatarVersion} size="calc(var(--u) * 2.6)" className="sp-ua" />}
+              {!song.addedBy && isAutoPick(song) && <AutoPick size="calc(var(--u) * 3.8)" />}
+              {song.addedBy && <UserAvatar id={song.addedBy} name={adder?.name} version={adder?.avatarVersion} size="calc(var(--u) * 3.8)" className="sp-ua" />}
             </div>
           );
         })}

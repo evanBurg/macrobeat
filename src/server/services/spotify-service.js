@@ -77,25 +77,26 @@ const apiGet = async (url, retried = false) => {
   return res.json();
 };
 
-const request = (type, query) => {
+// Spotify caps search pages at 50
+const request = (type, query, limit = QUERY_LIMIT) => {
   gate.check();
-  return apiGet(`${SEARCH_URL}?${new URLSearchParams({ q: query, type, limit: String(QUERY_LIMIT) })}`);
+  return apiGet(`${SEARCH_URL}?${new URLSearchParams({ q: query, type, limit: String(Math.min(limit, 50)) })}`);
 };
 
-const cached = async (key, type, query, ttl) => {
+const cached = async (key, type, query, ttl, limit) => {
   let body = MetadataCache.get(key);
   if (!body) {
-    body = await request(type, query);
+    body = await request(type, query, limit);
     MetadataCache.put(key, body, ttl(body));
   }
   return body;
 };
 
-const search = async searchQuery => {
+const search = async (searchQuery, limit = QUERY_LIMIT) => {
   const query = searchQuery.trim();
   if (query.length < MIN_QUERY_LENGTH) return [];
-  const key = `spotify:search:${query.toLowerCase()}`;
-  const body = await gate.dedupe(key, () => cached(key, `track`, query, () => SEARCH_TTL));
+  const key = `spotify:search:${limit}:${query.toLowerCase()}`;
+  const body = await gate.dedupe(key, () => cached(key, `track`, query, () => SEARCH_TTL, limit));
   return formatResults(body);
 };
 

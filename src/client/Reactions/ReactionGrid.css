@@ -1,0 +1,6 @@
+.rg-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); max-width: 420px; margin: 0 auto; }
+.rg-btn { display: flex; align-items: center; justify-content: center; height: 64px; padding: 0; border: 0; border-radius: var(--radius-m); background: var(--fill-1); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rg-btn:hover { background: var(--fill-2); }
+.rg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rg-stickers { margin-top: var(--space-2); }
+.rg-stickers .rg-btn { height: 76px; }

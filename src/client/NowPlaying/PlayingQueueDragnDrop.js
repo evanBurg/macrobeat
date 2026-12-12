@@ -1,5 +1,5 @@
-import { IoChevronDown, IoClose, IoMusicalNotes, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
-import React, { useLayoutEffect, useRef, useState } from "react";
+import { IoCheckmark, IoChevronDown, IoClose, IoMusicalNotes, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
+import React, { useContext, useLayoutEffect, useRef, useState } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
@@ -11,6 +11,8 @@ import { AutoPick, isAutoPick } from "../Components/AutoPick";
 import DragSheet from "../Components/DragSheet";
 import { ScrollLock, overlay } from "../Components/motion";
 import Equalizer from "../Components/Equalizer";
+import SelectionScope, { ScopeContext } from "../Components/SelectionScope";
+import { useLongPress } from "../Components/longPress";
 import DragHandle, { SENSORS, lockToList } from "../Components/DragHandle";
 import "./PlayingQueue.css";
 
@@ -31,8 +33,13 @@ const Playing = (ctx, song) => {
 
 const QueueRow = ({ ctx, song, index, playing, isPlaying, played, provided, snapshot, still }) => {
   const adder = song.addedBy && ctx.userById(song.addedBy);
+  const scope = useContext(ScopeContext);
   const open = () => ctx.openContextMenu(song, "queue");
   const editable = canEditSong(ctx.isHost, ctx.userID, song);
+  const picking = ctx.selection.active;
+  const picked = ctx.selection.has(song.queueId);
+  const pick = () => ctx.selection.toggle(song, scope);
+  const press = useLongPress(picking ? undefined : pick);
   return (
     <div
       className={`pq-item ${snapshot.isDragging ? "pq-dragging" : ""}`}
@@ -42,7 +49,13 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, played, provided, snap
       style={lockToList(provided.draggableProps.style, ".pq-list")}
     >
       <motion.div layout={still.current ? false : "position"} layoutDependency={index} transition={{ type: "spring", damping: 28, stiffness: 320 }}>
-        <div className={`pq-row ${isPlaying ? "pq-current" : ""} ${played ? "pq-played" : ""}`} {...provided.dragHandleProps} onClick={open} onContextMenu={e => e.preventDefault()}>
+        <div
+          className={`pq-row ${isPlaying ? "pq-current" : ""} ${played ? "pq-played" : ""} ${picked ? "pq-picked" : ""}`}
+          {...provided.dragHandleProps}
+          {...press.handlers}
+          onClick={() => !press.wasLong() && (picking ? pick() : open())}
+          onContextMenu={e => e.preventDefault()}
+        >
           <div className="pq-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
             {!song.Image && <IoMusicalNotes />}
             {isPlaying && (
@@ -57,7 +70,12 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, played, provided, snap
           {adder && (
             <UserAvatar profile className="pq-adder" id={adder.id} name={adder.name} version={adder.avatarVersion} size={24} title={`Added by ${adder.name || "a guest"}`} />
           )}
-          {editable && (
+          {picking && (
+            <span className={`pq-check ${picked ? "pq-check-on" : ""}`} role="checkbox" aria-checked={picked} aria-label={`Select ${song.Name}`}>
+              {picked && <IoCheckmark />}
+            </span>
+          )}
+          {!picking && editable && (
             <button
               type="button"
               className="pq-btn"
@@ -242,6 +260,7 @@ function App(props) {
           )}
         </AppContext.Consumer>
         <div className="pq-list" ref={listRef}>
+          <SelectionScope id="queue" songs={props.queue.Array}>
           <DragDropContext sensors={SENSORS} onDragStart={() => (still.current = true)} onDragEnd={onDragEnd}>
             <Droppable
               droppableId="droppable"
@@ -279,6 +298,7 @@ function App(props) {
               )}
             </Droppable>
           </DragDropContext>
+          </SelectionScope>
         </div>
           </>
         )}

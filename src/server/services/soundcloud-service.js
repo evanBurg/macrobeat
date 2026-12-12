@@ -6,8 +6,7 @@ const pickArtwork = thumbs => {
   return (thumbs.find(t => t.id === `t500x500`) || thumbs.find(t => t.id === `t300x300`) || thumbs[thumbs.length - 1]).url;
 };
 
-export const search = async query => {
-  const limit = Math.min(QUERY_LIMIT, 10);
+export const search = async (query, limit = QUERY_LIMIT) => {
   const res = await searchFlat(`scsearch${limit}:${query}`);
   return (res.entries || [])
     .filter(e => e && (e.webpage_url || e.url))

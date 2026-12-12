@@ -1,9 +1,10 @@
-import { Playlist, PlayHistory, User } from "../models/index.js";
+import { MetadataCache, Playlist, PlayHistory, User } from "../models/index.js";
 import { cleanLine, charCount } from "../utilities/text.js";
 import { cleanTrack, cleanTracks, trackKey } from "../utilities/track.js";
 import { asObject, shuffleArray } from "../utilities/util.js";
 import { dayKey, dayStart, dayEnd, daysAgoStart, dayLabel } from "../utilities/day.js";
 import { canEditPlaylist } from "./permissions.js";
+import { createVideoIdOf } from "./autoplay.js";
 
 export const MAX_NAME_CHARS = 60;
 export const MAX_TRACKS = 500;
@@ -122,6 +123,19 @@ export const removeTrack = (user, data, now = Date.now()) => {
   return { ok: true };
 };
 
+// `positions` are the playlist spots to drop
+export const removeTracks = (user, data, now = Date.now()) => {
+  const { id, positions } = asObject(data);
+  const found = findEditable(user, id);
+  if (!found.ok) return found;
+  const rows = Playlist.getTracks(id);
+  const valid = Array.isArray(positions) && positions.length > 0 && positions.every(p => Number.isInteger(p) && p >= 0 && p < rows.length);
+  if (!valid) return deny(`Those songs aren't in the playlist`);
+  const drop = new Set(positions);
+  Playlist.setTracks(id, rows.filter((row, i) => !drop.has(i)), now);
+  return { ok: true, removed: drop.size };
+};
+
 // `order` lists every current position once, in the new order
 export const reorder = (user, data, now = Date.now()) => {
   const { id, order } = asObject(data);
@@ -205,4 +219,35 @@ export const saveDay = (user, data, now = Date.now()) => {
   }));
   const id = Playlist.create({ name, createdBy: user.unique_id, savedFromDay: day, rows, now });
   return { ok: true, id, name };
+};
+
+// ---- export: YouTube's anonymous watch_videos link takes 50 ids, so a playlist goes out in parts ----
+
+export const EXPORT_PART = 50;
+const EXPORT_CONCURRENCY = 4;
+
+const exportVideoIdOf = createVideoIdOf({ remember: MetadataCache.setResolution });
+
+export const watchUrl = ids => `https://www.youtube.com/watch_videos?video_ids=${ids.join(`,`)}`;
+
+const mapLimit = async (items, limit, fn) => {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+};
+
+// One part: the tracks from `from` on, up to 50. `url` is null when none of them matched.
+export const exportPart = async (tracks, from, { videoIdOf = exportVideoIdOf, concurrency = EXPORT_CONCURRENCY } = {}) => {
+  const start = Number.isInteger(from) && from > 0 ? from : 0;
+  const slice = tracks.slice(start, start + EXPORT_PART);
+  const found = await mapLimit(slice, concurrency, track => videoIdOf(track).catch(() => null));
+  const ids = [...new Set(found.filter(Boolean))];
+  return { total: tracks.length, from: start, count: slice.length, url: ids.length ? watchUrl(ids) : null, matched: ids.length, unmatched: found.filter(id => !id).length };
 };

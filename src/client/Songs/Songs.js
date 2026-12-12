@@ -3,6 +3,7 @@ import { IoMusicalNote } from "react-icons/io5";
 import { Page } from "../Components/Page";
 import { AppContext } from "../AppContext";
 import SongRow from "../Components/SongRow";
+import SelectionScope from "../Components/SelectionScope";
 import SkeletonRows from "../Components/SkeletonRows";
 import Empty from "../Components/Empty";
 import { artistLine } from "../Components/songText";
@@ -77,7 +78,7 @@ class Songs extends Component {
                 onSort={sort => this.setState({ sort })}
                 summary={waiting ? "" : plural(all.length, "song")}
               />
-              {waiting ? <div className="lb-list"><SkeletonRows count={9} /></div> : this.getBody(songs)}
+              {waiting ? <div className="lb-list"><SkeletonRows count={9} /></div> : <SelectionScope id="library" songs={songs}>{this.getBody(songs)}</SelectionScope>}
             </>
           );
 

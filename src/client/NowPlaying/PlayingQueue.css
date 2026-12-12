@@ -39,3 +39,6 @@
 .pq-head-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .pq-fair { flex: 0 1 auto; min-width: 0; padding: 0 var(--space-2); min-height: 28px; border: 1px solid rgba(var(--accent-rgb), 0.5); border-radius: var(--radius-m); background: rgba(var(--accent-rgb), 0.14); color: var(--accent); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; cursor: pointer; }
 .pq-fair-note { position: relative; margin: 0 var(--space-3) var(--space-2); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--fill-1); font-size: var(--fs-sm); color: var(--text-2); }
+.pq-picked { background: rgba(var(--accent-rgb), 0.14); }
+.pq-check { flex: none; box-sizing: border-box; width: 24px; height: 24px; margin: 0 10px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--track); border-radius: 50%; color: var(--on-accent); font-size: 16px; transition: background 0.15s, border-color 0.15s; }
+.pq-check-on { background: var(--accent); border-color: var(--accent); }

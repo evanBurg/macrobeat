@@ -1,0 +1,3 @@
+.sim-all { width: 100%; margin-bottom: var(--space-2); }
+/* Song menus opened from the sheet have to sit above it */
+body:has(.sim-sheet) .cm-scrim { z-index: 56; }

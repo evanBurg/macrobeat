@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { RULES, authorize, canRemove, canReorder, canSetRole } from "./permissions.js";
+import { RULES, authorize, canRemove, splitRemovable, canReorder, canSetRole } from "./permissions.js";
 import { ROOT } from "../utilities/config.js";
 
 const host = { unique_id: `h`, user_name: `Host`, account_type: `host`, banned: 0 };
@@ -76,6 +76,26 @@ describe(`canRemove`, () => {
   it(`lets hosts remove anything`, () => {
     expect(canRemove(host, item(`2`, `g`)).ok).toBe(true);
     expect(canRemove(host, item(`3`, null)).ok).toBe(true);
+  });
+});
+
+describe(`splitRemovable`, () => {
+  const items = [item(`1`, `g`), item(`2`, `h`), item(`3`, null), item(`4`, `g`)];
+
+  it(`keeps a guest to their own songs and counts the rest`, () => {
+    const { allowed, denied } = splitRemovable(guest, items);
+    expect(allowed.map(it => it.queueId)).toEqual([`1`, `4`]);
+    expect(denied).toBe(2);
+  });
+
+  it(`lets hosts remove everything`, () => {
+    expect(splitRemovable(host, items)).toMatchObject({ denied: 0 });
+    expect(splitRemovable(host, items).allowed).toHaveLength(4);
+  });
+
+  it(`uses the same access rule as the single removes`, () => {
+    expect(RULES.removeFromQueueMultiple).toEqual(RULES.removeFromQueue);
+    expect(RULES[`playlist:removeTracks`]).toEqual(RULES[`playlist:removeTrack`]);
   });
 });
 

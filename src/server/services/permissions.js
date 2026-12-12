@@ -26,6 +26,7 @@ export const RULES = {
   playNext: { access: MEMBER },
   playNextMultiple: { access: MEMBER },
   removeFromQueue: { access: MEMBER, action: `remove songs others added`, ownership: true },
+  removeFromQueueMultiple: { access: MEMBER, action: `remove songs others added`, ownership: true },
   reorder: { access: MEMBER, action: `reorder songs others added`, ownership: true },
   queueUrl: { access: MEMBER },
   "skip:vote": { access: MEMBER },
@@ -53,6 +54,7 @@ export const RULES = {
   "playlist:rename": { access: MEMBER, action: `rename playlists others made`, ownership: true },
   "playlist:delete": { access: MEMBER, action: `delete playlists others made`, ownership: true },
   "playlist:removeTrack": { access: MEMBER, action: `edit playlists others made`, ownership: true },
+  "playlist:removeTracks": { access: MEMBER, action: `edit playlists others made`, ownership: true },
   "playlist:reorder": { access: MEMBER, action: `edit playlists others made`, ownership: true },
 
   repeat: { access: HOST_ONLY, action: `change repeat` },
@@ -91,6 +93,12 @@ const addedByUser = (user, item) => !!item.addedBy && item.addedBy === user.uniq
 
 export const canRemove = (user, item) =>
   isHost(user) || addedByUser(user, item) ? { ok: true } : deny(`Only hosts can ${RULES.removeFromQueue.action}`);
+
+// Splits queue items into the ones this user may remove and a count of the rest
+export const splitRemovable = (user, items) => {
+  const allowed = items.filter(item => canRemove(user, item).ok);
+  return { allowed, denied: items.length - allowed.length };
+};
 
 // `before` and `after` are queue items. A guest may only move their own songs, so everyone
 // else's songs must keep their relative order.

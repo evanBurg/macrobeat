@@ -28,6 +28,8 @@ import "./Speaker.css";
 
 const NEXT_COUNT = 3;
 const NEXT_COUNT_WITH_URL = 2;
+// A crowd gets the room of one Up Next row so their faces can stay big
+const CROWD = 6;
 const JOIN_NOTICE_MS = 3000;
 const CONTROLS_MS = 6000;
 const END_DELAY_MS = 4000;
@@ -290,6 +292,7 @@ class Speaker extends Component {
           {this.props.tv && this.renderControls()}
         </motion.div>
         <motion.div layout="position" className="sp-details">
+          <motion.div key={song.queueId || song.ID} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
           <div className="sp-label">
             {!this.props.tv && "Now playing"}
             {adder && (
@@ -307,6 +310,7 @@ class Speaker extends Component {
           </div>
           <Marquee className="sp-song">{song.Name || "Unknown track"}</Marquee>
           {artistLine(song) && <Marquee className="sp-artist">{artistLine(song)}</Marquee>}
+          </motion.div>
         </motion.div>
         {rows && <TvLyrics rows={rows} seconds={this.position()} />}
         <motion.div layout="position" className="sp-wave">
@@ -320,7 +324,7 @@ class Speaker extends Component {
   renderSide() {
     const { tv } = this.props;
     const { party, queue, currentSong, users, settings } = this.state;
-    const count = settings.showJoinUrl ? NEXT_COUNT_WITH_URL : NEXT_COUNT;
+    const count = (settings.showJoinUrl ? NEXT_COUNT_WITH_URL : NEXT_COUNT) - (users.length > CROWD ? 1 : 0);
     return (
       <aside className="sp-side">
         {tv && party && (

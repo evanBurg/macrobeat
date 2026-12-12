@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { Server as SocketServer } from "socket.io";
-import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes } from "./src/server/routes/index.js";
+import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes, similarroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
 import {
   spotifyservice,
@@ -76,6 +76,7 @@ app.use(`/api`, partyroutes(party));
 app.use(`/api`, statusroutes);
 app.use(`/api`, chatroutes);
 app.use(`/api`, playlistroutes);
+app.use(`/api`, similarroutes);
 app.use(`/api`, settingsroutes({ capabilities: () => ({ loudness: loudness.available() }) }));
 app.use(`/api`, lyricsroutes({ findTrack: queueId => engine.items.find(it => it.queueId === queueId)?.track }));
 app.use(`/media`, mediaroutes(cache));
@@ -533,6 +534,13 @@ io.on(`connection`, socket => {
     Player.afterRemove(engine.remove(song.queueId));
   });
 
+  on(`removeFromQueueMultiple`, (songs, user) => {
+    const ids = new Set((Array.isArray(songs) ? songs : []).map(song => song?.queueId).filter(Boolean));
+    const { allowed, denied } = permissions.splitRemovable(user, engine.items.filter(it => ids.has(it.queueId)));
+    if (denied) toast(socket, `Only hosts can remove songs others added`);
+    if (allowed.length) Player.afterRemove(engine.removeMany(allowed.map(it => it.queueId)));
+  });
+
   on(`reorder`, (newQueue, user) => {
     const order = Array.isArray(newQueue) ? newQueue : [];
     const verdict = permissions.canReorder(user, engine.items, engine.resolveOrder(order));
@@ -705,6 +713,8 @@ io.on(`connection`, socket => {
   );
 
   on(`playlist:removeTrack`, (data, user) => playlistResult(playlists.removeTrack(user, data)));
+
+  on(`playlist:removeTracks`, (data, user) => playlistResult(playlists.removeTracks(user, data)));
 
   on(`playlist:reorder`, (data, user) => playlistResult(playlists.reorder(user, data)));
 

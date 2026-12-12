@@ -7,11 +7,13 @@ import {
   remove,
   addTracks,
   removeTrack,
+  removeTracks,
   reorder,
   tracksToQueue,
   listDaily,
   getDaily,
-  saveDay
+  saveDay,
+  exportPart
 } from "./playlists.js";
 import { canEditPlaylist } from "./permissions.js";
 import { PlayHistory } from "../models/index.js";
@@ -93,6 +95,17 @@ describe(`playlist CRUD`, () => {
     expect(get(id).tracks.map(t => t.position)).toEqual([0, 1]);
     expect(remove(host, { id }).ok).toBe(true);
     expect(get(id)).toBeNull();
+  });
+
+  it(`removes several songs at once with the same permissions`, () => {
+    const { id } = create(ann, { name: `A`, tracks: [1, 2, 3, 4].map(n => track(n)) });
+    expect(removeTracks(bob, { id, positions: [0] })).toEqual({ ok: false, message: `Only the creator or a host can change this playlist` });
+    expect(removeTracks(ann, { id, positions: [] }).ok).toBe(false);
+    expect(removeTracks(ann, { id, positions: [0, 9] }).ok).toBe(false);
+    expect(removeTracks(ann, { id, positions: [`0`] }).ok).toBe(false);
+    expect(removeTracks(ann, { id, positions: [3, 1, 1] })).toEqual({ ok: true, removed: 2 });
+    expect(names(id)).toEqual([`Song 1`, `Song 3`]);
+    expect(get(id).tracks.map(t => t.position)).toEqual([0, 1]);
   });
 
   it(`rejects bad positions and orders`, () => {
@@ -192,5 +205,46 @@ describe(`daily playlists`, () => {
     const { id } = saveDay(ann, { day: `2026-12-07` });
     remove(ann, { id });
     expect(listDaily()[0].saved).toBe(false);
+  });
+});
+
+describe(`exportPart`, () => {
+  const ids = { id1: `v1`, id2: `v2`, id3: `v1`, id4: null };
+  const videoIdOf = async t => {
+    if (t.ID === `boom`) throw new Error(`down`);
+    return ids[t.ID] ?? null;
+  };
+
+  it(`links the matched videos once each and counts the misses`, async () => {
+    const part = await exportPart([track(1), track(2), track(3), track(4), { ID: `boom`, Type: `deezer` }], 0, { videoIdOf });
+    expect(part).toEqual({ total: 5, from: 0, count: 5, url: `https://www.youtube.com/watch_videos?video_ids=v1,v2`, matched: 2, unmatched: 2 });
+  });
+
+  it(`takes 50 tracks at a time from the given start`, async () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({ ID: `t${i}`, Type: `youtube` }));
+    const part = await exportPart(many, 50, { videoIdOf: async t => t.ID });
+    expect(part).toMatchObject({ total: 120, from: 50, count: 50, matched: 50, unmatched: 0 });
+    expect(part.url).toContain(`video_ids=t50,t51`);
+    expect((await exportPart(many, 100, { videoIdOf: async t => t.ID })).count).toBe(20);
+  });
+
+  it(`keeps lookups to the concurrency limit`, async () => {
+    let live = 0;
+    let peak = 0;
+    const slow = async t => {
+      live++;
+      peak = Math.max(peak, live);
+      await new Promise(r => setTimeout(r, 1));
+      live--;
+      return t.ID;
+    };
+    vi.useRealTimers();
+    await exportPart(Array.from({ length: 12 }, (_, i) => ({ ID: `t${i}` })), 0, { videoIdOf: slow, concurrency: 3 });
+    expect(peak).toBe(3);
+  });
+
+  it(`gives no url when nothing matched or the start is off the end`, async () => {
+    expect((await exportPart([track(4)], 0, { videoIdOf })).url).toBeNull();
+    expect(await exportPart([track(1)], 5, { videoIdOf })).toMatchObject({ count: 0, url: null });
   });
 });

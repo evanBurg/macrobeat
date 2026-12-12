@@ -4,7 +4,7 @@ export const EMOJI = ["🔥", "❤️", "😂", "👏", "🙌", "🎉", "💃", 
 export const STICKERS = ["mohawk-grin", "bob-shades", "big-shades", "hoodie-shades", "straw-sip", "mohawk-up", "frog-hat-cat", "reaching-cat"];
 
 export const MAX_FLOATING = 25;
-export const FLOAT_MS = 3000;
+export const FLOAT_MS = 4000;
 
 // Newest last; the oldest drop off once the screen is full
 export const withReaction = (list, item, max = MAX_FLOATING) => [...list, item].slice(-max);

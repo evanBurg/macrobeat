@@ -4,7 +4,7 @@ const search = vi.fn();
 const create = vi.fn(async () => ({ music: { search } }));
 vi.mock(`youtubei.js`, () => ({ Innertube: { create }, Log: { setLevel: vi.fn(), Level: { NONE: 0 } } }));
 
-const { findSong, scoreSong, largeArtwork } = await import(`./youtube-music-service.js`);
+const { findSong, scoreSong, largeArtwork, formatSong, search: searchMusic } = await import(`./youtube-music-service.js`);
 
 const item = (id, title, artists, seconds) => ({
   id,
@@ -104,5 +104,42 @@ describe(`largeArtwork`, () => {
   it(`falls back to the standard still`, () => {
     expect(largeArtwork(undefined, `v`)).toBe(`https://i.ytimg.com/vi/v/hqdefault.jpg`);
     expect(largeArtwork([], undefined)).toBeNull();
+  });
+});
+
+describe(`search`, () => {
+  const song = (id, title) => ({
+    ...item(id, title, [`M83`, `Guest`], 244),
+    album: { name: `Album` },
+    thumbnail: { contents: [{ url: `https://yt3.googleusercontent.com/abc=w120-h120-l90-rj`, width: 120, height: 120 }] }
+  });
+
+  it(`formats clean song rows that play through YouTube`, () => {
+    expect(formatSong(song(`v1`, `Midnight City`))).toEqual({
+      id: `v1`,
+      title: `Midnight City`,
+      artist: `M83, Guest`,
+      album: `Album`,
+      image: `https://yt3.googleusercontent.com/abc=w544-h544-l90-rj`,
+      lengthS: 244,
+      source: `youtube`
+    });
+  });
+
+  it(`follows continuations until it has enough`, async () => {
+    const next = { contents: { contents: [song(`c`, `Three`), song(`d`, `Four`)] }, has_continuation: false };
+    search.mockResolvedValue({
+      contents: [{ contents: [song(`a`, `One`), song(`b`, `Two`)] }],
+      has_continuation: true,
+      getContinuation: async () => next
+    });
+    expect((await searchMusic(`m83`, 3)).map(s => s.id)).toEqual([`a`, `b`, `c`]);
+  });
+
+  it(`stops at the first page when it has enough`, async () => {
+    const getContinuation = vi.fn();
+    search.mockResolvedValue({ contents: [{ contents: [song(`a`, `One`), song(`b`, `Two`)] }], has_continuation: true, getContinuation });
+    expect(await searchMusic(`m83`, 2)).toHaveLength(2);
+    expect(getContinuation).not.toHaveBeenCalled();
   });
 });

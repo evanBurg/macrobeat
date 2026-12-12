@@ -56,3 +56,11 @@ export const collageTiles = covers => {
   if (list.length <= 1) return list;
   return Array.from({ length: 4 }, (_, i) => list[i % list.length]);
 };
+
+const known = value => (value && value.trim() && value.trim().toLowerCase() !== "unknown" ? value.trim() : "");
+
+// One "Artist - Title" per line, the way playlist transfer tools read them
+export const songListText = tracks => tracks.map(track => [known(track.Artist), track.Name].filter(Boolean).join(" - ")).join("\n");
+
+// "Songs 51 to 100" for one part of an export; a single part just says "Open in YouTube"
+export const partLabel = (part, parts) => (parts.length === 1 ? "Open in YouTube" : `Open songs ${part.from + 1} to ${part.from + part.count}`);

@@ -5,6 +5,7 @@ import Loader from "./Loader";
 import { motion } from "motion/react";
 import { Header } from "../Components/WrapperComponents";
 import SongRow from "./SongRow";
+import SelectionScope from "./SelectionScope";
 import CollectionActions from "./CollectionActions";
 import { albumLine } from "./songText";
 import { formatDuration, formatLength, plural, totalSeconds } from "../Library/libraryTools";
@@ -116,6 +117,7 @@ class CollectionView extends Component {
                     <CollectionActions songs={item.Songs} queue={context.Queue} notify={context.notify} onPlaylist={songs => context.openAddToPlaylist(songs)} />
                   </div>
                 </div>
+                <SelectionScope id="collection" songs={item.Songs}>
                 <div className="cv-songs">
                   {item.Songs.length === 0 && (
                     <div className="cv-empty"><IoMusicalNotes /> No songs left here</div>
@@ -124,6 +126,7 @@ class CollectionView extends Component {
                     <SongRow key={index} song={song} type="song" number={type === "album" ? index + 1 : undefined} subtitle={rowSubtitle(song, type)} />
                   ))}
                 </div>
+                </SelectionScope>
               </div>
               <input
                 id="image-input"

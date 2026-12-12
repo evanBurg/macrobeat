@@ -213,4 +213,36 @@ describe(`moveNext`, () => {
     expect(engine.moveNext(`nope`)).toBe(null);
     expect(ids(engine)).toBe(`abcd`);
   });
+
+  describe("removeMany", () => {
+    beforeEach(() => e.addMany([t(1), t(2), t(3), t(4), t(5)]));
+
+    it("removes the chosen items with one change and keeps the current song playing", () => {
+      e.jumpTo("q3");
+      const events = [];
+      e.on("change", ev => events.push(ev.type));
+      const res = e.removeMany(["q1", "q5", "nope"]);
+      expect(res.removed.map(i => i.queueId)).toEqual(["q1", "q5"]);
+      expect(res.wasCurrent).toBe(false);
+      expect(names(e)).toEqual(["Song 2", "Song 3", "Song 4"]);
+      expect(e.current.queueId).toBe("q3");
+      expect(events).toEqual(["remove"]);
+    });
+
+    it("moves on to the next survivor when the current song goes", () => {
+      e.jumpTo("q2");
+      const res = e.removeMany(["q2", "q3"]);
+      expect(res.wasCurrent).toBe(true);
+      expect(e.current.queueId).toBe("q4");
+    });
+
+    it("lands on the last song when the tail goes, and empties cleanly", () => {
+      e.jumpTo("q5");
+      e.removeMany(["q4", "q5"]);
+      expect(e.current.queueId).toBe("q3");
+      e.removeMany(["q1", "q2", "q3"]);
+      expect(e.index).toBe(-1);
+      expect(e.removeMany(["q1"])).toBeNull();
+    });
+  });
 });

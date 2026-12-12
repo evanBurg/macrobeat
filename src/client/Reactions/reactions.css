@@ -1,6 +1,6 @@
 
 .rx { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
-.rx-item { position: absolute; bottom: 0; display: inline-flex; align-items: center; gap: 0.25em; opacity: 0; will-change: transform, opacity; animation: rx-float 3s ease-out forwards; }
+.rx-item { position: absolute; bottom: 0; display: inline-flex; align-items: center; gap: 0.25em; opacity: 0; will-change: transform, opacity; animation: rx-float ease-out forwards; }
 .rx-emoji { display: block; --rx-size: 30px; font-size: var(--rx-size); line-height: 1; }
 .rx-sticker { display: block; --rx-sticker: 48px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
 .rx-phone .rx-sticker { --rx-sticker: 44px; }

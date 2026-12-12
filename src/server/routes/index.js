@@ -8,6 +8,7 @@ import chatroutes from "./chat-routes.js";
 import playlistroutes from "./playlist-routes.js";
 import settingsroutes from "./settings-routes.js";
 import lyricsroutes from "./lyrics-routes.js";
+import similarroutes from "./similar-routes.js";
 
 export {
   searchroutes,
@@ -19,5 +20,6 @@ export {
   chatroutes,
   playlistroutes,
   settingsroutes,
-  lyricsroutes
+  lyricsroutes,
+  similarroutes
 };

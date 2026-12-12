@@ -70,6 +70,10 @@ class Queue {
     this._Socket.emit("removeFromQueue", this.JSONCopy(Song));
   }
 
+  RemoveSongsFromQueue(SongArray){
+    this._Socket.emit("removeFromQueueMultiple", SongArray.map(Song => ({ queueId: Song.queueId })));
+  }
+
   AddSongsToQueue(SongArray){
     this._Socket.emit("queueMultiple", SongArray.map(Song => this.JSONCopy(Song)));
   }

@@ -11,6 +11,7 @@ import { UserAvatar } from "../Components/avatar";
 import { dayLabel } from "../Components/time";
 import MessageGroup from "./MessageGroup";
 import Composer from "./Composer";
+import ReactionGrid from "../Reactions/ReactionGrid";
 import { dayKeyOf, groupMessages, mergeMessages, removeMessage } from "./chatTools";
 import "./chat.css";
 
@@ -45,6 +46,7 @@ class Chat extends Component {
     draft: null,
     padOpen: false,
     pickOpen: false,
+    reactOpen: false,
     deleting: null,
     unseen: 0
   };
@@ -265,7 +267,7 @@ class Chat extends Component {
 
   render() {
     const ctx = this.context;
-    const { text, drawing, draft, padOpen, pickOpen, deleting, unseen } = this.state;
+    const { text, drawing, draft, padOpen, pickOpen, reactOpen, deleting, unseen } = this.state;
     const whisper = ctx.whisperTo ? { id: ctx.whisperTo, ...(ctx.userById(ctx.whisperTo) || {}) } : null;
     const mini = ctx.Queue && ctx.Queue.CurrentSong;
 
@@ -287,6 +289,7 @@ class Chat extends Component {
           onClearDrawing={() => this.setState({ drawing: null })}
           onWhisper={() => this.setState({ pickOpen: true })}
           onClearWhisper={() => ctx.setWhisperTo(null)}
+          onReact={() => this.setState({ reactOpen: true })}
           onSend={this.send}
         />
 
@@ -300,6 +303,11 @@ class Chat extends Component {
             </Sheet>
           )}
           {pickOpen && this.renderPicker(ctx)}
+          {reactOpen && (
+            <Sheet key="react" title="React" onClose={() => this.setState({ reactOpen: false })}>
+              <ReactionGrid socket={ctx.socket} />
+            </Sheet>
+          )}
           {deleting && (
             <Sheet key="delete" title="Delete this message?" onClose={() => this.setState({ deleting: null })}>
               <div className="ch-delete">

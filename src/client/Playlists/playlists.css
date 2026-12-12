@@ -53,3 +53,8 @@
 .pl-pick-text { display: flex; flex-direction: column; min-width: 0; }
 .pl-pick-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-pick-sub { font-size: var(--fs-sm); color: var(--text-3); }
+
+.pl-export { display: flex; flex-direction: column; gap: var(--space-3); }
+.pl-export .pl-note { margin: 0; }
+.pl-export-tip { margin: 0; font-size: var(--fs-sm); color: var(--text-3); }
+.pl-export a.mb-button { text-decoration: none; }

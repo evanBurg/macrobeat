@@ -1,6 +1,6 @@
 import React, { Component } from "react";
-import { IoChevronBack, IoMusicalNotes, IoPencil, IoPlay, IoShuffle, IoTrash } from "react-icons/io5";
-import { motion } from "motion/react";
+import { IoChevronBack, IoMusicalNotes, IoPencil, IoPlay, IoShareOutline, IoShuffle, IoTrash } from "react-icons/io5";
+import { AnimatePresence, motion } from "motion/react";
 import { AppContext } from "../AppContext";
 import { ScrollLock, overlay } from "../Components/motion";
 import { UserAvatar } from "../Components/avatar";
@@ -10,6 +10,7 @@ import { Header } from "../Components/WrapperComponents";
 import { plural } from "../Library/libraryTools";
 import Collage from "./Collage";
 import TrackList from "./TrackList";
+import ExportSheet from "./ExportSheet";
 import { applyOrder, canEditPlaylist, reorderOrder } from "./playlistTools";
 import "./playlists.css";
 
@@ -17,7 +18,7 @@ import "./playlists.css";
 class PlaylistDetail extends Component {
   static contextType = AppContext;
 
-  state = { playlist: null, status: "loading", renaming: null, confirming: false };
+  state = { playlist: null, status: "loading", renaming: null, confirming: false, exporting: false };
 
   unmounted = false;
 
@@ -59,6 +60,12 @@ class PlaylistDetail extends Component {
     this.emit("playlist:removeTrack", { position });
   };
 
+  removeMany = positions => {
+    const drop = new Set(positions);
+    this.setState(({ playlist }) => ({ playlist: { ...playlist, tracks: playlist.tracks.filter((_, i) => !drop.has(i)), trackCount: playlist.trackCount - drop.size } }));
+    this.emit("playlist:removeTracks", { positions });
+  };
+
   rename = () => {
     const name = (this.state.renaming || "").trim();
     const current = this.state.playlist.name;
@@ -75,7 +82,7 @@ class PlaylistDetail extends Component {
 
   render() {
     const { onClose } = this.props;
-    const { playlist, status, renaming, confirming } = this.state;
+    const { playlist, status, renaming, confirming, exporting } = this.state;
     const ctx = this.context;
     const editable = canEditPlaylist(playlist, ctx.userID, ctx.isHost);
     const empty = playlist && playlist.tracks.length === 0;
@@ -135,6 +142,7 @@ class PlaylistDetail extends Component {
                   <div className="pl-actions">
                     <button type="button" className="mb-button mb-button-primary" disabled={empty} onClick={() => this.emit("playlist:queue", {})}><IoPlay /> Play all</button>
                     <button type="button" className="mb-button" disabled={empty} onClick={() => this.emit("playlist:queue", { shuffle: true })}><IoShuffle /> Shuffle</button>
+                    <button type="button" className="mb-button pl-wide" disabled={empty} onClick={() => this.setState({ exporting: true })}><IoShareOutline /> Export</button>
                   </div>
                 </div>
               </div>
@@ -142,12 +150,15 @@ class PlaylistDetail extends Component {
                 {empty ? (
                   <Empty icon={IoMusicalNotes} title="No songs yet" hint="Use Add to playlist on any song" />
                 ) : (
-                  <TrackList tracks={playlist.tracks} editable={editable} onMove={this.move} onRemove={this.remove} />
+                  <TrackList tracks={playlist.tracks} editable={editable} onMove={this.move} onRemove={this.remove} onRemoveMany={this.removeMany} />
                 )}
               </div>
             </>
           )}
         </div>
+        <AnimatePresence>
+          {exporting && <ExportSheet key="export" title="Export playlist" endpoint={`/api/playlists/${this.props.id}/export`} tracks={playlist.tracks} onClose={() => this.setState({ exporting: false })} />}
+        </AnimatePresence>
       </motion.div>
     );
   }

@@ -100,3 +100,31 @@ export const getRelated = async videoId => {
   const panel = await gate.run(() => yt.music.getUpNext(videoId));
   return (panel.contents ?? []).filter(item => item.video_id).map(toRelated);
 };
+
+export const getInnertube = getClient;
+
+export const formatSong = item => ({
+  id: item.id,
+  title: item.title?.toString() ?? ``,
+  artist: (item.artists ?? []).map(a => a.name).join(`, `) || `Unknown`,
+  album: item.album?.name ?? ``,
+  image: largeArtwork(item.thumbnail?.contents, item.id),
+  lengthS: item.duration?.seconds ?? 0,
+  source: `youtube`
+});
+
+const SEARCH_PAGES = 3;
+
+/** Songs only, with clean title, artist, album and length. Plays through YouTube like any other video. */
+export const search = async (query, limit = 30) => {
+  const yt = await getClient();
+  let page = await gate.run(() => yt.music.search(query, { type: `song` }));
+  const songs = [];
+  for (let n = 1; ; n++) {
+    (page.contents?.[0]?.contents ?? page.contents?.contents ?? []).forEach(item => item.id && songs.push(formatSong(item)));
+    if (songs.length >= limit || n >= SEARCH_PAGES || !page.has_continuation) break;
+    const current = page;
+    page = await gate.run(() => current.getContinuation());
+  }
+  return songs.slice(0, limit);
+};

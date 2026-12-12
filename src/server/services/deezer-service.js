@@ -64,23 +64,24 @@ export const rankOriginals = tracks => {
   return [...groups.values()].sort((a, b) => a.penalty - b.penalty || a.index - b.index).map(entry => entry.track);
 };
 
-const searchTracks = async query => {
-  const key = `deezer:search:${query.toLowerCase()}`;
+// Deezer takes up to 100 per page; twice the wanted count leaves room for the duplicates rankOriginals folds away
+const searchTracks = async (query, count = QUERY_LIMIT * 2) => {
+  const key = `deezer:search:${count}:${query.toLowerCase()}`;
   const body = await gate.dedupe(key, () =>
     cached(key, () => SEARCH_TTL, async () => {
-      const found = await get(`/search/track`, { q: query, limit: String(QUERY_LIMIT * 2) });
+      const found = await get(`/search/track`, { q: query, limit: String(Math.min(count, 100)) });
       return { tracks: (found.data ?? []).map(slim) };
     })
   );
   return rankOriginals(body.tracks);
 };
 
-const format = ({ id, title, artist, album, image, lengthS }) => ({ id, title, artist, album, image, lengthS, source: `deezer` });
+const format = ({ id, title, artist, album, image, lengthS, rank }) => ({ id, title, artist, album, image, lengthS, rank, source: `deezer` });
 
-export const search = async searchQuery => {
+export const search = async (searchQuery, limit = QUERY_LIMIT) => {
   const query = searchQuery.trim();
   if (!query) return [];
-  return (await searchTracks(query)).slice(0, QUERY_LIMIT).map(format);
+  return (await searchTracks(query, limit * 2)).slice(0, limit).map(format);
 };
 
 /** Closest catalog entries for a known artist and title (lookups, not user searches). */

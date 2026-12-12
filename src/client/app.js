@@ -1,4 +1,4 @@
-import { IoAddCircleOutline, IoDisc, IoListCircle, IoList, IoMic, IoMusicalNote, IoPlay, IoRemoveCircleOutline, IoShareSocial } from "react-icons/io5";
+import { IoAddCircleOutline, IoDisc, IoListCircle, IoList, IoMic, IoMusicalNote, IoPlay, IoRemoveCircleOutline, IoShareSocial, IoSparkles } from "react-icons/io5";
 import React, { Component } from "react";
 import { createRoot } from "react-dom/client";
 import Speaker from "./Speaker/Speaker";
@@ -11,6 +11,8 @@ import Dexie from 'dexie';
 import { shareLink, shareTrack } from "./Components/shareLink";
 import TabBar from "./Components/TabBar";
 import MiniPlayer from "./Components/MiniPlayer";
+import SelectionBar from "./Components/SelectionBar";
+import { NONE as NO_SELECTION, selectAllEntries, toggleEntry } from "./Components/selection";
 import { applyAccent, getAccent } from "./Components/accent";
 import io from "socket.io-client";
 import { installOutbox, verifySocket, LONG_HIDDEN_MS, GIVE_UP_MESSAGE } from "./outbox";
@@ -41,6 +43,7 @@ import Chat from "./Chat/Chat";
 import ProfileSheet from "./Status/ProfileSheet";
 import PokeToast from "./Status/PokeToast";
 import AddToPlaylist from "./Playlists/AddToPlaylist";
+import SimilarSheet from "./Similar/SimilarSheet";
 import keepFocusVisible from "./Components/keepFocusVisible";
 import { byUser, withoutExpired } from "./Status/statusTools";
 import { DEFAULT_SETTINGS } from "./Party/partyTools";
@@ -110,6 +113,7 @@ class App extends Component {
       nowPlayingOpen: false,
       contextOpen: false,
       contextItems: [],
+      selection: NO_SELECTION,
       collectionOpen: false,
       collectionItem: null,
       collectionType: "",
@@ -145,7 +149,8 @@ class App extends Component {
       claim: null,
       settings: DEFAULT_SETTINGS,
       capabilities: { loudness: false },
-      skipVotes: null
+      skipVotes: null,
+      similarTrack: null
     };
   }
 
@@ -181,6 +186,7 @@ class App extends Component {
 
   componentDidUpdate(prevProps, prevState) {
     this.syncAccent();
+    this.dropStaleSelection(prevState);
 
     if (prevState.contextOpen !== this.state.contextOpen || prevState.nowPlayingOpen !== this.state.nowPlayingOpen) {
       if (this.state.contextOpen || this.state.nowPlayingOpen) {
@@ -201,6 +207,7 @@ class App extends Component {
       passive: true
     });
     window.addEventListener("scroll", this.scrollEvent, { passive: true });
+    window.addEventListener("keydown", this.escapeSelection);
 
     let userID = await window.db.user.toArray();
 
@@ -251,6 +258,7 @@ class App extends Component {
   };
 
   componentWillUnmount() {
+    window.removeEventListener("keydown", this.escapeSelection);
     window.removeEventListener("online", this.reconnectNow);
     window.removeEventListener("pageshow", this.reconnectNow);
     document.removeEventListener("visibilitychange", this.reconnectIfVisible);
@@ -414,6 +422,21 @@ class App extends Component {
   scrollToTop = () => {
     this.setState({ showScrollToTop: false });
     this.htmlNode.scrollTo(0, 0);
+  };
+
+  toggleSelected = (song, scope) => this.setState(({ selection }) => ({ selection: toggleEntry(selection, song, scope) }));
+
+  selectAllSelected = () => this.setState(({ selection }) => ({ selection: selectAllEntries(selection) }));
+
+  clearSelection = () => this.state.selection.entries.length > 0 && this.setState({ selection: NO_SELECTION });
+
+  escapeSelection = e => e.key === "Escape" && this.clearSelection();
+
+  // Picking belongs to one tab and one overlay, so changing either ends it
+  dropStaleSelection = prev => {
+    const s = this.state;
+    const moved = prev.tab !== s.tab || ["nowPlayingOpen", "contextOpen", "collectionOpen", "queueOpen", "peopleOpen", "partyOpen", "settingsOpen", "joinQrOpen", "firstLoginOpen", "profileId", "pickerTracks"].some(key => !prev[key] !== !s[key]);
+    if (moved) this.clearSelection();
   };
 
   setTab = tab => this.setState({ tab, ...(tab === CHAT_TAB ? { chatUnread: 0 } : {}) });
@@ -600,6 +623,13 @@ class App extends Component {
     icon: IoShareSocial
   });
 
+  similarItem = () => ({
+    key: "similar",
+    title: "Find similar",
+    onClick: () => this.setState({ similarTrack: this.state.contextSelection, contextOpen: false, contextItems: [] }),
+    icon: IoSparkles
+  });
+
   contextItems = type => {
     type = type.toLowerCase();
     switch (type) {
@@ -662,6 +692,7 @@ class App extends Component {
             onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
             icon: IoListCircle
           },
+          this.similarItem(),
           this.shareItem()
         ];
       case "queue":
@@ -723,6 +754,7 @@ class App extends Component {
             onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
             icon: IoListCircle
           },
+          this.similarItem(),
           this.shareItem()
         ];
       case "searchsong":
@@ -760,6 +792,7 @@ class App extends Component {
             onClick: () => this.openAddToPlaylist([this.state.contextSelection]),
             icon: IoListCircle
           },
+          this.similarItem(),
           this.shareItem()
         ];
       case "album":
@@ -990,7 +1023,8 @@ class App extends Component {
       claim,
       settings,
       capabilities,
-      skipVotes
+      skipVotes,
+      selection
     } = this.state;
 
     const overlayOpen = nowPlayingOpen || contextOpen || collectionOpen || queueOpen || peopleOpen || partyOpen || this.state.settingsOpen || this.state.joinQrOpen || this.state.firstLoginOpen || !!profileId || !!pickerTracks;
@@ -1033,6 +1067,16 @@ class App extends Component {
       mediaControls: this.state.mediaControls,
       setMediaControls: this.setMediaControls,
       overlayOpen,
+      selection: {
+        active: selection.entries.length > 0,
+        count: selection.entries.length,
+        scope: selection.scope,
+        entries: selection.entries,
+        has: key => selection.entries.some(entry => entry.key === key),
+        toggle: this.toggleSelected,
+        selectAll: this.selectAllSelected,
+        clear: this.clearSelection
+      },
       currentDuration,
       repeatState,
       volume,
@@ -1123,6 +1167,8 @@ class App extends Component {
             </React.Fragment>
           )}
 
+          <SelectionBar />
+
           <AnimatePresence>
             {this.state.settingsOpen && <Settings key="settings" />}
             {peopleOpen && <People key="people" close={() => this.setPeopleOpen(false)} />}
@@ -1134,6 +1180,7 @@ class App extends Component {
           <AnimatePresence>
             {profileId && <ProfileSheet key={`profile`} userId={profileId} onClose={() => this.setState({ profileId: null })} />}
             {pickerTracks && <AddToPlaylist key="picker" tracks={pickerTracks} title={pickerTitle} onClose={() => this.setState({ pickerTracks: null })} />}
+            {this.state.similarTrack && <SimilarSheet key={`similar:${this.state.similarTrack.Type}:${this.state.similarTrack.ID}`} track={this.state.similarTrack} onClose={() => this.setState({ similarTrack: null })} />}
             {claim && <HostClaim key="claim" result={claim} onClose={this.dismissClaim} />}
           </AnimatePresence>
 

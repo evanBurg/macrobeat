@@ -1,5 +1,5 @@
 import {
-  IoChevronDown, IoChevronForward, IoHappyOutline, IoList, IoMic, IoMusicalNotes, IoPause, IoPlay,
+  IoChevronDown, IoChevronForward, IoEllipsisHorizontal, IoList, IoMusicalNotes, IoPause, IoPlay,
   IoPlaySkipBack, IoPlaySkipForward, IoRepeat, IoShuffle, IoVolumeMedium
 } from "react-icons/io5";
 import React, { Component } from "react";
@@ -177,22 +177,20 @@ class NowPlaying extends Component {
   }
 
   renderTools(context, song) {
-    const { lyricsOpen } = this.state;
     const votes = context.settings.voteSkip ? votesFor(context.skipVotes, song.queueId).votes.length : 0;
     return (
-      <>
-        {context.settings.lyrics && (
-          <button type="button" className={`np-icon-btn ${lyricsOpen ? "np-icon-btn-on" : ""}`} aria-label="Lyrics" aria-pressed={lyricsOpen} onClick={() => this.setState({ lyricsOpen: !lyricsOpen })}>
-            <IoMic />
-          </button>
-        )}
-        <button type="button" className="np-icon-btn" aria-label={votes ? `React. ${votes} skip votes` : "React"} onClick={() => this.setState({ moreOpen: true })}>
-          <IoHappyOutline />
-          {votes > 0 && <span className="np-more-badge">{votes}</span>}
-        </button>
-      </>
+      <button type="button" className="np-icon-btn" aria-label={votes ? `Actions. ${votes} skip votes` : "Actions"} onClick={() => this.setState({ moreOpen: true })}>
+        <IoEllipsisHorizontal />
+        {votes > 0 && <span className="np-more-badge">{votes}</span>}
+      </button>
     );
   }
+
+  // Hiding lyrics on the TV hides them on phones too, so this phone's toggle starts over
+  setTvLyrics = (context, value) => {
+    context.setSetting("lyrics", value);
+    if (!value) this.setState({ lyricsOpen: false });
+  };
 
   renderBody(context, song) {
     const { duration, playing, ticking } = this.props;
@@ -274,7 +272,16 @@ class NowPlaying extends Component {
                     )}
                   </PullToQueue>
                   <AnimatePresence>
-                    {this.state.moreOpen && <MoreSheet key="more" socket={context.socket} onClose={() => this.setState({ moreOpen: false })} />}
+                    {this.state.moreOpen && song && (
+                      <MoreSheet
+                        key="more"
+                        song={song}
+                        lyricsOpen={this.state.lyricsOpen}
+                        onLyricsPhone={() => this.setState(state => ({ lyricsOpen: !state.lyricsOpen }))}
+                        onLyricsTv={value => this.setTvLyrics(context, value)}
+                        onClose={() => this.setState({ moreOpen: false })}
+                      />
+                    )}
                   </AnimatePresence>
                 </>
               )}

@@ -1,4 +1,4 @@
-import { IoAddCircle, IoSearch } from "react-icons/io5";
+import { IoAddCircle, IoSearch, IoTimeOutline, IoSwapVertical } from "react-icons/io5";
 import React, { Component } from "react";
 import { AppContext } from "../AppContext";
 import { SearchField, TextField } from "../Components/ui";
@@ -7,16 +7,22 @@ import Modal from "../Components/Modal";
 import { Button } from "../Components/WrapperComponents";
 import Song from "../View Models/Song";
 import Empty from "../Components/Empty";
-import Loader from "../Components/Loader";
 import SongRow from "../Components/SongRow";
+import SelectionScope from "../Components/SelectionScope";
 import { detailLine } from "../Components/songText";
 import LinkCard from "./LinkCard";
 import { linkKind } from "./linkKind";
 import SkeletonRows from "../Components/SkeletonRows";
+import { createResultCache } from "./resultCache";
+import { sortResults, sortsFor } from "./sortResults";
+import { PLATFORMS, pickPlatform, loadPlatform, savePlatform, loadRecents, addRecent, clearRecents } from "./searchPrefs";
 import "./Search.css";
 
-// Deezer is plain "Music" to guests, and the bundled Font Awesome has no Deezer logo
-const iconFor = service => (service === "deezer" ? "fas fa-music" : `fab fa-${service}`);
+const RESULT_LIMIT = 30;
+const DEBOUNCE_MS = 350;
+
+// Lives outside the component so a lap round the other tabs keeps it
+const cache = createResultCache();
 
 class CustomSong extends Component {
   constructor(props) {
@@ -67,118 +73,100 @@ class Search extends Component {
     super(props);
 
     this.state = {
-      bySource: {},
+      platform: loadPlatform(localStorage),
+      results: [],
+      failed: false,
       search: "",
-      searching: false,
-      debounceTimer: null,
-      customOpen: false,
-      selectedServices: ["deezer", "youtube", "soundcloud", "spotify"]
+      loading: false,
+      sort: "relevance",
+      recents: loadRecents(localStorage),
+      customOpen: false
     };
   }
 
   componentWillUnmount() {
     this.controller?.abort();
-    clearTimeout(this.state.debounceTimer);
+    clearTimeout(this.timer);
   }
 
   // Spotify can be off for reasons the server knows (no keys, app owner without premium)
-  isAvailable = (source, context) => source !== "spotify" || context.sources.spotify.on;
+  available = context => PLATFORMS.filter(p => p.value !== "spotify" || context.sources.spotify.on);
 
-  fetchSource = async (source, search, signal) => {
-    const filter = encodeURIComponent(JSON.stringify([source]));
-    try {
-      const response = await fetch(`/api/search/${encodeURIComponent(search)}?services=${filter}`, { signal });
-      if (!response.ok) return [];
-      return (await response.json()).map(song => new Song(song, song.source));
-    } catch (e) {
-      if (e.name === "AbortError") throw e;
-      return [];
-    }
+  platformFor = context => pickPlatform(this.state.platform, this.available(context));
+
+  toEntries = raw => raw.map(song => ({ song: new Song(song, song.source), rank: song.rank || 0 }));
+
+  fetchResults = async (platform, search, signal) => {
+    const response = await fetch(`/api/search/${encodeURIComponent(search)}?services=${platform}&limit=${RESULT_LIMIT}`, { signal });
+    if (!response.ok) throw new Error(`search failed: ${response.status}`);
+    return response.json();
   };
 
   getResults = async context => {
-    const { search, selectedServices } = this.state;
+    const { search } = this.state;
+    const platform = this.platformFor(context);
 
     // Only the newest search may update the results; this cancels every request still in flight
     this.controller?.abort();
 
-    if (!search) {
-      return this.setState({ bySource: {}, searching: false });
+    if (!search.trim()) {
+      return this.setState({ results: [], failed: false, loading: false });
+    }
+
+    const cached = cache.get(platform, search);
+    if (cached) {
+      return this.setState({ results: this.toEntries(cached), failed: false, loading: false });
     }
 
     const controller = new AbortController();
     this.controller = controller;
+    this.setState({ failed: false, loading: true });
 
-    const sources = selectedServices.filter(source => this.isAvailable(source, context));
-    const bySource = {};
-    sources.forEach(source => (bySource[source] = { loading: true, results: [] }));
-    this.setState({ bySource, searching: false });
-
-    // One request per source; each section fills in on its own, so rows never jump between sources
-    sources.forEach(async source => {
-      let results;
-      try {
-        results = await this.fetchSource(source, search, controller.signal);
-      } catch {
-        return;
-      }
+    try {
+      const raw = await this.fetchResults(platform, search, controller.signal);
       if (controller.signal.aborted) return;
-      this.setState(state => ({ bySource: { ...state.bySource, [source]: { loading: false, results } } }));
-    });
+      cache.set(platform, search, raw);
+      this.setState({ results: this.toEntries(raw), failed: false, loading: false });
+      if (raw.length) this.setState({ recents: addRecent(localStorage, search) });
+    } catch (e) {
+      if (controller.signal.aborted || e.name === "AbortError") return;
+      this.setState({ results: [], failed: true, loading: false });
+    }
   };
 
   debounce = ctx => {
-    let { debounceTimer } = this.state;
-
-    clearTimeout(debounceTimer);
-
-    this.setState({
-      debounceTimer: setTimeout(() => this.getResults(ctx), 600),
-      searching: !!this.state.search
-    });
+    clearTimeout(this.timer);
+    // A search we already have needs no waiting
+    if (cache.get(this.platformFor(ctx), this.state.search)) return this.getResults(ctx);
+    this.timer = setTimeout(() => this.getResults(ctx), DEBOUNCE_MS);
+    this.setState({ loading: !!this.state.search.trim(), failed: false });
   };
 
   handleSearchChange = ({ value }, ctx) => {
     this.setState({ search: value }, () => {
       if (!linkKind(value)) return this.debounce(ctx);
       // A link is added, not searched for
-      clearTimeout(this.state.debounceTimer);
+      clearTimeout(this.timer);
       this.controller?.abort();
-      this.setState({ bySource: {}, searching: false });
+      this.setState({ results: [], failed: false, loading: false });
     });
   };
 
-  // Bandcamp search sits behind a bot check the scraper can't pass; pasted Bandcamp links still play
-  services = [
-    {
-      label: "Music",
-      value: "deezer"
-    },
-    {
-      label: "YouTube",
-      value: "youtube"
-    },
-    {
-      label: "SoundCloud",
-      value: "soundcloud"
-    },
-    {
-      label: "Spotify",
-      value: "spotify"
-    }
-  ];
+  selectPlatform = (platform, ctx) => {
+    if (platform === this.platformFor(ctx)) return;
+    savePlatform(localStorage, platform);
+    clearTimeout(this.timer);
+    this.setState({ platform, results: [] }, () => !linkKind(this.state.search) && this.getResults(ctx));
+  };
 
-  selectService = (service, ctx) => {
-    let { selectedServices } = this.state;
-    selectedServices = JSON.parse(JSON.stringify(selectedServices));
+  useRecent = (query, ctx) => {
+    clearTimeout(this.timer);
+    this.setState({ search: query }, () => this.getResults(ctx));
+  };
 
-    if (selectedServices.includes(service)) {
-      selectedServices = selectedServices.filter(srv => srv !== service);
-    } else {
-      selectedServices.push(service);
-    }
-
-    this.setState({ selectedServices }, () => this.getResults(ctx));
+  clearRecents = () => {
+    clearRecents(localStorage);
+    this.setState({ recents: [] });
   };
 
   queueLink = (url, ctx) => ctx.socket.emit("queueUrl", { url: url.trim() });
@@ -199,28 +187,58 @@ class Search extends Component {
     this.setState({ customOpen: false });
   };
 
-  renderSection = srv => {
-    const { bySource, searching } = this.state;
-    const entry = bySource[srv.value];
-    const loading = searching || !entry || entry.loading;
-    const results = entry ? entry.results : [];
+  renderList = (platform, label) => {
+    const { search, results, loading, failed, sort } = this.state;
+    const sorted = sortResults(results, sort);
+
+    if (results.length === 0) {
+      if (loading) return <SkeletonRows count={6} />;
+      if (failed) return <Empty icon={IoSearch} title={`Couldn't search ${label}`} hint="Try again, or switch platform" />;
+      return <Empty icon={IoSearch} title="No results" hint={`Nothing on ${label} for "${search.trim()}". Try another platform.`} />;
+    }
+
+    const sorts = sortsFor(results);
+    return (
+      <section className="sx" aria-busy={loading}>
+        <div className="sx-tools">
+          <span className="sx-count">{results.length} results</span>
+          <label className="sx-sort">
+            <IoSwapVertical />
+            <select aria-label="Sort results" value={sorts.some(s => s.value === sort) ? sort : "relevance"} onChange={e => this.setState({ sort: e.target.value })}>
+              {sorts.map(s => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className={loading ? "list sx-stale" : "list"}>
+          <SelectionScope id="search" songs={sorted.map(entry => entry.song)}>
+            {sorted.map((entry, idx) => (
+              <SongRow key={`${platform}-${entry.song.ID}-${idx}`} song={entry.song} type="searchSong" subtitle={detailLine(entry.song)} />
+            ))}
+          </SelectionScope>
+        </div>
+      </section>
+    );
+  };
+
+  renderRecents = context => {
+    const { recents } = this.state;
+    if (!recents.length) {
+      return <Empty icon={IoSearch} title="Find something to play" hint="Pick a platform above, or paste a link with the + button" />;
+    }
 
     return (
-      <section className="sx" key={srv.value} aria-busy={loading}>
-        <div className="sx-head">
-          <i className={iconFor(srv.value)} />
-          <span className="sx-name">{srv.label}</span>
-          {loading ? <span className="sx-wait"><Loader /></span> : <span className="sx-count">{results.length}</span>}
+      <section className="sx">
+        <div className="sx-tools">
+          <span className="sx-count">Recent searches</span>
+          <button type="button" className="sx-clear" onClick={this.clearRecents}>Clear</button>
         </div>
-        {loading && results.length === 0 && <SkeletonRows count={2} />}
-        {!loading && results.length === 0 && <div className="sx-empty">No results from {srv.label}</div>}
-        {results.map((result, idx) => (
-          <SongRow
-            key={`${srv.value}-${idx}`}
-            song={result}
-            type="searchSong"
-            subtitle={detailLine(result)}
-          />
+        {recents.map(query => (
+          <button type="button" key={query} className="sx-recent" onClick={() => this.useRecent(query, context)}>
+            <IoTimeOutline />
+            <span>{query}</span>
+          </button>
         ))}
       </section>
     );
@@ -230,8 +248,9 @@ class Search extends Component {
     return (
       <AppContext.Consumer>
         {context => {
-          const available = this.services.filter(srv => this.isAvailable(srv.value, context));
-          const active = available.filter(srv => this.state.selectedServices.includes(srv.value));
+          const available = this.available(context);
+          const platform = this.platformFor(context);
+          const label = available.find(p => p.value === platform).label;
 
           return (
             <Page heading="Search">
@@ -241,43 +260,38 @@ class Search extends Component {
                     <IoAddCircle />
                   </button>
                   <SearchField
-                    accessibilityLabel="Search services"
+                    accessibilityLabel={`Search ${label}`}
                     id="searchField"
                     onChange={e => this.handleSearchChange(e, context)}
-                    placeholder="Search or paste a link"
+                    placeholder={`Search ${label} or paste a link`}
                     value={this.state.search}
                   />
                 </div>
-                <div className="sx-chips">
-                  {available.map(srv => {
-                    const selected = this.state.selectedServices.includes(srv.value);
-
-                    return (
-                      <button
-                        type="button"
-                        key={srv.value}
-                        aria-pressed={selected}
-                        aria-label={srv.label}
-                        className={`sx-chip ${selected ? "sx-chip-on" : ""}`}
-                        onClick={() => this.selectService(srv.value, context)}
-                      >
-                        <span className="sx-chip-in">
-                          <span className="sx-chip-label">{srv.label}</span>
-                          <i className={iconFor(srv.value)} />
-                        </span>
-                      </button>
-                    );
-                  })}
+                <div className="sx-seg" role="radiogroup" aria-label="Search on">
+                  {available.map(p => (
+                    <button
+                      type="button"
+                      key={p.value}
+                      role="radio"
+                      aria-checked={p.value === platform}
+                      aria-label={p.label}
+                      className={`sx-chip ${p.value === platform ? "sx-chip-on" : ""}`}
+                      onClick={() => this.selectPlatform(p.value, context)}
+                    >
+                      <span className="sx-chip-in">
+                        <span className="sx-chip-label">{p.label}</span>
+                        <i className={p.icon} />
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </div>
               {linkKind(this.state.search) ? (
                 <LinkCard kind={linkKind(this.state.search)} url={this.state.search} onAdd={url => this.queueLink(url, context)} />
-              ) : !this.state.search ? (
-                <Empty icon={IoSearch} title="Find something to play" hint="Search every source at once, or paste a link with the + button" />
-              ) : active.length === 0 ? (
-                <Empty icon={IoSearch} title="No sources selected" hint="Turn on a source above" />
+              ) : !this.state.search.trim() ? (
+                this.renderRecents(context)
               ) : (
-                <div className="list">{active.map(this.renderSection)}</div>
+                this.renderList(platform, label)
               )}
               <CustomSong
                 open={this.state.customOpen}

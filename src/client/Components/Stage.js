@@ -3,6 +3,7 @@ import React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import "./stage.css";
 
+// The new picture fades in over the old one, which stays solid until it is covered (the 0.999 only keeps it mounted that long). Fading both would dip to the dark base halfway.
 export const Backdrop = ({ image }) => (
   <div className="st-bg">
     <AnimatePresence initial={false}>
@@ -13,7 +14,7 @@ export const Backdrop = ({ image }) => (
           style={{ backgroundImage: `url("${image}")` }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          exit={{ opacity: 0.999 }}
           transition={{ duration: 0.9 }}
         />
       )}
@@ -22,12 +23,11 @@ export const Backdrop = ({ image }) => (
 );
 
 const Cover = ({ image }) => {
-  const [failed, setFailed] = React.useState(false);
+  const [failed, setFailed] = React.useState(null);
   React.useEffect(() => {
-    setFailed(false);
     if (!image) return;
     const img = new Image();
-    img.onerror = () => setFailed(true);
+    img.onerror = () => setFailed(image);
     img.src = image;
   }, [image]);
 
@@ -38,10 +38,10 @@ const Cover = ({ image }) => {
         className="st-cover"
         initial={{ opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 1.04 }}
+        exit={{ opacity: 0.999 }}
         transition={{ duration: 0.5 }}
       >
-        {image && !failed ? (
+        {image && failed !== image ? (
           <div className="st-cover-img" style={{ backgroundImage: `url("${image}")` }} />
         ) : (
           <div className="st-cover-empty"><IoMusicalNotes /></div>
@@ -56,7 +56,12 @@ export const Stage = ({ image, spinning }) => (
   <div className={`st-stage ${spinning ? "st-spinning" : ""}`}>
     <div className="st-vinyl">
       <div className="st-vinyl-disc">
-        <div className="st-vinyl-label" style={image ? { backgroundImage: `url("${image}")` } : null}>
+        <div className="st-vinyl-label">
+          <AnimatePresence initial={false}>
+            {image && (
+              <motion.div key={image} className="st-vinyl-label-img" style={{ backgroundImage: `url("${image}")` }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0.999 }} transition={{ duration: 0.5 }} />
+            )}
+          </AnimatePresence>
           <div className="st-vinyl-hole" />
         </div>
       </div>

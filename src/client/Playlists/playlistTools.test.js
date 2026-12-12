@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyOrder, canEditPlaylist, chunk, collageTiles, createDayTools, dayStart, reorderOrder, toTrack } from "./playlistTools";
+import { applyOrder, canEditPlaylist, chunk, collageTiles, createDayTools, dayStart, partLabel, reorderOrder, songListText, toTrack } from "./playlistTools";
 
 const noon = (y, m, d) => new Date(y, m - 1, d, 12).getTime();
 const tools = createDayTools("en-US");
@@ -77,5 +77,17 @@ describe("helpers", () => {
     expect(collageTiles([])).toEqual([]);
     expect(collageTiles(["a"])).toEqual(["a"]);
     expect(collageTiles(["a", "b", "c"])).toEqual(["a", "b", "c", "a"]);
+  });
+});
+
+describe("export text", () => {
+  it("lists artist and title, dropping unknown artists", () => {
+    expect(songListText([{ Artist: "Daft Punk", Name: "Around the World" }, { Artist: "Unknown", Name: "Mystery" }, { Name: "Bare" }])).toBe("Daft Punk - Around the World\nMystery\nBare");
+  });
+
+  it("labels parts by the songs they cover", () => {
+    const parts = [{ from: 0, count: 50 }, { from: 50, count: 20 }];
+    expect(partLabel(parts[1], parts)).toBe("Open songs 51 to 70");
+    expect(partLabel(parts[0], [parts[0]])).toBe("Open in YouTube");
   });
 });

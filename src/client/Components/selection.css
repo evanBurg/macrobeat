@@ -1,0 +1,19 @@
+.sb { position: fixed; z-index: 35; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto; box-sizing: border-box; padding: var(--space-1) var(--space-3) calc(var(--space-2) + var(--safe-b)); border-radius: var(--radius-l) var(--radius-l) 0 0; background: var(--surface-3); box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 var(--line); }
+.sb-head { display: flex; align-items: center; gap: var(--space-2); height: 48px; }
+.sb-close { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; padding: 0; margin-left: calc(var(--space-2) * -1); background: transparent; color: var(--text-2); font-size: 24px; cursor: pointer; }
+.sb-close:hover { background: var(--fill-2); }
+.sb-count { flex: 1; min-width: 0; font-size: var(--fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-all { flex: none; border: 0; border-radius: var(--radius-pill); padding: var(--space-2) var(--space-3); background: var(--fill-2); color: var(--text); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.sb-all:disabled { background: transparent; color: var(--text-3); cursor: default; }
+.sb-actions { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.sb-actions::-webkit-scrollbar { display: none; }
+.sb-act { flex: 1 0 60px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: var(--radius-m); padding: 0; background: transparent; color: var(--text); font-size: 22px; cursor: pointer; }
+.sb-act span { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+.sb-act:hover { background: var(--fill-2); }
+.sb-act:active { background: var(--fill-3); }
+.sb-danger, .sb-danger span { color: var(--danger); }
+.sb-close:focus-visible, .sb-all:focus-visible, .sb-act:focus-visible { outline: 2px solid var(--accent); }
+
+/* Keep the last rows of a list clear of the bar */
+body.sel-on { --sel-h: 108px; }
+body.sel-on .cv-scroll, body.sel-on .pl-scroll, body.sel-on .pq-list { padding-bottom: calc(var(--sel-h) + var(--space-4) + var(--safe-b)); }

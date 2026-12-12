@@ -1,4 +1,4 @@
-export const THRESHOLD = 90;
+export const THRESHOLD = 44;
 const RESISTANCE = 0.4;
 const MAX_SHIFT = 140;
 

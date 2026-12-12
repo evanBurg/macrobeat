@@ -7,7 +7,7 @@ import { getRelated } from "./youtube-music-service.js";
 export const RECENT_MS = 2 * 3600 * 1000;
 const RESOLVED_TYPES = [`spotify`, `deezer`];
 
-const youtubeIdOf = url => {
+export const youtubeIdOf = url => {
   try {
     const { hostname, pathname, searchParams } = new URL(url);
     if (hostname === `youtu.be`) return pathname.slice(1) || null;
@@ -16,6 +16,19 @@ const youtubeIdOf = url => {
     return null;
   }
 };
+
+/** The YouTube video a track plays as: its own id, the cached match, or a fresh match (`remember` stores new ones). */
+export const createVideoIdOf = ({ resolution = MetadataCache.getResolution, match = matchToYouTube, remember = null } = {}) => async track => {
+  if (track.Type === `youtube`) return track.ID;
+  if (track.Type === `url`) return youtubeIdOf(track.ID);
+  const cached = resolution(track.Type, track.ID);
+  if (cached) return cached;
+  const id = await match({ Artist: track.Artist, Name: track.Name, Length: track.Length });
+  if (id && remember) remember(track.Type, track.ID, id);
+  return id;
+};
+
+export const SIMILAR_LIMIT = 20;
 
 /**
  * Picks a song to follow the last one: YouTube Music's up-next radio, minus anything played in the
@@ -39,11 +52,7 @@ export const createAutoplay = ({
     return type === `url` && youtubeIdOf(id) ? `youtube:${youtubeIdOf(id)}` : key;
   };
 
-  const videoIdOf = async track => {
-    if (track.Type === `youtube`) return track.ID;
-    if (track.Type === `url`) return youtubeIdOf(track.ID);
-    return resolution(track.Type, track.ID) ?? (await match({ Artist: track.Artist, Name: track.Name, Length: track.Length }));
-  };
+  const videoIdOf = createVideoIdOf({ resolution, match });
 
   const toTrack = song => ({
     ID: song.videoId,
@@ -52,8 +61,7 @@ export const createAutoplay = ({
     Artist: song.artists.join(`, `) || `Unknown`,
     Album: song.album || `Unknown`,
     Image: song.image || `https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg`,
-    Length: song.durationS,
-    autoplay: true
+    Length: song.durationS
   });
 
   const pick = async ({ last, queued = [] }) => {
@@ -64,12 +72,23 @@ export const createAutoplay = ({
         [...recentKeys(now() - RECENT_MS), ...queued.map(trackKey), trackKey(last), `youtube:${seed}`].map(canon)
       );
       const song = (await related(seed)).find(candidate => candidate.title && !blocked.has(`youtube:${candidate.videoId}`));
-      return song ? toTrack(song) : null;
+      return song ? { ...toTrack(song), autoplay: true } : null;
     } catch (err) {
       log(`autoplay couldn't pick a song: ${err.message}`);
       return null;
     }
   };
 
-  return { pick };
+  // Songs like `track`, as plain tracks. Throws when YouTube can't be reached, so the caller can say so.
+  const similar = async (track, limit = SIMILAR_LIMIT) => {
+    const seed = await videoIdOf(track);
+    if (!seed) return [];
+    const seen = new Set([seed]);
+    return (await related(seed))
+      .filter(song => song.title && !seen.has(song.videoId) && seen.add(song.videoId))
+      .slice(0, limit)
+      .map(toTrack);
+  };
+
+  return { pick, similar };
 };

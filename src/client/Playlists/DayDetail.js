@@ -1,14 +1,16 @@
 import React, { Component } from "react";
-import { IoCheckmarkCircle, IoChevronBack, IoMusicalNotes, IoPlay, IoSaveOutline, IoShuffle } from "react-icons/io5";
-import { motion } from "motion/react";
+import { IoCheckmarkCircle, IoChevronBack, IoMusicalNotes, IoPlay, IoSaveOutline, IoShareOutline, IoShuffle } from "react-icons/io5";
+import { AnimatePresence, motion } from "motion/react";
 import { AppContext } from "../AppContext";
 import { ScrollLock, overlay } from "../Components/motion";
 import SongRow from "../Components/SongRow";
+import SelectionScope from "../Components/SelectionScope";
 import SkeletonRows from "../Components/SkeletonRows";
 import Empty from "../Components/Empty";
 import { Header } from "../Components/WrapperComponents";
 import { plural, shuffled } from "../Library/libraryTools";
 import Collage from "./Collage";
+import ExportSheet from "./ExportSheet";
 import { dayName, expiryText, toTrack } from "./playlistTools";
 import "./playlists.css";
 
@@ -16,7 +18,7 @@ import "./playlists.css";
 class DayDetail extends Component {
   static contextType = AppContext;
 
-  state = { data: null, status: "loading", saving: false };
+  state = { data: null, status: "loading", saving: false, exporting: false };
 
   unmounted = false;
 
@@ -73,7 +75,7 @@ class DayDetail extends Component {
 
   render() {
     const { day, onClose } = this.props;
-    const { data, status, saving } = this.state;
+    const { data, status, saving, exporting } = this.state;
     const tracks = data ? data.tracks : [];
     const covers = tracks.map(t => t.Image).filter(Boolean).slice(0, 4);
 
@@ -106,15 +108,21 @@ class DayDetail extends Component {
                     </button>
                     <button type="button" className="mb-button" onClick={() => this.queue(tracks)}><IoPlay /> Play all</button>
                     <button type="button" className="mb-button" onClick={() => this.queue(shuffled(tracks))}><IoShuffle /> Shuffle</button>
+                    <button type="button" className="mb-button pl-wide" disabled={tracks.length === 0} onClick={() => this.setState({ exporting: true })}><IoShareOutline /> Export</button>
                   </div>
                 </div>
               </div>
               <div className="pl-tracks">
-                {tracks.map(track => <SongRow key={`${track.Type}:${track.ID}`} song={track} />)}
+                <SelectionScope id="day" songs={tracks}>
+                  {tracks.map(track => <SongRow key={`${track.Type}:${track.ID}`} song={track} />)}
+                </SelectionScope>
               </div>
             </>
           )}
         </div>
+        <AnimatePresence>
+          {exporting && <ExportSheet key="export" title="Export day" endpoint={`/api/playlists/daily/${day}/export`} tracks={tracks} onClose={() => this.setState({ exporting: false })} />}
+        </AnimatePresence>
       </motion.div>
     );
   }

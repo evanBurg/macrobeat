@@ -48,6 +48,7 @@ describe(`deezer search`, () => {
       album: `Hurry up, We're Dreaming`,
       image: `http://cover/2/1000x1000.jpg`,
       lengthS: 244,
+      rank: 634195,
       source: `deezer`
     });
     expect(results.map(r => r.id)).toEqual([`2`, `3`]);
@@ -83,6 +84,13 @@ describe(`deezer search`, () => {
     await Promise.all([service.search(`Cache me`), service.search(`cache me`)]);
     await service.search(`cache me`);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it(`returns as many as asked for and fetches extra to fold duplicates`, async () => {
+    mockDeezer(url => ({ data: Array.from({ length: Number(url.searchParams.get(`limit`)) }, (_, i) => track(i + 1, `Song ${i}`, `A`, i)) }));
+    const results = await service.search(`many`, 30);
+    expect(results).toHaveLength(30);
+    expect(fetchMock.mock.calls[0][0]).toContain(`limit=60`);
   });
 
   it(`sends a user agent`, async () => {

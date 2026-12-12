@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { createAutoplay, RECENT_MS } from "./autoplay.js";
+import { createAutoplay, createVideoIdOf, RECENT_MS } from "./autoplay.js";
 
 const song = (videoId, extra = {}) => ({ videoId, title: `Title ${videoId}`, artists: [`Band`], album: `LP`, durationS: 180, image: `img`, ...extra });
 const last = { ID: `seed`, Type: `youtube`, Name: `Seed`, Artist: `Band`, Length: 200 };
@@ -80,5 +80,45 @@ describe(`autoplay pick`, () => {
     related.mockRejectedValue(new Error(`blocked`));
     recent.mockReturnValue([]);
     expect(await autoplay.pick({ last })).toBeNull();
+  });
+});
+
+describe(`similar`, () => {
+  it(`lists related songs as plain tracks without the seed, repeats or untitled ones`, async () => {
+    related.mockResolvedValue([song(`seed`), song(`a`), song(`a`), song(`x`, { title: `` }), song(`b`)]);
+    const found = await autoplay.similar(last);
+    expect(found.map(t => t.ID)).toEqual([`a`, `b`]);
+    expect(found[0]).toEqual({ ID: `a`, Type: `youtube`, Name: `Title a`, Artist: `Band`, Album: `LP`, Image: `img`, Length: 180 });
+    expect(related).toHaveBeenCalledWith(`seed`);
+  });
+
+  it(`stops at the limit`, async () => {
+    related.mockResolvedValue(Array.from({ length: 30 }, (_, i) => song(`s${i}`)));
+    expect(await autoplay.similar(last)).toHaveLength(20);
+    expect(await autoplay.similar(last, 5)).toHaveLength(5);
+  });
+
+  it(`seeds Spotify tracks through the resolution cache and returns nothing without a seed`, async () => {
+    resolutions = { "spotify:sp1": `seedvid` };
+    await autoplay.similar({ ID: `sp1`, Type: `spotify`, Name: `X`, Artist: `Y` });
+    expect(related).toHaveBeenCalledWith(`seedvid`);
+    expect(await autoplay.similar({ ID: `https://example.com/x.mp3`, Type: `url`, Name: `u` })).toEqual([]);
+  });
+
+  it(`lets a failed lookup through`, async () => {
+    related.mockRejectedValue(new Error(`blocked`));
+    await expect(autoplay.similar(last)).rejects.toThrow(`blocked`);
+  });
+});
+
+describe(`createVideoIdOf`, () => {
+  it(`remembers fresh matches only`, async () => {
+    const remember = vi.fn();
+    const match = vi.fn(async () => `m1`);
+    const idOf = createVideoIdOf({ resolution: (t, id) => (id === `c` ? `cached` : null), match, remember });
+    expect(await idOf({ ID: `c`, Type: `deezer` })).toBe(`cached`);
+    expect(await idOf({ ID: `n`, Type: `deezer`, Artist: `A`, Name: `N`, Length: 9 })).toBe(`m1`);
+    expect(remember).toHaveBeenCalledTimes(1);
+    expect(remember).toHaveBeenCalledWith(`deezer`, `n`, `m1`);
   });
 });

@@ -3,9 +3,11 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), `..`, `..`, `..`);
 export const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, `data`);
-export const DIST_DIR = path.join(ROOT, `dist`);
+export const DIST_DIR = process.env.DIST_DIR ? path.resolve(process.env.DIST_DIR) : path.join(ROOT, `dist`);
 export const PORT = parseInt(process.env.PORT, 10) || 5000;
 export const QUERY_LIMIT = parseInt(process.env.QUERY_LIMIT, 10) || 15;
+export const SEARCH_LIMIT = 30;
+export const SEARCH_LIMIT_MAX = 50;
 export const AUDIO_CACHE_MB = parseInt(process.env.AUDIO_CACHE_MB, 10) || 2048;
 export const PREFETCH_COUNT = 2;
 export const USER_AGENT = `Macrobeat/2.0`;

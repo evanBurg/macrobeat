@@ -4,6 +4,7 @@ import { AppContext } from "../AppContext";
 import { Page } from "../Components/Page";
 import Empty from "../Components/Empty";
 import SongRow from "../Components/SongRow";
+import SelectionScope from "../Components/SelectionScope";
 import SkeletonRows from "../Components/SkeletonRows";
 import { UserAvatar } from "../Components/avatar";
 import { AutoPick, isAutoPick } from "../Components/AutoPick";
@@ -125,6 +126,7 @@ class History extends Component {
     if (items.length === 0) return <Empty icon={IoTime} title="No plays yet" hint="Songs show up here once they've played" />;
 
     return (
+      <SelectionScope id="history" songs={items.map(item => item.track)}>
       <div className="list">
         {groupNights(items).map(group => (
           <section className="hs-group" key={group.key}>
@@ -141,6 +143,7 @@ class History extends Component {
         {loadingMore && <SkeletonRows count={3} />}
         {nextBefore == null && <div className="hs-end">That's everything so far</div>}
       </div>
+      </SelectionScope>
     );
   }
 

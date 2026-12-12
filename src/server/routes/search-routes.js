@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { util } from "../utilities/index.js";
-import { spotifyservice, deezerservice, youtubeservice, bandcampservice, soundcloudservice } from "../services/index.js";
+import { spotifyservice, deezerservice, youtubeservice, youtubemusicservice, bandcampservice, soundcloudservice } from "../services/index.js";
+import { createSearchCache, parseLimit } from "../services/search-cache.js";
 
 const router = Router();
-const PROVIDER_TIMEOUT_MS = 8000;
+const PROVIDER_TIMEOUT_MS = 10000;
+const cache = createSearchCache();
 
 const parseServices = raw => {
   if (!raw) return [`youtube`];
@@ -26,13 +28,17 @@ router.get(`/:searchQuery`, async (req, res) => {
   const searchQuery = req.params.searchQuery.trim();
   const selectedServices = parseServices(req.query.services);
   if (!searchQuery) return res.send([]);
+  const limit = parseLimit(req.query.limit);
 
+  // Deezer and Spotify keep their own cache; the rest would hit the network on every repeat
+  const remembered = (name, search) => () => cache.run(`${name}:${limit}:${searchQuery.toLowerCase()}`, () => search(searchQuery, limit));
   const providers = {
-    youtube: () => youtubeservice.search(searchQuery),
+    youtube: remembered(`youtube`, youtubeservice.search),
+    ytmusic: remembered(`ytmusic`, youtubemusicservice.search),
     bandcamp: () => bandcampservice.search(searchQuery),
-    soundcloud: () => soundcloudservice.search(searchQuery),
-    deezer: () => deezerservice.search(searchQuery),
-    spotify: () => spotifyservice.search(searchQuery)
+    soundcloud: remembered(`soundcloud`, soundcloudservice.search),
+    deezer: () => deezerservice.search(searchQuery, limit),
+    spotify: () => spotifyservice.search(searchQuery, limit)
   };
   const enabled = selectedServices.filter(
     name => providers[name] && (name !== `spotify` || spotifyservice.status().on)
