@@ -48,6 +48,7 @@ export * as linkQueue from "./link-queue.js";
 export { createQueueStore } from "./queue-store.js";
 export { createVoteSkip, votesNeeded } from "./vote-skip.js";
 export { createPresenceGrace } from "./presence-grace.js";
+export { createActionDedup } from "./action-dedup.js";
 export { createIntake } from "./queue-intake.js";
 export { duplicateMessage } from "./duplicate-guard.js";
 export { createAutoplay } from "./autoplay.js";

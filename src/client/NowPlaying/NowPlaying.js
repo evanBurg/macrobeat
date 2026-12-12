@@ -1,5 +1,5 @@
 import {
-  IoChevronDown, IoChevronForward, IoEllipsisHorizontal, IoList, IoMic, IoMusicalNotes, IoPause, IoPlay,
+  IoChevronDown, IoChevronForward, IoHappyOutline, IoList, IoMic, IoMusicalNotes, IoPause, IoPlay,
   IoPlaySkipBack, IoPlaySkipForward, IoRepeat, IoShuffle, IoVolumeMedium
 } from "react-icons/io5";
 import React, { Component } from "react";
@@ -15,6 +15,7 @@ import VolumeSlider from "../Components/VolumeSlider";
 import { Backdrop, Stage } from "../Components/Stage";
 import WaveScrubber from "../Components/WaveScrubber";
 import { AutoPick, PICKED, isAutoPick } from "../Components/AutoPick";
+import PullToQueue from "./PullToQueue";
 import MoreSheet from "./MoreSheet";
 import { votesFor } from "../Party/partyTools";
 import { LyricsPanel } from "../Lyrics/LyricsView";
@@ -186,7 +187,7 @@ class NowPlaying extends Component {
           </button>
         )}
         <button type="button" className="np-icon-btn" aria-label={votes ? `React. ${votes} skip votes` : "React"} onClick={() => this.setState({ moreOpen: true })}>
-          <IoEllipsisHorizontal />
+          <IoHappyOutline />
           {votes > 0 && <span className="np-more-badge">{votes}</span>}
         </button>
       </>
@@ -248,7 +249,7 @@ class NowPlaying extends Component {
                   <ScrollLock />
                   <Backdrop image={song ? song.Image : ""} />
                   <FloatingReactions socket={context.socket} variant="phone" />
-                  <div className="np-scroll">
+                  <PullToQueue onOpen={context.openQueue}>
                     <div className="np-header np-grab" onPointerDown={start}>
                       <button type="button" className="np-icon-btn" aria-label="Close" onClick={this.props.toggleNowPlaying}>
                         <IoChevronDown />
@@ -258,9 +259,6 @@ class NowPlaying extends Component {
                       </div>
                       <div className="np-actions">
                         {song && this.renderTools(context, song)}
-                        <button type="button" className="np-icon-btn" aria-label="Open queue" onClick={context.openQueue}>
-                          <IoList />
-                        </button>
                       </div>
                     </div>
                     {context.loading ? (
@@ -274,7 +272,7 @@ class NowPlaying extends Component {
                         <div style={{ fontSize: 13, opacity: 0.7 }}>Add a song from Search to get the party started</div>
                       </div>
                     )}
-                  </div>
+                  </PullToQueue>
                   <AnimatePresence>
                     {this.state.moreOpen && <MoreSheet key="more" socket={context.socket} onClose={() => this.setState({ moreOpen: false })} />}
                   </AnimatePresence>

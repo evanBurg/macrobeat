@@ -1,8 +1,9 @@
 .np { position: fixed; inset: 0; z-index: 22; overflow: hidden; color: var(--text); background: var(--bg); isolation: isolate; font-family: var(--font); }
 .np-scroll { position: relative; height: 100%; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; box-sizing: border-box; padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
-.np-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: 56px; padding-top: var(--space-3); flex: none; }
+.np-header > :first-child { justify-self: start; }
+.np-header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 56px; padding-top: var(--space-3); flex: none; }
 .np-title { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-2); }
-.np-actions { display: flex; align-items: center; gap: var(--space-1); }
+.np-actions { justify-self: end; display: flex; align-items: center; gap: var(--space-1); }
 .np-icon-btn { position: relative; flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--fill-2); color: var(--text); font-size: 22px; cursor: pointer; padding: 0; transition: background 0.2s; }
 .np-icon-btn:hover { background: var(--fill-3); }
 .np-icon-btn-on, .np-icon-btn-on:hover { background: var(--accent); color: var(--on-accent); }
@@ -92,3 +93,13 @@
 .np-more-skip { display: flex; justify-content: center; max-width: 420px; margin: var(--space-4) auto 0; }
 .np-more-skip:empty { display: none; }
 .np-more-skip .np-pill { width: 100%; }
+
+.np-pull { display: flex; flex-direction: column; flex: 1 0 auto; transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1); will-change: transform; }
+.np-pull-hint { position: absolute; left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: none; opacity: calc(var(--p, 0) * var(--p, 0)); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-2); }
+.np-pull-ring { position: relative; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), var(--fill-3) 0); font-size: 16px; transform: rotate(calc(var(--p, 0) * 180deg - 180deg)); }
+.np-pull-ring::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--bg); }
+.np-pull-ring svg { position: relative; transform: rotate(calc(180deg - var(--p, 0) * 180deg)); }
+.np-pull-text::after { content: "Pull for queue"; }
+.np-pull-hint[data-ready="1"] .np-pull-text::after { content: "Release for queue"; }
+.np-pull-hint[data-ready="1"] { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .np-pull { transition: none; } }

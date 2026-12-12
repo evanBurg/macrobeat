@@ -30,6 +30,7 @@ import {
   linkQueue,
   createVoteSkip,
   createPresenceGrace,
+  createActionDedup,
   createIntake,
   duplicateMessage,
   createAutoplay,
@@ -162,13 +163,10 @@ const emitPresence = (to = io) => {
 
 const emitSettings = (to = io) => to.emit(`settings:changed`, { settings: settings.all() });
 
-// Vote skip counts people with the page open, not those still listed after leaving
-const connectedCount = () => new Set([...io.sockets.sockets.values()].map(s => s.userId).filter(id => onlineIds.has(id))).size;
-
 let lastVotesKey = ``;
 
 const emitVotes = (to = io) => {
-  const state = voteSkip.state(connectedCount(), settings.all());
+  const state = voteSkip.state(onlineIds.size, settings.all());
   if (to === io) lastVotesKey = JSON.stringify(state);
   to.emit(`skip:votes`, state);
 };
@@ -179,8 +177,8 @@ const syncVotes = () => {
   voteSkip.follow(engine.current?.queueId);
   voteSkip.prune(onlineIds);
   if (!options.voteSkip) voteSkip.reset();
-  if (JSON.stringify(voteSkip.state(connectedCount(), options)) !== lastVotesKey) emitVotes();
-  if (options.voteSkip && voteSkip.reached(connectedCount(), options)) Player.next();
+  if (JSON.stringify(voteSkip.state(onlineIds.size, options)) !== lastVotesKey) emitVotes();
+  if (options.voteSkip && voteSkip.reached(onlineIds.size, options)) Player.next();
 };
 
 let lyricsTimer = null;
@@ -213,6 +211,8 @@ const emitAll = socket => {
   emitSettings(socket);
   emitVotes(socket);
 };
+
+const actionDedup = createActionDedup();
 
 const presenceGrace = createPresenceGrace({
   graceMs: PRESENCE_GRACE_MS,
@@ -345,17 +345,30 @@ io.on(`connection`, socket => {
     capabilities: { loudness: loudness.available() }
   });
 
-  // Every event goes through the permission rules, checked against the user's current role
+  // Every event goes through the permission rules, checked against the user's current role.
+  // Clients that want delivery confirmed send (data, { actionId }, ack); handlers still get just (data, user).
   const on = (event, handler) => {
     if (!permissions.RULES[event]) throw new Error(`no permission rule for ${event}`);
-    socket.on(event, data => {
+    socket.on(event, (...args) => {
+      const ack = typeof args.at(-1) === `function` ? args.pop() : null;
+      const [data, meta] = args;
+      const reply = result => ack?.(result);
       const user = socket.userId ? User.findUser(socket.userId) : null;
       if (user?.banned) return dropBanned(socket, user.unique_id);
       const verdict = permissions.authorize(event, user);
-      if (!verdict.ok) return toast(socket, verdict.message);
-      handler(data, user);
+      if (!verdict.ok) {
+        // Not identified yet (a reconnect still in flight): let the client retry instead of scolding
+        if (ack && !permissions.isIdentified(user)) return reply({ ok: false, retry: true });
+        toast(socket, verdict.message);
+        return reply({ ok: false });
+      }
+      if (!actionDedup.claim(user?.unique_id || socket.id, meta?.actionId)) return reply({ ok: true });
+      handler(data ?? undefined, user);
+      reply({ ok: true });
     });
   };
+
+  on(`ping:check`, () => {});
 
   on(`init`, ({ id } = {}) => {
     if (!id || typeof id !== `string`) return;

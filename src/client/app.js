@@ -13,6 +13,7 @@ import TabBar from "./Components/TabBar";
 import MiniPlayer from "./Components/MiniPlayer";
 import { applyAccent, getAccent } from "./Components/accent";
 import io from "socket.io-client";
+import { installOutbox, verifySocket, LONG_HIDDEN_MS, GIVE_UP_MESSAGE } from "./outbox";
 
 import Home from "./Home/Home";
 import NowPlaying from "./NowPlaying/NowPlaying";
@@ -213,6 +214,13 @@ class App extends Component {
     //Attempt login; the id also rides on every connect so the server knows who this is before any other event
     this.setState({ userID });
     this.state.socket.auth = { id: userID };
+    // Actions wait for a live, identified socket and are retried, so none vanish on a flaky reconnect
+    this.outbox = installOutbox({
+      socket: this.state.socket,
+      makeId: uuidv4,
+      isIdentified: () => this.identified,
+      onGiveUp: () => this.showToast({ message: GIVE_UP_MESSAGE })
+    });
 
     //Set up event listeners
     this.state.socket.on("queue:state", this.queueState);
@@ -234,6 +242,7 @@ class App extends Component {
     this.pruneTimer = setInterval(() => this.setState(({ statuses }) => { const live = withoutExpired(statuses); return live === statuses ? null : { statuses: live }; }), 30000);
     // The reply to init logs in, on the first connect and after every reconnect
     this.state.socket.on("connect", () => this.state.socket.emit("init", { id: userID }));
+    this.state.socket.on("disconnect", () => (this.identified = false));
     this.state.socket.connect();
     // Coming back to the page shouldn't wait out socket.io's reconnect backoff
     window.addEventListener("online", this.reconnectNow);
@@ -251,8 +260,15 @@ class App extends Component {
     if (!this.state.socket.connected) this.state.socket.connect();
   };
 
+  identified = false;
+  hiddenAt = 0;
+
   reconnectIfVisible = () => {
-    if (document.visibilityState === "visible") this.reconnectNow();
+    if (document.visibilityState === "hidden") return (this.hiddenAt = Date.now());
+    this.reconnectNow();
+    // The socket can claim to be connected after a long sleep; make it prove it
+    if (this.hiddenAt && Date.now() - this.hiddenAt > LONG_HIDDEN_MS) verifySocket({ socket: this.state.socket });
+    this.hiddenAt = 0;
   };
 
   attemptKick = ({ userKicked }) => {
@@ -265,9 +281,11 @@ class App extends Component {
   };
 
   handleLogIn = data => {
+    this.identified = !!data.loggedIn;
     if (!data.loggedIn) {
       this.setState({ firstLoginOpen: true });
     } else {
+      this.outbox.flush();
       this.setState({
         User: data.User,
         firstLoginOpen: false,
