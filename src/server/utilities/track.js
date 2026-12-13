@@ -1,7 +1,7 @@
 import { isHttpUrl } from "./util.js";
 
 export const TRACK_FIELDS = [`ID`, `Type`, `Name`, `Artist`, `Album`, `Image`, `ArtistImage`, `Length`];
-export const PLAYABLE = [`youtube`, `soundcloud`, `bandcamp`, `spotify`, `deezer`, `url`];
+export const PLAYABLE = [`youtube`, `soundcloud`, `bandcamp`, `spotify`, `deezer`, `plex`, `url`];
 
 export const cleanTrack = song => {
   if (!song || !song.ID || !PLAYABLE.includes(song.Type)) return null;

@@ -10,6 +10,7 @@ import settingsroutes from "./settings-routes.js";
 import lyricsroutes from "./lyrics-routes.js";
 import similarroutes from "./similar-routes.js";
 import albumroutes from "./album-routes.js";
+import plexroutes from "./plex-routes.js";
 
 export {
   searchroutes,
@@ -23,5 +24,6 @@ export {
   settingsroutes,
   lyricsroutes,
   similarroutes,
-  albumroutes
+  albumroutes,
+  plexroutes
 };

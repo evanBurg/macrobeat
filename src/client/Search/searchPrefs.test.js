@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLATFORMS, addRecent, clearRecents, loadPlatform, loadRecents, pickPlatform, savePlatform } from "./searchPrefs";
+import { PLATFORMS, addRecent, clearRecents, loadPlatform, loadRecents, pickPlatform, platformsFor, savePlatform } from "./searchPrefs";
 
 const memory = () => {
   const data = {};
@@ -19,6 +19,17 @@ describe("platform", () => {
     expect(pickPlatform("deezer", available)).toBe("ytmusic");
     expect(pickPlatform(null, available)).toBe("ytmusic");
     expect(pickPlatform("soundcloud", available)).toBe("soundcloud");
+  });
+
+  it("only offers Plex when the server has it, and keeps YT Music first", () => {
+    expect(platformsFor({ plex: false }).map(p => p.value)).not.toContain("plex");
+    expect(platformsFor({ plex: true }).map(p => p.value).at(-1)).toBe("plex");
+    expect(platformsFor({ plex: true })[0].value).toBe("ytmusic");
+  });
+
+  it("drops a remembered Plex choice when Plex is gone", () => {
+    expect(pickPlatform("plex", platformsFor({ plex: false }))).toBe("ytmusic");
+    expect(pickPlatform("plex", platformsFor({ plex: true }))).toBe("plex");
   });
 
   it("survives storage that throws", () => {

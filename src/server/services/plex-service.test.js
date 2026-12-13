@@ -1,0 +1,72 @@
+import { describe, it, expect } from "vitest";
+import { toResult, isArtPath, isPartKey } from "./plex-service.js";
+
+const track = (extra = {}) => ({
+  title: `Song`,
+  originalTitle: `Featured Artist`,
+  grandparentTitle: `Album Artist`,
+  parentTitle: `The Album`,
+  duration: 215400,
+  thumb: `/library/metadata/12/thumb/1700000000`,
+  Media: [{ Part: [{ key: `/library/parts/55/1700000000/file.flac` }] }],
+  ...extra
+});
+
+describe(`toResult`, () => {
+  it(`maps a normal track`, () => {
+    expect(toResult(track())).toEqual({
+      id: `/library/parts/55/1700000000/file.flac`,
+      title: `Song`,
+      artist: `Featured Artist`,
+      album: `The Album`,
+      image: `/api/plex/art?path=${encodeURIComponent(`/library/metadata/12/thumb/1700000000`)}`,
+      lengthS: 215,
+      source: `plex`
+    });
+  });
+
+  it(`falls back to the album artist when there is no original title`, () => {
+    expect(toResult(track({ originalTitle: undefined })).artist).toBe(`Album Artist`);
+  });
+
+  it(`uses the album or artist artwork, and null when there is none`, () => {
+    expect(toResult(track({ thumb: undefined, parentThumb: `/library/metadata/3/thumb/9` })).image).toContain(encodeURIComponent(`/library/metadata/3/thumb/9`));
+    expect(toResult(track({ thumb: undefined })).image).toBeNull();
+  });
+
+  it(`skips tracks with no playable part`, () => {
+    expect(toResult(track({ Media: [] }))).toBeNull();
+    expect(toResult(track({ Media: undefined }))).toBeNull();
+  });
+});
+
+describe(`isArtPath`, () => {
+  it(`accepts thumb and art paths`, () => {
+    expect(isArtPath(`/library/metadata/12/thumb/1700000000`)).toBe(true);
+    expect(isArtPath(`/library/metadata/12/art/5`)).toBe(true);
+  });
+
+  it(`rejects anything else`, () => {
+    expect(isArtPath(`/library/metadata/12/thumb/../../../../etc`)).toBe(false);
+    expect(isArtPath(`/library/metadata/../thumb/1`)).toBe(false);
+    expect(isArtPath(`/library/parts/55/1/file.flac`)).toBe(false);
+    expect(isArtPath(`/library/metadata/12/thumb/1?X-Plex-Token=x`)).toBe(false);
+    expect(isArtPath(`http://evil.example/library/metadata/12/thumb/1`)).toBe(false);
+    expect(isArtPath(`//evil.example/library/metadata/12/thumb/1`)).toBe(false);
+    expect(isArtPath(undefined)).toBe(false);
+    expect(isArtPath([`/library/metadata/12/thumb/1`])).toBe(false);
+  });
+});
+
+describe(`isPartKey`, () => {
+  it(`accepts Plex audio file paths`, () => {
+    expect(isPartKey(`/library/parts/123/1700000000/file.flac`)).toBe(true);
+    expect(isPartKey(`/library/parts/9/1/file.mp3`)).toBe(true);
+  });
+
+  it(`refuses anything else a phone could send`, () => {
+    for (const value of [`/myplex/account`, `/library/sections`, `/library/parts/1/2/../../../accounts`, `/library/parts/1/2/file.mp3?X-Plex-Token=x`, `/library/parts/1/2/a/b.mp3`, `https://evil.example/library/parts/1/2/f.mp3`, ``, undefined]) {
+      expect(isPartKey(value)).toBe(false);
+    }
+  });
+});
