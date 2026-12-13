@@ -7,5 +7,5 @@
 .sw-reveal-icon span { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; }
 
 /* Lists of swipeable rows */
-.list { width: 100%; box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 0 var(--space-3); }
+.list { width: 100%; box-sizing: border-box; margin: 0 auto; padding: 0 var(--space-3); }
 .list .sw + .sw { margin-top: 2px; }

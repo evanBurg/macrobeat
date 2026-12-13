@@ -1,4 +1,4 @@
-.ar { max-width: 640px; margin: var(--space-6) auto 0; padding-bottom: var(--space-6); }
+.ar { margin: var(--space-6) auto 0; padding-bottom: var(--space-6); }
 .ar-head { padding: 0 var(--space-4) var(--space-2); font-size: var(--fs-sm); font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
 .ar-songs .sw + .sw { margin-top: 2px; }
 .ar-note { display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-4); color: var(--text-3); font-size: var(--fs-sm); }
