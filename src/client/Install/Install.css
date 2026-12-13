@@ -1,4 +1,0 @@
-.in-card { display: flex; align-items: center; gap: var(--space-3); margin: 0 var(--space-4); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-l); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
-.in-card-icon { flex: none; font-size: 22px; color: var(--accent); }
-.in-card-text { flex: 1; min-width: 0; font-weight: 700; line-height: 1.2; }
-.in-card-close { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: none; color: var(--text-3); font-size: 20px; cursor: pointer; }

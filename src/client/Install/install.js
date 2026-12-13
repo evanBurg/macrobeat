@@ -1,22 +1,11 @@
 import { useSyncExternalStore } from "react";
 
-const DISMISS_KEY = "macrobeat:installCardDismissed";
-
 let deferred = null;
-let dismissed = readDismissed();
 let snapshot = makeSnapshot();
 const listeners = new Set();
 
-function readDismissed() {
-  try {
-    return localStorage.getItem(DISMISS_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 function makeSnapshot() {
-  return { canInstall: !!deferred, dismissed };
+  return { canInstall: !!deferred };
 }
 
 const emit = () => {
@@ -43,16 +32,6 @@ export const promptInstall = async () => {
   await event.userChoice.catch(() => {});
 };
 
-export const dismissInstallCard = () => {
-  dismissed = true;
-  try {
-    localStorage.setItem(DISMISS_KEY, "1");
-  } catch {
-    // Private mode can refuse storage; the card then stays hidden until the page closes
-  }
-  emit();
-};
-
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
@@ -71,14 +50,12 @@ const subscribe = listener => {
 };
 
 export const useInstall = () => {
-  const { canInstall, dismissed: cardDismissed } = useSyncExternalStore(subscribe, () => snapshot);
+  const { canInstall } = useSyncExternalStore(subscribe, () => snapshot);
   const standalone = isStandalone();
   return {
     standalone,
     canInstall: canInstall && !standalone,
-    showCard: canInstall && !standalone && !cardDismissed,
     tip: standalone || canInstall ? null : installTip(window.navigator.userAgent, window.navigator.maxTouchPoints),
-    promptInstall,
-    dismissCard: dismissInstallCard
+    promptInstall
   };
 };
