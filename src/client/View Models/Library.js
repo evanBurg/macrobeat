@@ -7,7 +7,8 @@ class Library {
     this._Artists = {};
     this._Albums = {};
     this._History = History || [];
-    this._Songs = Results.map(song => new Song(song, "database"));
+    // The server sends songs oldest first, so position stands in for the date added
+    this._Songs = Results.map((song, index) => Object.assign(new Song(song, "database"), { addedIndex: index }));
     
     this._Songs.forEach(song => {
       let artistExists = false;
