@@ -2,7 +2,6 @@ import React from "react";
 import { IoDownloadOutline } from "react-icons/io5";
 import { Button } from "../Components/WrapperComponents";
 import { useInstall } from "./install";
-import "./Install.css";
 
 // Settings row: an Install button when the browser offers one, otherwise a short how-to
 export const InstallRow = () => {

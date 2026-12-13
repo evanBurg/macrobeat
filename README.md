@@ -84,7 +84,7 @@ Set these in `.env` (see [.env.example](.env.example)).
 
 The server also answers to `http://macrobeat.local:5000` (change the name with `MDNS_HOST`) and logs it at startup. It works on iPhones, Macs and Windows; Android's support for `.local` names is hit and miss, which is why the join QR code stays on the IP address. Set `PORT=80` (may need admin rights or `setcap`) and the address drops the port: `http://macrobeat.local`. The join link, QR code and TV app discovery all follow the port.
 
-Phones only offer to install a web app from a secure address, and plain `http://` on the LAN isn't one. On Android, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it, add the server address (for example `http://192.168.1.20:5000`), and relaunch Chrome. Macrobeat then shows an Install card on Home and an Install app row in Settings. Where the browser won't offer it (iPhone, no flag), Settings shows a short how-to for Add to Home Screen instead. Installed this way, Android still opens it in a Chrome tab rather than its own window; real HTTPS fixes that.
+Phones only offer to install a web app from a secure address, and plain `http://` on the LAN isn't one. On Android, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it, add the server address (for example `http://192.168.1.20:5000`), and relaunch Chrome. Macrobeat then shows an Install app row in Settings. Where the browser won't offer it (iPhone, no flag), Settings shows a short how-to for Add to Home Screen instead. Installed this way, Android still opens it in a Chrome tab rather than its own window; real HTTPS fixes that.
 
 ### Real HTTPS on your home network
 

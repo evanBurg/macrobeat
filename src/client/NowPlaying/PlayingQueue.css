@@ -1,10 +1,11 @@
 .pq-overlay { position: fixed; inset: 0; z-index: 29; background: rgba(0, 0, 0, 0.66); font-family: var(--font); }
 .pq-sheet { position: fixed; z-index: 29; left: 0; right: 0; bottom: 0; height: 70dvh; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; box-sizing: border-box; border-radius: var(--radius-l) var(--radius-l) 0 0; background: var(--surface-1); color: var(--text); box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); }
 .pq-sheet::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(100% 40% at 50% 0%, rgba(var(--accent-rgb), 0.22), transparent 80%); transition: background 0.6s; }
-.pq-header { touch-action: none; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 26px 8px 6px 20px; flex: none; }
+.pq-header { touch-action: none; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 26px 8px 6px 16px; flex: none; }
 .pq-grabber { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
-.pq-title { white-space: nowrap; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
-.pq-header-icons { display: flex; }
+.pq-title { white-space: nowrap; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.pq-header-icons { display: flex; flex: none; }
+.pq-header-icons .pq-btn { width: 36px; }
 .pq-btn { position: relative; width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: 50%; background: transparent; color: var(--text-2); font-size: 24px; cursor: pointer; }
 .pq-btn:hover { background: var(--fill-2); }
 .pq-btn:focus-visible { outline: 2px solid var(--accent); }
@@ -25,8 +26,9 @@
 .pq-current .pq-name { color: var(--accent); }
 .pq-artist { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pq-adder { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; }
-.pq-row .pq-btn { font-size: 20px; }
-.pq-handle { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--text-4); touch-action: none; cursor: grab; }
+.pq-row .pq-btn { font-size: 20px; color: var(--text-3); }
+.pq-row .pq-btn + .pq-handle { margin-left: -12px; }
+.pq-handle { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--text-3); touch-action: none; cursor: grab; }
 .pq-empty { padding: 32px; text-align: center; color: var(--text-3); }
 @media (prefers-reduced-motion: reduce) { .pq-sheet::before { transition: none; } }
 .pq-confirm { position: relative; display: flex; align-items: center; gap: var(--space-2); margin: 0 var(--space-3) var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--fill-2); font-size: var(--fs-sm); font-weight: 600; }
@@ -37,8 +39,8 @@
 .pq-speaker { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--fill-3); border-radius: var(--radius-pill); background: transparent; color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .pq-speaker small { color: var(--text-4); font-weight: 600; }
 .pq-speaker-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.pq-head-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-.pq-fair { flex: 0 1 auto; min-width: 0; padding: 0 var(--space-2); min-height: 28px; border: 1px solid rgba(var(--accent-rgb), 0.5); border-radius: var(--radius-m); background: rgba(var(--accent-rgb), 0.14); color: var(--accent); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; cursor: pointer; }
+.pq-head-text { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pq-fair { flex: none; padding: 0 6px; min-height: 24px; border: 1px solid rgba(var(--accent-rgb), 0.5); border-radius: var(--radius-m); background: rgba(var(--accent-rgb), 0.14); color: var(--accent); font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .pq-fair-note { position: relative; margin: 0 var(--space-3) var(--space-2); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--fill-1); font-size: var(--fs-sm); color: var(--text-2); }
 .pq-picked { background: rgba(var(--accent-rgb), 0.14); }
 .pq-check { flex: none; box-sizing: border-box; width: 24px; height: 24px; margin: 0 10px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--track); border-radius: 50%; color: var(--on-accent); font-size: 16px; transition: background 0.15s, border-color 0.15s; }

@@ -173,7 +173,7 @@ function App(props) {
                 <div className="pq-title">Up Next</div>
                 {ctx.settings.fairQueue && (
                   <button type="button" className="pq-fair" aria-expanded={fairOpen} onClick={e => { e.stopPropagation(); setFairOpen(open => !open); }} onPointerDown={e => e.stopPropagation()}>
-                    Fair queue on
+                    Fair queue
                   </button>
                 )}
               </div>
