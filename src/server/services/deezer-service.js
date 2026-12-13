@@ -6,6 +6,7 @@ import { pickAlbum } from "./album-match.js";
 
 const API_URL = `https://api.deezer.com`;
 const QUOTA_ERROR = 4;
+const NO_DATA_ERROR = 800;
 const QUOTA_COOLDOWN_S = 5;
 const ARTIST_MATCH = 0.8;
 const NOT_ORIGINAL = /\b(remix(es)?|ep|single|live|deluxe|compilation|greatest hits)\b/i;
@@ -17,7 +18,7 @@ const get = async (path, params) => {
   const body = await gate.json(`${API_URL}${path}?${new URLSearchParams(params)}`);
   if (body.error) {
     if (body.error.code === QUOTA_ERROR) gate.cooldown(QUOTA_COOLDOWN_S);
-    throw new Error(`Deezer request failed: ${body.error.message ?? body.error.code}`);
+    throw Object.assign(new Error(`Deezer request failed: ${body.error.message ?? body.error.code}`), { code: body.error.code });
   }
   return body;
 };
@@ -111,6 +112,16 @@ export const findArtistImage = async name => {
 
 const slimAlbum = album => ({ id: String(album.id), title: album.title, artist: album.artist?.name });
 
+const albumDetail = full => ({
+  id: String(full.id),
+  title: full.title,
+  artist: full.artist?.name ?? ``,
+  image: full.cover_xl ?? null,
+  tracks: (full.tracks?.data ?? []).map(track =>
+    slim({ ...track, album: { title: full.title, cover_xl: full.cover_xl }, artist: track.artist ?? full.artist })
+  )
+});
+
 const findAlbum = async ({ artist, album }) => {
   const search = async q => {
     const found = await get(`/search/album`, { q, limit: `10` });
@@ -130,13 +141,42 @@ export const albumTracks = async ({ artist, album }) => {
       async () => {
         const match = await findAlbum({ artist, album });
         if (!match) return { tracks: [] };
-        const full = await get(`/album/${match.id}`, {});
-        const tracks = (full.tracks?.data ?? []).map(track =>
-          slim({ ...track, album: { title: full.title, cover_xl: full.cover_xl }, artist: track.artist ?? full.artist })
-        );
+        const { tracks } = albumDetail(await get(`/album/${match.id}`, {}));
         return { tracks };
       }
     )
   );
   return body.tracks.map(format);
+};
+
+const yearOf = date => (/^\d{4}/.test(date ?? ``) ? Number(date.slice(0, 4)) : null);
+
+export const toAlbumCard = album => ({
+  id: String(album.id),
+  title: album.title,
+  artist: album.artist?.name ?? ``,
+  image: album.cover_xl ?? null,
+  year: yearOf(album.release_date),
+  count: Number.isFinite(album.nb_tracks) ? album.nb_tracks : null,
+  source: `deezer`
+});
+
+export const searchAlbums = async (query, limit = 12) => {
+  const q = query.trim();
+  if (!q) return [];
+  const found = await get(`/search/album`, { q, limit: String(limit) });
+  return (found.data ?? []).map(toAlbumCard);
+};
+
+/** One album with its tracks, every track carrying the album's own title (null when Deezer has no such album). */
+export const albumById = async id => {
+  let full;
+  try {
+    full = await get(`/album/${id}`, {});
+  } catch (err) {
+    if (err.code === NO_DATA_ERROR) return null;
+    throw err;
+  }
+  const { tracks, ...album } = albumDetail(full);
+  return { ...album, tracks: tracks.map(format) };
 };

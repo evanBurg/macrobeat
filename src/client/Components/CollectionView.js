@@ -100,17 +100,19 @@ class CollectionView extends Component {
                   <button type="button" className="cv-btn" aria-label="Back" onPointerDown={e => e.stopPropagation()} onClick={close}>
                     <IoChevronBack />
                   </button>
-                  <button type="button" className="cv-btn" aria-label="More" onPointerDown={e => e.stopPropagation()} onClick={() => context.openContextMenu(item, type)}>
-                    <IoEllipsisHorizontal />
-                  </button>
+                  {!item.remote && (
+                    <button type="button" className="cv-btn" aria-label="More" onPointerDown={e => e.stopPropagation()} onClick={() => context.openContextMenu(item, type)}>
+                      <IoEllipsisHorizontal />
+                    </button>
+                  )}
                 </div>
                 <SelectionScope id="collection" songs={item.Songs}>
                 <div className="cv-hero">
                   <div
                     className={`cv-cover ${type === "artist" ? "cv-round" : ""}`}
-                    role="button"
-                    aria-label="Change picture"
-                    onClick={this.fileInput ? () => this.fileInput.click() : undefined}
+                    role={item.remote ? "img" : "button"}
+                    aria-label={item.remote ? "Album cover" : "Change picture"}
+                    onClick={!item.remote && this.fileInput ? () => this.fileInput.click() : undefined}
                     style={{ backgroundImage: `url("${image}")` }}
                     key={image}
                   />
@@ -130,7 +132,7 @@ class CollectionView extends Component {
                     <SongRow key={index} song={song} type="song" number={type === "album" ? index + 1 : undefined} subtitle={rowSubtitle(song, type)} />
                   ))}
                 </div>
-                {type === "album" && hasRealAlbum(item) && <MoreFromAlbum album={item} />}
+                {type === "album" && !item.remote && hasRealAlbum(item) && <MoreFromAlbum album={item} />}
                 </SelectionScope>
               </div>
               <input

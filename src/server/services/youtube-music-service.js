@@ -158,3 +158,52 @@ export const albumTracks = async ({ artist, album }) => {
       source: `youtube`
     }));
 };
+
+const yearNumber = year => (/^\d{4}$/.test(String(year ?? ``)) ? Number(year) : null);
+
+export const toAlbumCard = item => ({
+  id: item.id,
+  title: item.title?.toString() ?? ``,
+  artist: item.artists?.[0]?.name ?? item.author?.name ?? ``,
+  image: largeArtwork(item.thumbnail?.contents),
+  year: yearNumber(item.year),
+  count: null,
+  source: `ytmusic`
+});
+
+export const searchAlbums = async (query, limit = 12) => {
+  const q = query.trim();
+  if (!q) return [];
+  const yt = await getClient();
+  const found = await gate.run(() => yt.music.search(q, { type: `album` }));
+  return (found.contents?.[0]?.contents ?? []).filter(item => item.id).slice(0, limit).map(toAlbumCard);
+};
+
+// Older pages carry the artist as header.author, newer ones as the first strapline
+export const albumHeader = page => {
+  const header = page.header ?? {};
+  return {
+    title: header.title?.toString() ?? ``,
+    artist: header.author?.name ?? header.strapline_text_one?.toString() ?? ``,
+    image: largeArtwork(header.thumbnails ?? header.thumbnail?.contents ?? page.background?.contents)
+  };
+};
+
+/** One YouTube Music album with its tracks, every track carrying the album's own title (null when it has no tracks). */
+export const albumById = async id => {
+  const yt = await getClient();
+  const page = await gate.run(() => yt.music.getAlbum(id));
+  const { title, artist, image } = albumHeader(page);
+  const tracks = (page.contents ?? [])
+    .filter(item => item.id)
+    .map(item => ({
+      id: item.id,
+      title: item.title?.toString() ?? ``,
+      artist: (item.artists ?? []).map(a => a.name).join(`, `) || artist || `Unknown`,
+      album: title,
+      image,
+      lengthS: item.duration?.seconds ?? 0,
+      source: `youtube`
+    }));
+  return tracks.length ? { id, title, artist, image, tracks } : null;
+};

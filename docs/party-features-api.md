@@ -100,6 +100,16 @@ stored. An unknown emoji gets an error toast. More than 6 per 10 s per user are 
 | Any other http(s) link (video, SoundCloud, Bandcamp, ...) | A `url` track, like the Search page's paste box |
 | Anything else | error toast |
 
+## Album search
+
+- `GET /api/albums?service=<ytmusic|deezer|plex>&q=<query>&limit=<n>` (member, `x-macrobeat-user` header). `limit` defaults to 12, max 24.
+  Returns `[{ id, title, artist, image, year, count, source }]` where `source` is the service name and `year` and `count`
+  (tracks) can be `null`. An unknown service, an empty `q` or Plex when it is not set up returns `[]`. `502` if the source fails.
+- `GET /api/albums/<service>/<id>` (member). Returns `{ id, title, artist, image, tracks }`, where `tracks` are normal search results
+  in album order and every track's `album` is the album `title`. Track `source` stays the playable type (`deezer`, `youtube`, `plex`).
+  `400` for a bad id (digits only for Deezer and Plex, `[A-Za-z0-9_-]{1,64}` for YT Music), `404` when the album is not found, `502` when the source fails.
+- Searches are cached for 10 minutes and album details for an hour; failures are never cached.
+
 ## Events and endpoints at a glance
 
 | Direction | Name | Access |
@@ -109,5 +119,6 @@ stored. An unknown emoji gets an error toast. More than 6 per 10 s per user are 
 | server to clients | `settings:changed { settings }`, `skip:votes { queueId, votes, needed }`, `reaction { emoji, userId, at }` | |
 | server to speaker | `speaker:load` (+ `gainDb`), `speaker:gain { queueId, gainDb }` | |
 | REST | `GET /api/settings`, `GET /api/lyrics` | public |
+| REST | `GET /api/albums`, `GET /api/albums/<service>/<id>` | member |
 
 Server config: `FFMPEG_PATH` (optional, otherwise `ffmpeg` on PATH; without ffmpeg loudness is off).

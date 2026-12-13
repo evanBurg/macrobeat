@@ -991,7 +991,7 @@ class App extends Component {
 
   // The open album or artist follows library changes, so songs added or removed show up right away
   liveCollection = (item, type, library) => {
-    if (!item || !library) return item;
+    if (!item || !library || item.remote) return item;
     const fresh = type === "album" ? library.getAlbum(item.Name) : type === "artist" ? library.getArtist(item.Name) : null;
     return fresh || item;
   };

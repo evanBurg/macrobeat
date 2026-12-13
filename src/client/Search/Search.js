@@ -13,16 +13,20 @@ import { detailLine } from "../Components/songText";
 import LinkCard from "./LinkCard";
 import { linkKind } from "./linkKind";
 import SkeletonRows from "../Components/SkeletonRows";
+import AlbumRow from "./AlbumRow";
+import { albumFromResponse, hasAlbums } from "./albumTools";
 import { createResultCache } from "./resultCache";
 import { sortResults, sortsFor } from "./sortResults";
 import { platformsFor, pickPlatform, loadPlatform, savePlatform, loadRecents, addRecent, clearRecents } from "./searchPrefs";
 import "./Search.css";
 
 const RESULT_LIMIT = 30;
+const ALBUM_LIMIT = 12;
 const DEBOUNCE_MS = 350;
 
 // Lives outside the component so a lap round the other tabs keeps it
 const cache = createResultCache();
+const albumCache = createResultCache();
 
 class CustomSong extends Component {
   constructor(props) {
@@ -77,6 +81,8 @@ class Search extends Component {
     this.state = {
       platform: loadPlatform(localStorage),
       results: [],
+      albums: [],
+      openingAlbum: null,
       failed: false,
       search: "",
       loading: false,
@@ -110,7 +116,7 @@ class Search extends Component {
     this.controller?.abort();
     const controller = new AbortController();
     this.controller = controller;
-    this.setState({ similarOf: track, search: "", results: [], failed: false, loading: true, sort: "relevance" });
+    this.setState({ similarOf: track, search: "", results: [], albums: [], failed: false, loading: true, sort: "relevance" });
     try {
       const response = await fetch("/api/similar", {
         method: "POST",
@@ -130,7 +136,7 @@ class Search extends Component {
 
   leaveSimilar = () => {
     this.controller?.abort();
-    this.setState({ similarOf: null, results: [], failed: false, loading: false });
+    this.setState({ similarOf: null, results: [], albums: [], failed: false, loading: false });
   };
 
   componentWillUnmount() {
@@ -161,6 +167,42 @@ class Search extends Component {
     return response.json();
   };
 
+  // Albums are a bonus row: a failure just means no row
+  fetchAlbums = async (platform, search, signal) => {
+    try {
+      const response = await fetch(`/api/albums?service=${platform}&q=${encodeURIComponent(search)}&limit=${ALBUM_LIMIT}`, {
+        headers: { "x-macrobeat-user": this.context.userID },
+        signal
+      });
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  };
+
+  loadAlbums = async (platform, search, controller) => {
+    const raw = await this.fetchAlbums(platform, search, controller.signal);
+    if (controller.signal.aborted) return;
+    if (raw.length) albumCache.set(platform, search, raw);
+    this.setState({ albums: raw });
+  };
+
+  openAlbum = async (album, ctx) => {
+    if (this.state.openingAlbum) return;
+    const platform = this.platformFor();
+    this.setState({ openingAlbum: album.id });
+    try {
+      const response = await fetch(`/api/albums/${platform}/${encodeURIComponent(album.id)}`, { headers: { "x-macrobeat-user": ctx.userID } });
+      if (!response.ok) throw new Error(`album failed: ${response.status}`);
+      const detail = await response.json();
+      ctx.openCollection(albumFromResponse(detail), "album");
+    } catch {
+      ctx.notify("Couldn't open that album");
+    }
+    if (!this.unmounted) this.setState({ openingAlbum: null });
+  };
+
   getResults = async context => {
     const { search } = this.state;
     const platform = this.platformFor();
@@ -169,17 +211,30 @@ class Search extends Component {
     this.controller?.abort();
 
     if (!search.trim()) {
-      return this.setState({ results: [], failed: false, loading: false });
+      return this.setState({ results: [], albums: [], failed: false, loading: false });
     }
+
+    const wantsAlbums = hasAlbums(platform);
+    if (!wantsAlbums) this.setState({ albums: [] });
+
+    const cachedAlbums = wantsAlbums && albumCache.get(platform, search);
+    if (cachedAlbums) this.setState({ albums: cachedAlbums });
 
     const cached = cache.get(platform, search);
     if (cached) {
+      if (wantsAlbums && !cachedAlbums) {
+        const albumController = new AbortController();
+        this.controller = albumController;
+        this.loadAlbums(platform, search, albumController);
+      }
       return this.setState({ results: this.toEntries(cached), failed: false, loading: false });
     }
 
     const controller = new AbortController();
     this.controller = controller;
     this.setState({ failed: false, loading: true });
+
+    if (wantsAlbums && !cachedAlbums) this.loadAlbums(platform, search, controller);
 
     try {
       const raw = await this.fetchResults(platform, search, controller.signal);
@@ -207,7 +262,7 @@ class Search extends Component {
       // A link is added, not searched for
       clearTimeout(this.timer);
       this.controller?.abort();
-      this.setState({ results: [], failed: false, loading: false });
+      this.setState({ results: [], albums: [], failed: false, loading: false });
     });
   };
 
@@ -215,7 +270,7 @@ class Search extends Component {
     if (platform === this.platformFor() && !this.state.similarOf) return;
     savePlatform(localStorage, platform);
     clearTimeout(this.timer);
-    this.setState({ platform, results: [], similarOf: null }, () => !linkKind(this.state.search) && this.getResults(ctx));
+    this.setState({ platform, results: [], albums: [], similarOf: null }, () => !linkKind(this.state.search) && this.getResults(ctx));
   };
 
   useRecent = (query, ctx) => {
@@ -362,7 +417,12 @@ class Search extends Component {
               ) : !this.state.search.trim() ? (
                 this.renderRecents(context)
               ) : (
-                this.renderList(platform, label)
+                <>
+                  {hasAlbums(platform) && this.state.albums.length > 0 && (
+                    <AlbumRow albums={this.state.albums} openingId={this.state.openingAlbum} onOpen={album => this.openAlbum(album, context)} />
+                  )}
+                  {this.renderList(platform, label)}
+                </>
               )}
               <CustomSong
                 open={this.state.customOpen}

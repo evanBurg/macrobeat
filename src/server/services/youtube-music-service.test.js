@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const search = vi.fn();
-const create = vi.fn(async () => ({ music: { search } }));
+const getAlbum = vi.fn();
+const create = vi.fn(async () => ({ music: { search, getAlbum } }));
 vi.mock(`youtubei.js`, () => ({ Innertube: { create }, Log: { setLevel: vi.fn(), Level: { NONE: 0 } } }));
 
-const { findSong, scoreSong, largeArtwork, formatSong, search: searchMusic } = await import(`./youtube-music-service.js`);
+const { findSong, scoreSong, largeArtwork, formatSong, search: searchMusic, searchAlbums, albumById } = await import(`./youtube-music-service.js`);
 
 const item = (id, title, artists, seconds) => ({
   id,
@@ -141,5 +142,42 @@ describe(`search`, () => {
     search.mockResolvedValue({ contents: [{ contents: [song(`a`, `One`), song(`b`, `Two`)] }], has_continuation: true, getContinuation });
     expect(await searchMusic(`m83`, 2)).toHaveLength(2);
     expect(getContinuation).not.toHaveBeenCalled();
+  });
+});
+
+describe(`album search and detail`, () => {
+  const art = [{ url: `https://lh3.googleusercontent.com/abc=w60-h60`, width: 60 }];
+
+  it(`maps album results to cards`, async () => {
+    respond([
+      { id: `MPREb_1`, title: `Hurry Up`, artists: [{ name: `M83` }], year: `2011`, thumbnail: { contents: art } },
+      { id: `MPREb_2`, title: `Other`, author: { name: `Someone` }, year: `n/a` },
+      { title: `No id` }
+    ]);
+    expect(await searchAlbums(`m83`, 5)).toEqual([
+      { id: `MPREb_1`, title: `Hurry Up`, artist: `M83`, image: `https://lh3.googleusercontent.com/abc=w544-h544`, year: 2011, count: null, source: `ytmusic` },
+      { id: `MPREb_2`, title: `Other`, artist: `Someone`, image: null, year: null, count: null, source: `ytmusic` }
+    ]);
+    expect(search).toHaveBeenCalledWith(`m83`, { type: `album` });
+  });
+
+  it(`returns tracks titled by the album header`, async () => {
+    getAlbum.mockResolvedValue({
+      header: { title: `Hurry Up`, author: { name: `M83` }, thumbnails: art },
+      contents: [item(`v1`, `Intro`, [], 100), item(`v2`, `Midnight City`, [`M83`], 244)]
+    });
+    const album = await albumById(`MPREb_1`);
+    expect(album).toMatchObject({ id: `MPREb_1`, title: `Hurry Up`, artist: `M83` });
+    expect(album.tracks.map(t => [t.id, t.artist, t.album, t.source])).toEqual([
+      [`v1`, `M83`, `Hurry Up`, `youtube`],
+      [`v2`, `M83`, `Hurry Up`, `youtube`]
+    ]);
+  });
+
+  it(`reads the newer header shape and returns null for an empty page`, async () => {
+    getAlbum.mockResolvedValue({ header: { title: `Hurry Up`, strapline_text_one: `M83`, thumbnail: { contents: art } }, contents: [item(`v1`, `Intro`, [], 100)] });
+    expect(await albumById(`MPREb_1`)).toMatchObject({ artist: `M83`, image: `https://lh3.googleusercontent.com/abc=w544-h544` });
+    getAlbum.mockResolvedValue({ header: {}, contents: [] });
+    expect(await albumById(`MPREb_2`)).toBeNull();
   });
 });

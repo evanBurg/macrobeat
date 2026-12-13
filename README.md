@@ -20,7 +20,7 @@ A LAN party jukebox. Guests join from their phones by scanning a QR code, search
   * Even out volume (needs ffmpeg)
   * Block duplicates
   * Show join link (on the TV)
-* **Search one platform at a time.** YouTube Music by default, with sorting, recent searches and cached results. Long-press any song to select several and queue, play next, shuffle in, or add them to a playlist at once.
+* **Search one platform at a time.** YouTube Music by default, with sorting, recent searches and cached results. Albums show above songs on YT Music, Deezer and Plex; tap one to see its tracks. Long-press any song to select several and queue, play next, shuffle in, or add them to a playlist at once.
 * **Find similar.** From any song's menu, see songs like it as a normal search.
 * **Social.** Statuses with drawings, one chat room with whispers and doodles, pokes, and emoji and sticker reactions that float up the TV.
 * **Playlists.** Shared playlists, plus daily playlists. Export any playlist to YouTube, or copy it as a song list for other apps.
