@@ -7,12 +7,14 @@ export const dayKeyOf = ms => {
 };
 
 // Consecutive messages from one sender, to the same audience, within 3 minutes of each other share a group
-export const groupMessages = items =>
+// The first unread message (breakAt) always starts a group so the New messages line can sit above it
+export const groupMessages = (items, breakAt = null) =>
   items.reduce((groups, message) => {
     const group = groups[groups.length - 1];
     const last = group && group.items[group.items.length - 1];
     const joins =
       last &&
+      message.id !== breakAt &&
       last.from === message.from &&
       last.to === message.to &&
       message.createdAt - last.createdAt <= GROUP_MS &&
@@ -30,6 +32,9 @@ export const mergeMessages = (items, incoming) => {
   const fresh = incoming.filter(m => !have.has(m.id));
   return fresh.length ? [...items, ...fresh].sort(byTime) : items;
 };
+
+// The oldest message someone else sent after your read mark, or null when you are caught up
+export const firstUnread = (items, readUpTo, userID) => items.find(m => m.from !== userID && m.createdAt > readUpTo)?.id ?? null;
 
 export const removeMessage = (items, id) => items.filter(m => m.id !== id);
 

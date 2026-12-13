@@ -97,6 +97,12 @@ describe(`timeline`, () => {
     expect(ids(`nobody`)).toEqual([`1 room`, `3 room`, `6 room`]);
   });
 
+  it(`says how far you have read`, () => {
+    expect(timeline(`a`).readUpTo).toBe(0);
+    markRead(`a`, { upTo: 1234 });
+    expect(timeline(`a`).readUpTo).toBe(1234);
+  });
+
   it(`pages across the merged timeline`, () => {
     const first = timeline(`a`, { limit: 2 });
     expect(first.items.map(m => m.text)).toEqual([`4 b>a`, `6 room`]);

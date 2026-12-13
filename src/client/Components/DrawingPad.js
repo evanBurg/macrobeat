@@ -9,7 +9,7 @@ import "./drawingpad.css";
 
 const ERASER_REACH = { 1: 3, 2: 5, 4: 8 };
 
-// A 256x128 pad for statuses and chat. It reports the finished drawing (or null when empty) through onChange.
+// A 256x192 pad for statuses and chat. It reports the finished drawing (or null when empty) through onChange.
 class DrawingPad extends Component {
   state = {
     strokes: fromDrawing(this.props.value),

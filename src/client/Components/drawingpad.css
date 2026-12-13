@@ -1,7 +1,7 @@
-.dv { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; overflow: hidden; }
+.dv { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; overflow: hidden; }
 
 .dp { position: relative; display: flex; flex-direction: column; gap: var(--space-3); width: 100%; }
-.dp-surface { position: relative; width: 100%; aspect-ratio: 2 / 1; border-radius: var(--radius-m); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.dp-surface { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius-m); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
 .dp-lined { background: repeating-linear-gradient(180deg, transparent 0, transparent calc(12.5% - 1px), rgba(var(--accent-rgb), 0.22) calc(12.5% - 1px), rgba(var(--accent-rgb), 0.22) 12.5%), var(--surface-1); }
 .dp-erasing { cursor: cell; }
 .dp-surface .dv { position: absolute; inset: 0; height: 100%; pointer-events: none; }
@@ -24,3 +24,8 @@
 .dp-near { color: var(--warm); }
 .dp-full { color: var(--danger); }
 .dp-limit { font-size: var(--fs-sm); font-weight: 600; color: var(--danger); }
+
+/* On phones the pad runs edge to edge across the sheet */
+@media (max-width: 600px) {
+  .sh-body .dp-surface { width: auto; margin: 0 calc(-1 * var(--space-4)); border-radius: 0; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+}
