@@ -42,7 +42,7 @@
 .hm-line { height: 14px; margin-top: var(--space-2); }
 .hm-line-sub { height: 11px; width: 60%; margin-top: 6px; }
 
-@media (min-width: 900px) and (not (pointer: fine)) {
+@media (min-width: 900px) {
   .hm { max-width: 1040px; }
   .hm-card, .hm-card-art { width: 156px; }
   .hm-card-art { height: 156px; }

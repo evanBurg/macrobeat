@@ -27,7 +27,7 @@
 .lb-letter { position: sticky; z-index: 4; top: var(--lb-tools-h, 108px); margin: 0; padding: var(--space-2) var(--space-3); background: linear-gradient(90deg, var(--bg) 70%, transparent); font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.12em; color: var(--accent); }
 .lb-list .sw + .sw { margin-top: 2px; }
 
-@media (min-width: 720px) and (not (pointer: fine)) {
+@media (min-width: 720px) {
   .lb-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--space-6) var(--space-4); }
   .lb-grid-albums { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
 }
