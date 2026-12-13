@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { IoClose } from "react-icons/io5";
 import DragSheet from "./DragSheet";
 import { ScrollLock, overlay } from "./motion";
+import { BackClose } from "./backStack";
 import "./sheet.css";
 
 // A bottom sheet over everything. Drag the header down or tap outside to dismiss; use inside AnimatePresence.
@@ -12,6 +13,7 @@ const Sheet = ({ title, onClose, className = "", children }) => {
   return createPortal(
   <motion.div className="sh-scrim" {...scrim} onClick={onClose}>
     <ScrollLock />
+    <BackClose onClose={onClose} />
     <DragSheet
       className={`sh ${className}`}
       onDismiss={onClose}

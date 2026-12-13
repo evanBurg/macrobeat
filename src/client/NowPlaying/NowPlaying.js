@@ -10,6 +10,7 @@ import { UserAvatar } from "../Components/avatar";
 import { artistLine } from "../Components/songText";
 import DragSheet from "../Components/DragSheet";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import Marquee from "../Components/Marquee";
 import VolumeSlider from "../Components/VolumeSlider";
 import { Backdrop, Stage } from "../Components/Stage";
@@ -245,6 +246,7 @@ class NowPlaying extends Component {
               {start => (
                 <>
                   <ScrollLock />
+                  <BackClose onClose={this.props.toggleNowPlaying} />
                   <Backdrop image={song ? song.Image : ""} />
                   <FloatingReactions socket={context.socket} variant="phone" />
                   <PullToQueue onOpen={context.openQueue} onDragDown={start}>

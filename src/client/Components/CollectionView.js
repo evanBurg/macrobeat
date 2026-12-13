@@ -2,7 +2,7 @@ import { IoChevronBack, IoEllipsisHorizontal, IoMusicalNotes } from "react-icons
 import React, { Component } from "react";
 import { AppContext } from "../AppContext";
 import Loader from "./Loader";
-import { motion } from "motion/react";
+import DragSheet from "./DragSheet";
 import { Header } from "../Components/WrapperComponents";
 import SongRow from "./SongRow";
 import SelectionScope from "./SelectionScope";
@@ -13,6 +13,7 @@ import { hasRealAlbum } from "./albumMore";
 import { albumLine } from "./songText";
 import { formatDuration, formatLength, plural, totalSeconds } from "../Library/libraryTools";
 import { ScrollLock, overlay } from "./motion";
+import { BackClose } from "./backStack";
 import "./collection.css";
 
 const statsLine = (item, type) => {
@@ -88,18 +89,18 @@ class CollectionView extends Component {
           context.loading ? (
             <div className="cv"><Loader /></div>
           ) : (
-            <motion.div
-              className="cv"
-              {...overlay().panel}
-            >
+            <DragSheet className="cv" onDismiss={close} {...overlay().panel}>
+{start => (
+<>
               <ScrollLock />
+              <BackClose onClose={close} />
               <div className="cv-bg">{image && <BlurCanvas image={image} blur={3} tint="saturate(1.4) brightness(0.5)" />}</div>
               <div className="cv-scroll">
-                <div className="cv-bar">
-                  <button type="button" className="cv-btn" aria-label="Back" onClick={close}>
+                <div className="cv-bar" onPointerDown={start}>
+                  <button type="button" className="cv-btn" aria-label="Back" onPointerDown={e => e.stopPropagation()} onClick={close}>
                     <IoChevronBack />
                   </button>
-                  <button type="button" className="cv-btn" aria-label="More" onClick={() => context.openContextMenu(item, type)}>
+                  <button type="button" className="cv-btn" aria-label="More" onPointerDown={e => e.stopPropagation()} onClick={() => context.openContextMenu(item, type)}>
                     <IoEllipsisHorizontal />
                   </button>
                 </div>
@@ -138,7 +139,9 @@ class CollectionView extends Component {
                 accept="image/*"
                 hidden
               />
-            </motion.div>
+</>
+)}
+            </DragSheet>
           )
         }
       </AppContext.Consumer>

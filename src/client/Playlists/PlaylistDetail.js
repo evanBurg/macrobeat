@@ -1,8 +1,10 @@
 import React, { Component } from "react";
 import { IoChevronBack, IoMusicalNotes, IoPencil, IoPlay, IoShareOutline, IoShuffle, IoTrash } from "react-icons/io5";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import DragSheet from "../Components/DragSheet";
 import { AppContext } from "../AppContext";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import { UserAvatar } from "../Components/avatar";
 import SkeletonRows from "../Components/SkeletonRows";
 import Empty from "../Components/Empty";
@@ -91,12 +93,15 @@ class PlaylistDetail extends Component {
     const empty = playlist && playlist.tracks.length === 0;
 
     return (
-      <motion.div className="pl-view" {...overlay().panel}>
+      <DragSheet className="pl-view" onDismiss={onClose} {...overlay().panel}>
+{start => (
+<>
         <ScrollLock />
+        <BackClose onClose={onClose} />
         <div className="pl-scroll">
-          <div className="pl-bar">
-            <button type="button" className="cv-btn" aria-label="Back" onClick={onClose}><IoChevronBack /></button>
-            {editable && <button type="button" className="cv-btn" aria-label="Delete playlist" onClick={() => this.setState({ confirming: true })}><IoTrash /></button>}
+          <div className="pl-bar" onPointerDown={start}>
+            <button type="button" className="cv-btn" aria-label="Back" onPointerDown={e => e.stopPropagation()} onClick={onClose}><IoChevronBack /></button>
+            {editable && <button type="button" className="cv-btn" aria-label="Delete playlist" onPointerDown={e => e.stopPropagation()} onClick={() => this.setState({ confirming: true })}><IoTrash /></button>}
           </div>
 
           {confirming && (
@@ -163,7 +168,9 @@ class PlaylistDetail extends Component {
         <AnimatePresence>
           {exporting && <ExportSheet key="export" title="Export playlist" endpoint={`/api/playlists/${this.props.id}/export`} tracks={playlist.tracks} onClose={() => this.setState({ exporting: false })} />}
         </AnimatePresence>
-      </motion.div>
+</>
+)}
+      </DragSheet>
     );
   }
 }
