@@ -36,6 +36,7 @@ class JoinQr extends Component {
                 <PartyQR url={party.joinUrl} />
               </div>
               <div className="jq-url">{party.joinUrl}</div>
+              {party.friendlyUrl && <div className="jq-url jq-url-alt">{party.friendlyUrl}</div>}
             </>
           ) : (
             <div className="jq-wait">{failed ? "Couldn't load the join code" : <span className="spinner" />}</div>

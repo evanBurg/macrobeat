@@ -38,7 +38,8 @@ import {
   createHostSecret,
   createHostClaim,
   createQueueStore,
-  advertiseMdns
+  advertiseMdns,
+  friendlyUrl
 } from "./src/server/services/index.js";
 import pkg from "./package.json" with { type: "json" };
 import { util, config, avatarPresets } from "./src/server/utilities/index.js";
@@ -56,7 +57,7 @@ cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
 const history = new HistoryRecorder({ onChange: () => emitHistoryChanged(), onLibraryChange: () => emitLibraryChanged() });
 const Player = new Playback({ engine, cache, history, loudness });
 const queueStore = createQueueStore({ engine, player: Player });
-const party = createParty();
+const party = createParty({ friendlyUrl: config.MDNS_ENABLED && !config.PUBLIC_URL ? friendlyUrl() : null });
 const voteSkip = createVoteSkip();
 const reactions = reactionsService.createReactions();
 const autoplay = createAutoplay();

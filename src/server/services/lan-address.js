@@ -25,5 +25,5 @@ export const pickLanAddress = (interfaces = os.networkInterfaces()) => {
 
 export const buildJoinUrl = ({ publicUrl, address, port }) => {
   if (publicUrl) return publicUrl;
-  return `http://${address ?? `localhost`}:${port}/`;
+  return `http://${address ?? `localhost`}${port === 80 ? `` : `:${port}`}/`;
 };

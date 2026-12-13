@@ -16,7 +16,7 @@ describe(`GET /api/party`, () => {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/api/party`);
     const body = await res.json();
     server.close();
-    expect(Object.keys(body).sort()).toEqual([`hostPin`, `joinUrl`, `name`, `qrSvg`]);
+    expect(Object.keys(body).sort()).toEqual([`friendlyUrl`, `hostPin`, `joinUrl`, `name`, `qrSvg`]);
     expect(body.joinUrl).toBe(`http://192.168.1.9:5173/`);
     expect(body.hostPin).toBeNull();
     expect(body.name).toBe(`Friday`);

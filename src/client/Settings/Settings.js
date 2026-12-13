@@ -10,6 +10,7 @@ import StatusEditor from "../Status/StatusEditor";
 import { ScrollLock, overlay } from "../Components/motion";
 import { BackClose } from "../Components/backStack";
 import { mediaControlsSupported } from "../mediaControls";
+import { InstallRow } from "../Install/InstallRow";
 import "./Settings.css";
 
 class Settings extends Component {
@@ -68,6 +69,8 @@ class Settings extends Component {
             </button>
           </div>
         )}
+
+        <InstallRow />
 
         <div className="se-title">Your status</div>
         <StatusEditor />
