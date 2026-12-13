@@ -9,6 +9,7 @@ import { AppContext } from "../AppContext";
 import { HostBadge } from "./HostBadge";
 import { groupPeople, lastSeenText } from "./peopleList";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import "../Components/overlays.css";
 import "./People.css";
 
@@ -140,6 +141,7 @@ class People extends Component {
     return (
       <motion.div {...overlay().panel} className="pp">
         <ScrollLock />
+        <BackClose onClose={this.props.close} />
         <button type="button" className="se-close" aria-label="Close people" onClick={this.props.close}>
           <IoClose />
         </button>

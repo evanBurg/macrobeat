@@ -7,6 +7,7 @@ import { TextField } from "../Components/ui";
 import { AppContext } from "../AppContext";
 import AvatarPicker, { AvatarCredits } from "../Components/AvatarPicker";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import "./Settings.css";
 
 // Your face and name in one place: swipe the ring or upload a photo, change the name, then save
@@ -73,6 +74,7 @@ class ProfileScreen extends Component {
     return createPortal(
       <motion.div {...overlay().panel} className="se se-avatar">
         <ScrollLock />
+        <BackClose onClose={this.props.close} />
         <button type="button" className="se-close" aria-label="Close edit profile" onClick={this.props.close}>
           <IoClose />
         </button>

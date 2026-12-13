@@ -12,6 +12,7 @@ import { shareLink, shareTrack } from "./Components/shareLink";
 import TabBar from "./Components/TabBar";
 import MiniPlayer from "./Components/MiniPlayer";
 import SelectionBar from "./Components/SelectionBar";
+import { BackClose } from "./Components/backStack";
 import { NONE as NO_SELECTION, selectAllEntries, songKey, toggleEntry } from "./Components/selection";
 import { applyAccent, getAccent } from "./Components/accent";
 import io from "socket.io-client";
@@ -1226,6 +1227,8 @@ class App extends Component {
             </React.Fragment>
           )}
 
+          {tab !== 0 && <BackClose onClose={() => this.setTab(0)} />}
+          {selection.entries.length > 0 && <BackClose onClose={this.clearSelection} />}
           <SelectionBar />
 
           <AnimatePresence>

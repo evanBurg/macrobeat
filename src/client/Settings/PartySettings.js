@@ -6,6 +6,7 @@ import { AppContext } from "../AppContext";
 import SpeakerPicker from "../NowPlaying/SpeakerPicker";
 import { percentLabel } from "../Party/partyTools";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import "../People/People.css";
 
 const TOGGLES = [
@@ -146,6 +147,7 @@ class PartySettings extends Component {
     return (
       <motion.div {...overlay().panel} className="pp">
         <ScrollLock />
+        <BackClose onClose={this.props.close} />
         <button type="button" className="se-close" aria-label="Close party settings" onClick={this.props.close}>
           <IoClose />
         </button>

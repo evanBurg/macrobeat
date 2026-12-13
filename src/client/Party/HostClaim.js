@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { IoAlertCircle } from "react-icons/io5";
 import { HostBadge } from "../People/HostBadge";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import "./JoinQr.css";
 
 // The outcome of opening a host link
@@ -11,6 +12,7 @@ const HostClaim = ({ result, onClose }) => {
   return (
   <motion.div className="md-scrim" {...scrim} onClick={onClose}>
     <ScrollLock />
+    <BackClose onClose={onClose} />
     <motion.div className="md" role="dialog" aria-label="Host link" onClick={e => e.stopPropagation()} {...panel}>
       <div className="md-center">
         {result.ok ? (

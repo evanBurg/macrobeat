@@ -10,6 +10,7 @@ import SpeakerPicker from "./SpeakerPicker";
 import { AutoPick, isAutoPick } from "../Components/AutoPick";
 import DragSheet from "../Components/DragSheet";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import Equalizer from "../Components/Equalizer";
 import SelectionScope, { ScopeContext } from "../Components/SelectionScope";
 import { useLongPress } from "../Components/longPress";
@@ -155,6 +156,7 @@ function App(props) {
   return (
     <motion.div onClick={props.close} className="pq-overlay" {...scrim}>
       <ScrollLock />
+      <BackClose onClose={props.close} />
       <DragSheet
         className="pq-sheet"
         onDismiss={props.close}
