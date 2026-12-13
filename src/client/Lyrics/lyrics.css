@@ -7,10 +7,6 @@
 .ly-plain { padding: 3px 0; font-size: var(--fs-lg); font-weight: 600; color: var(--text-2); }
 .ly-gap { height: 14px; }
 
-@media (min-width: 900px) {
-  .ly { height: min(calc(var(--vw) * 40), 60dvh, 460px); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ly-line { transition: none; }
   .ly-on { transform: none; }
