@@ -4,7 +4,6 @@ import { AppContext } from "../AppContext";
 import Idle from "./Idle";
 import UpNext from "./UpNext";
 import Presence from "./Presence";
-import { InstallCard } from "../Install/InstallCard";
 import Bubbles from "../Status/Bubbles";
 import { Shelf, TrackCard, ArtistCard } from "./Shelf";
 import "./Home.css";
@@ -78,7 +77,6 @@ class Home extends Component {
       <Page heading="Home">
         <Bubbles />
         <div className="hm">
-          <InstallCard />
           <Idle onSearch={this.props.goToSearch} />
           <UpNext />
           <Presence contributors={data.topContributors} />
