@@ -74,3 +74,54 @@ export const download = async (partKey, dir, key) => {
 };
 
 export const fetchArt = artPath => request(artPath, { timeout: SEARCH_TIMEOUT_MS, what: `artwork` });
+
+const artUrl = art => (art ? `/api/plex/art?path=${encodeURIComponent(art)}` : null);
+
+export const toAlbumCard = item => ({
+  id: String(item.ratingKey),
+  title: item.title ?? ``,
+  artist: item.parentTitle ?? ``,
+  image: isArtPath(item.thumb) ? artUrl(item.thumb) : null,
+  year: Number.isInteger(item.year) ? item.year : null,
+  count: Number.isInteger(item.leafCount) ? item.leafCount : null,
+  source: `plex`
+});
+
+export const searchAlbums = async (query, limit = 12) => {
+  const q = query.trim();
+  if (!q) return [];
+  const res = await request(`/hubs/search?query=${encodeURIComponent(q)}&limit=${limit}`, { timeout: SEARCH_TIMEOUT_MS, accept: `application/json`, what: `a search` });
+  const hubs = (await res.json())?.MediaContainer?.Hub || [];
+  const albums = hubs.find(hub => hub.type === `album`)?.Metadata || [];
+  return albums.filter(item => /^\d+$/.test(String(item.ratingKey))).slice(0, limit).map(toAlbumCard);
+};
+
+// Every track gets the album's own title so a client grouping by album name keeps them together
+export const toAlbumDetail = (id, container) => {
+  const items = container?.Metadata || [];
+  const first = items[0] ?? {};
+  const title = first.parentTitle || container?.title2 || ``;
+  const art = container?.thumb || first.parentThumb;
+  const tracks = items.map(toResult).filter(Boolean).map(track => ({ ...track, album: title }));
+  return {
+    id: String(id),
+    title,
+    artist: first.grandparentTitle || container?.title1 || ``,
+    image: isArtPath(art) ? artUrl(art) : null,
+    tracks
+  };
+};
+
+/** One Plex album with its tracks in album order (null when Plex has no tracks under that key). */
+export const albumById = async id => {
+  const route = `/library/metadata/${id}/children`;
+  let res;
+  try {
+    res = await request(route, { timeout: SEARCH_TIMEOUT_MS, accept: `application/json`, what: `an album` });
+  } catch (err) {
+    if (err.message.startsWith(`Plex said 404`)) return null;
+    throw err;
+  }
+  const album = toAlbumDetail(id, (await res.json())?.MediaContainer);
+  return album.tracks.length ? album : null;
+};

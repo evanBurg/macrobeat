@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { deezerservice, youtubemusicservice } from "../services/index.js";
+import { deezerservice, youtubemusicservice, plexservice } from "../services/index.js";
+import { validAlbumId } from "../services/album-ids.js";
 import { createSearchCache } from "../services/search-cache.js";
 import { log } from "../utilities/util.js";
 import { requireMember } from "./member-gate.js";
@@ -7,6 +8,15 @@ import { requireMember } from "./member-gate.js";
 const router = Router();
 const cache = createSearchCache({ ttlMs: 60 * 60 * 1000 });
 const MAX_FIELD = 200;
+const DEFAULT_LIMIT = 12;
+const MAX_LIMIT = 24;
+
+class NotFound extends Error {}
+
+const parseLimit = raw => {
+  const limit = parseInt(raw, 10);
+  return Number.isFinite(limit) && limit > 0 ? Math.min(limit, MAX_LIMIT) : DEFAULT_LIMIT;
+};
 
 const field = value => (typeof value === `string` ? value.trim().slice(0, MAX_FIELD) : ``);
 
@@ -36,6 +46,47 @@ router.get(`/album-tracks`, requireMember, async (req, res) => {
     res.json(await cache.run(`${artist.toLowerCase()}|${album.toLowerCase()}`, () => lookup({ artist, album })));
   } catch {
     res.status(502).json({ message: `Couldn't look up that album` });
+  }
+});
+
+const sources = {
+  ytmusic: youtubemusicservice,
+  deezer: deezerservice,
+  plex: plexservice
+};
+
+const searchCache = createSearchCache();
+const detailCache = createSearchCache({ ttlMs: 60 * 60 * 1000 });
+
+router.get(`/albums`, requireMember, async (req, res) => {
+  const service = String(req.query.service ?? ``);
+  const q = field(req.query.q);
+  const source = Object.hasOwn(sources, service) ? sources[service] : null;
+  if (!source || !q || (service === `plex` && !plexservice.enabled())) return res.json([]);
+  const limit = parseLimit(req.query.limit);
+  try {
+    res.json(await searchCache.run(`${service}|${limit}|${q.toLowerCase()}`, () => source.searchAlbums(q, limit)));
+  } catch (err) {
+    log(`album search via ${service} failed: ${err.message}`);
+    res.status(502).json({ message: `Couldn't search albums` });
+  }
+});
+
+router.get(`/albums/:service/:id`, requireMember, async (req, res) => {
+  const { service, id } = req.params;
+  if (!validAlbumId(service, id)) return res.status(400).json({ message: `That doesn't look like an album` });
+  if (service === `plex` && !plexservice.enabled()) return res.status(404).json({ message: `Album not found` });
+  try {
+    const album = await detailCache.run(`${service}|${id}`, async () => {
+      const found = await sources[service].albumById(id);
+      if (!found) throw new NotFound();
+      return found;
+    });
+    res.json(album);
+  } catch (err) {
+    if (err instanceof NotFound) return res.status(404).json({ message: `Album not found` });
+    log(`album ${service} lookup failed: ${err.message}`);
+    res.status(502).json({ message: `Couldn't open that album` });
   }
 });
 

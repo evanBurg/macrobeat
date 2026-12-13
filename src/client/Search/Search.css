@@ -31,3 +31,14 @@
 .sx-similar { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) var(--space-4) 0; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-l); background: rgba(var(--accent-rgb), 0.14); color: var(--accent); }
 .sx-similar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-sm); }
 .sx-similar-close { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); font-size: 20px; cursor: pointer; }
+
+.sx-albums { padding-bottom: var(--space-2); }
+.sx-albums-head { padding: 0 var(--space-4); min-height: 32px; display: flex; align-items: center; font-size: var(--fs-sm); font-weight: 700; color: var(--text-3); }
+.sx-albums-row { display: flex; gap: var(--space-3); overflow-x: auto; padding: 0 var(--space-4) var(--space-1); scroll-snap-type: x proximity; scroll-padding: 0 var(--space-4); scrollbar-width: none; }
+.sx-albums-row::-webkit-scrollbar { display: none; }
+.sx-album { flex: none; width: 120px; min-height: 44px; display: flex; flex-direction: column; align-items: stretch; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; scroll-snap-align: start; transition: opacity 0.2s; }
+.sx-album:disabled { cursor: default; }
+.sx-album-busy { opacity: 0.5; }
+.sx-album-art { width: 120px; height: 120px; box-sizing: border-box; border-radius: var(--radius-m); background: var(--surface-2) center / cover; box-shadow: var(--shadow-1); display: flex; align-items: center; justify-content: center; font-size: 32px; color: var(--text-4); }
+.sx-album-name { margin-top: var(--space-2); font-size: var(--fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-album-sub { font-size: var(--fs-sm); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toResult, isArtPath, isPartKey } from "./plex-service.js";
+import { toResult, isArtPath, isPartKey, toAlbumCard, toAlbumDetail } from "./plex-service.js";
 
 const track = (extra = {}) => ({
   title: `Song`,
@@ -68,5 +68,38 @@ describe(`isPartKey`, () => {
     for (const value of [`/myplex/account`, `/library/sections`, `/library/parts/1/2/../../../accounts`, `/library/parts/1/2/file.mp3?X-Plex-Token=x`, `/library/parts/1/2/a/b.mp3`, `https://evil.example/library/parts/1/2/f.mp3`, ``, undefined]) {
       expect(isPartKey(value)).toBe(false);
     }
+  });
+});
+
+describe(`album shapes`, () => {
+  it(`maps an album hub entry to a card`, () => {
+    expect(toAlbumCard({ ratingKey: `42`, title: `Hurry Up`, parentTitle: `M83`, year: 2011, leafCount: 22, thumb: `/library/metadata/42/thumb/1700000000` })).toEqual({
+      id: `42`,
+      title: `Hurry Up`,
+      artist: `M83`,
+      image: `/api/plex/art?path=${encodeURIComponent(`/library/metadata/42/thumb/1700000000`)}`,
+      year: 2011,
+      count: 22,
+      source: `plex`
+    });
+  });
+
+  it(`leaves out missing or unsafe card fields`, () => {
+    expect(toAlbumCard({ ratingKey: 5, title: `X`, thumb: `/etc/passwd` })).toMatchObject({ id: `5`, artist: ``, image: null, year: null, count: null });
+  });
+
+  it(`keeps tracks in order and titles each with the album`, () => {
+    const album = toAlbumDetail(`42`, {
+      title2: `Fallback`,
+      thumb: `/library/metadata/42/thumb/1700000000`,
+      Metadata: [track({ title: `One`, parentTitle: `The Album` }), track({ title: `No file`, Media: [] }), track({ title: `Two`, parentTitle: `The Album (Remaster)` })]
+    });
+    expect(album).toMatchObject({ id: `42`, title: `The Album`, artist: `Album Artist`, image: `/api/plex/art?path=${encodeURIComponent(`/library/metadata/42/thumb/1700000000`)}` });
+    expect(album.tracks.map(t => [t.title, t.album])).toEqual([[`One`, `The Album`], [`Two`, `The Album`]]);
+  });
+
+  it(`falls back to the container title`, () => {
+    const album = toAlbumDetail(`42`, { title2: `Fallback`, title1: `Someone`, Metadata: [] });
+    expect(album).toMatchObject({ title: `Fallback`, artist: `Someone`, image: null, tracks: [] });
   });
 });

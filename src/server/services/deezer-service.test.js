@@ -153,3 +153,43 @@ describe(`deezer album tracks`, () => {
     expect(await service.albumTracks({ artist: `M83`, album: `Junk Drawer` })).toEqual([]);
   });
 });
+
+describe(`deezer album cards and detail`, () => {
+  it(`maps search/album results to cards`, async () => {
+    mockDeezer(url => {
+      expect(url.pathname).toBe(`/search/album`);
+      expect(url.searchParams.get(`limit`)).toBe(`5`);
+      return { data: [{ id: 7, title: `Hurry Up`, artist: { name: `M83` }, cover_xl: `http://cover/7`, nb_tracks: 22, release_date: `2011-10-18` }, { id: 8, title: `Bare` }] };
+    });
+    expect(await service.searchAlbums(`m83`, 5)).toEqual([
+      { id: `7`, title: `Hurry Up`, artist: `M83`, image: `http://cover/7`, year: 2011, count: 22, source: `deezer` },
+      { id: `8`, title: `Bare`, artist: ``, image: null, year: null, count: null, source: `deezer` }
+    ]);
+  });
+
+  it(`returns an album with every track titled by the album`, async () => {
+    mockDeezer(() => ({
+      id: 7,
+      title: `Hurry Up`,
+      cover_xl: `http://cover/7`,
+      artist: { name: `M83` },
+      tracks: { data: [{ id: 1, title: `Intro`, duration: 100, artist: { name: `Guest` }, album: { title: `Hurry Up (Deluxe)` } }, { id: 2, title: `Outro`, duration: 50 }] }
+    }));
+    const album = await service.albumById(`7`);
+    expect(album).toMatchObject({ id: `7`, title: `Hurry Up`, artist: `M83`, image: `http://cover/7` });
+    expect(album.tracks.map(t => [t.id, t.artist, t.album, t.source])).toEqual([
+      [`1`, `Guest`, `Hurry Up`, `deezer`],
+      [`2`, `M83`, `Hurry Up`, `deezer`]
+    ]);
+  });
+
+  it(`returns null when Deezer has no such album`, async () => {
+    mockDeezer(() => ({ error: { code: 800, message: `no data` } }));
+    expect(await service.albumById(`999`)).toBeNull();
+  });
+
+  it(`throws on other Deezer errors`, async () => {
+    mockDeezer(() => ({ error: { code: 100, message: `broken` } }));
+    await expect(service.albumById(`7`)).rejects.toThrow();
+  });
+});
