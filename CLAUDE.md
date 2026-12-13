@@ -9,7 +9,7 @@ The owner is Kev. He throws real parties with this, often with the server runnin
 - **Kev's live server is his.** It runs with `pnpm start` from the repo root on port 5000 and uses the real `data/` folder (friends' names, chat, history, cookies). Don't connect to it, don't start, stop or restart it, and don't touch `data/` unless Kev asks. When he asks you to restart it, run `pnpm build` first, then restart it, and tell him what came back up.
 - **`pnpm build` rewrites `dist/`, which the live server serves.** For testing, build to a scratch folder instead: `pnpm exec vite build --outDir <scratch>/dist --emptyOutDir`.
 - **Test on your own port with your own data:** `PORT=5091 DATA_DIR=<scratch>/data DIST_DIR=<scratch>/dist node server.js`. The first person to identify on a fresh data dir becomes host. Never identify a test user on the real server for the same reason. The [test-server skill](.claude/skills/macrobeat-test-server/SKILL.md) has the full recipe, including faking guests over sockets.
-- **Secrets:** never print, log, commit or upload `.env` values (`HOST_SECRET`, paths) or the YouTube cookies file. The host link the server prints is private too.
+- **Secrets:** never print, log, commit or upload `.env` values (`HOST_SECRET`, paths), the YouTube cookies file, or anything in `data/tls` (certificate keys). The host link the server prints is private too.
 - **Tell Kev what his server needs after a change:** a phone refresh after `pnpm build` for client-only changes, or a restart for server changes.
 
 ## Layout

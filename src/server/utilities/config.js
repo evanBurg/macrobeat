@@ -20,3 +20,6 @@ export const PARTY_NAME = process.env.PARTY_NAME?.trim() || `Macrobeat`;
 export const MDNS_ENABLED = process.env.MDNS?.trim().toLowerCase() !== `off`;
 export const MDNS_HOST = process.env.MDNS_HOST?.trim() || `macrobeat`;
 export const AUTO_SPEAKER_TV = process.env.AUTO_SPEAKER_TV?.trim().toLowerCase() !== `off`;
+export const HTTPS_DOMAIN = process.env.HTTPS_DOMAIN?.trim().toLowerCase() || ``;
+export const HTTPS_PORT = parseInt(process.env.HTTPS_PORT, 10) || 443;
+export const TLS_DIR = path.join(DATA_DIR, `tls`);
