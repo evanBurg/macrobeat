@@ -73,7 +73,8 @@ export const timeline = (userId, { before, limit } = {}) => {
   const page = rows.slice(0, size);
   return {
     items: page.map(toMessage).reverse(),
-    nextBefore: hasMore ? page[page.length - 1].created_at : null
+    nextBefore: hasMore ? page[page.length - 1].created_at : null,
+    readUpTo: Chat.getRead(userId)
   };
 };
 

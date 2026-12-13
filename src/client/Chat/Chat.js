@@ -12,7 +12,7 @@ import { dayLabel } from "../Components/time";
 import MessageGroup from "./MessageGroup";
 import Composer from "./Composer";
 import ReactionGrid from "../Reactions/ReactionGrid";
-import { dayKeyOf, groupMessages, mergeMessages, removeMessage } from "./chatTools";
+import { dayKeyOf, firstUnread, groupMessages, mergeMessages, removeMessage } from "./chatTools";
 import "./chat.css";
 
 const PAGE = 50;
@@ -48,16 +48,22 @@ class Chat extends Component {
     pickOpen: false,
     reactOpen: false,
     deleting: null,
-    unseen: 0
+    unseen: 0,
+    unreadFrom: null
   };
 
   scroller = React.createRef();
+  content = React.createRef();
+  newMark = React.createRef();
   unmounted = false;
   stick = true;
   prepended = false;
   readUpTo = 0;
   lastSend = 0;
   lastDraft = null;
+  loaded = false;
+  // Until the reader touches the list, keep it parked at the first unread message or the bottom while pictures load
+  settling = false;
 
   headers = () => ({ "x-macrobeat-user": this.context.userID });
 
@@ -68,8 +74,15 @@ class Chat extends Component {
       const page = await response.json();
       if (this.unmounted) return;
       this.context.rememberUsers(page.users);
-      this.stick = true;
-      this.setState(state => ({ items: mergeMessages(state.items, page.items), nextBefore: state.items.length ? state.nextBefore : page.nextBefore, status: "ready" }), this.markRead);
+      const first = !this.loaded;
+      const unreadFrom = first && Number.isFinite(page.readUpTo) ? firstUnread(page.items, page.readUpTo, this.context.userID) : null;
+      this.loaded = true;
+      if (first) this.settling = true;
+      this.stick = !unreadFrom;
+      this.setState(
+        state => ({ items: mergeMessages(state.items, page.items), nextBefore: state.items.length ? state.nextBefore : page.nextBefore, status: "ready", ...(first ? { unreadFrom } : {}) }),
+        this.markRead
+      );
     } catch {
       if (!this.unmounted && !this.state.items.length) this.setState({ status: "error" });
     }
@@ -134,6 +147,8 @@ class Chat extends Component {
     socket.on("toast", this.onToast);
     socket.on("connect", this.load);
     document.addEventListener("visibilitychange", this.onVisible);
+    this.resizes = new ResizeObserver(this.onResize);
+    this.resizes.observe(this.content.current);
   }
 
   componentWillUnmount() {
@@ -144,7 +159,26 @@ class Chat extends Component {
     socket.off("toast", this.onToast);
     socket.off("connect", this.load);
     document.removeEventListener("visibilitychange", this.onVisible);
+    this.resizes.disconnect();
   }
+
+  settle = () => {
+    const el = this.scroller.current;
+    const mark = this.newMark.current;
+    if (!el) return;
+    if (mark) el.scrollTop += mark.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+    else el.scrollTop = el.scrollHeight;
+  };
+
+  onResize = () => {
+    const el = this.scroller.current;
+    if (this.settling) this.settle();
+    else if (el && this.stick) el.scrollTop = el.scrollHeight;
+  };
+
+  stopSettling = () => {
+    this.settling = false;
+  };
 
   getSnapshotBeforeUpdate() {
     const el = this.scroller.current;
@@ -157,7 +191,9 @@ class Chat extends Component {
     if (snapshot) {
       el.scrollTop = snapshot.top + (el.scrollHeight - snapshot.height);
       this.prepended = false;
-    } else if (this.stick && prevState.items !== this.state.items) {
+    }
+    if (this.settling) this.settle();
+    else if (!snapshot && this.stick && prevState.items !== this.state.items) {
       el.scrollTop = el.scrollHeight;
     }
   }
@@ -171,6 +207,7 @@ class Chat extends Component {
 
   jump = () => {
     const el = this.scroller.current;
+    this.settling = false;
     this.stick = true;
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     this.setState({ unseen: 0 });
@@ -184,6 +221,7 @@ class Chat extends Component {
     socket.emit("chat:send", { ...(whisperTo ? { to: whisperTo } : {}), ...(body ? { text: body } : {}), drawing });
     this.lastSend = Date.now();
     this.lastDraft = { text, drawing };
+    this.settling = false;
     this.stick = true;
     this.setState({ text: "", drawing: null });
   };
@@ -194,8 +232,8 @@ class Chat extends Component {
   };
 
   renderTimeline(ctx) {
-    const { items } = this.state;
-    const groups = groupMessages(items);
+    const { items, unreadFrom } = this.state;
+    const groups = groupMessages(items, unreadFrom);
     const me = { name: ctx.User.user, avatarVersion: ctx.User.avatarVersion };
     const nameOf = id => (ctx.userById(id) || {}).name || "Guest";
     let day = null;
@@ -207,6 +245,7 @@ class Chat extends Component {
       return (
         <React.Fragment key={group.id}>
           {divider}
+          {group.id === unreadFrom && <div className="ch-new" ref={this.newMark}><span>New messages</span></div>}
           <MessageGroup
             group={group}
             user={ctx.userById(group.from) || {}}
@@ -274,7 +313,9 @@ class Chat extends Component {
     return (
       <div className={`ch ${mini ? "ch-mini" : ""}`}>
         <PageHead heading="Chat" />
-        <div className="ch-scroll" ref={this.scroller} onScroll={this.onScroll}>{this.renderBody(ctx)}</div>
+        <div className="ch-scroll" ref={this.scroller} onScroll={this.onScroll} onWheel={this.stopSettling} onTouchStart={this.stopSettling} onPointerDown={this.stopSettling} onKeyDown={this.stopSettling}>
+          <div ref={this.content}>{this.renderBody(ctx)}</div>
+        </div>
         {unseen > 0 && (
           <button type="button" className="ch-jump" onClick={this.jump}>
             <IoArrowDown /> {unseen} new

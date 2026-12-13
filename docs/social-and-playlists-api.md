@@ -16,13 +16,13 @@ Conventions:
 Used by statuses and chat.
 
 ```json
-{ "w": 256, "h": 128, "strokes": [{ "c": 3, "s": 2, "p": [10, 10, 12, 14, 30, 20] }] }
+{ "w": 256, "h": 192, "strokes": [{ "c": 3, "s": 2, "p": [10, 10, 12, 14, 30, 20] }] }
 ```
 
-- `w` is exactly 256 and `h` exactly 128.
+- `w` is exactly 256 and `h` is 192 (128 is still accepted, from the old 2:1 pad).
 - `c` is a palette index, integer 0-7. The palette lives in the client.
 - `s` is the brush size: 1, 2 or 4.
-- `p` is a flat list `[x0, y0, x1, y1, ...]` of integers, `0..256` for x and `0..128` for y (inclusive). At least one
+- `p` is a flat list `[x0, y0, x1, y1, ...]` of integers, `0..256` for x and `0..h` for y (inclusive). At least one
   point; a single point is a dot.
 - At most 200 strokes, 2,000 points across all strokes, and 24 KB of JSON. An empty `strokes` list is invalid.
 - Send `drawing` as `null` or leave it out for "no drawing". An invalid drawing is rejected with a toast.

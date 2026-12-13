@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { GROUP_MS, canDelete, groupMessages, mergeMessages, removeMessage, whisperLabel } from "./chatTools";
+import { GROUP_MS, canDelete, firstUnread, groupMessages, mergeMessages, removeMessage, whisperLabel } from "./chatTools";
 
 const T = new Date(2026, 11, 9, 12, 0, 0).getTime();
 const msg = (id, from, at, to = null) => ({ id, from, to, text: `m${id}`, drawing: null, createdAt: T + at });
@@ -32,6 +32,27 @@ describe("groupMessages", () => {
 
   it("handles an empty timeline", () => {
     expect(groupMessages([])).toEqual([]);
+  });
+
+  it("starts a new group at the first unread message", () => {
+    const groups = groupMessages([msg(1, "a", 0), msg(2, "a", 1000), msg(3, "a", 2000)], 2);
+    expect(groups.map(g => g.items.map(m => m.id))).toEqual([[1], [2, 3]]);
+  });
+});
+
+describe("firstUnread", () => {
+  const items = [msg(1, "a", 0), msg(2, "me", 1000), msg(3, "b", 2000), msg(4, "a", 3000)];
+
+  it("finds the oldest message from someone else after the read mark", () => {
+    expect(firstUnread(items, T + 500, "me")).toBe(3);
+  });
+
+  it("skips your own messages", () => {
+    expect(firstUnread([msg(1, "me", 1000)], T, "me")).toBeNull();
+  });
+
+  it("is null when everything is read", () => {
+    expect(firstUnread(items, T + 3000, "me")).toBeNull();
   });
 });
 

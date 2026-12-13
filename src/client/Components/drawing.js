@@ -1,6 +1,6 @@
 // The drawing format shared by statuses and chat (see docs/social-and-playlists-api.md)
 export const WIDTH = 256;
-export const HEIGHT = 128;
+export const HEIGHT = 192;
 export const MAX_POINTS = 2000;
 export const MAX_STROKES = 200;
 export const MAX_BYTES = 24 * 1024;
@@ -9,6 +9,13 @@ export const PALETTE = ["#ffffff", "#ff5d6c", "#ffa24a", "#ffe14d", "#5ee08a", "
 export const SIZES = [1, 2, 4];
 // Line width in logical pixels for each brush size
 export const BRUSH = { 1: 1.5, 2: 3, 4: 6 };
+
+// Height over width, so old 2:1 drawings keep their shape next to new 4:3 ones
+export const shapeOf = drawing => {
+  const w = drawing && drawing.w > 0 ? drawing.w : WIDTH;
+  const h = drawing && drawing.h > 0 ? drawing.h : HEIGHT;
+  return { w, h, ratio: h / w };
+};
 
 export const pointCount = strokes => strokes.reduce((sum, stroke) => sum + stroke.p.length / 2, 0);
 

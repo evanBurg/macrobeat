@@ -1,13 +1,20 @@
 import { describe, it, expect } from "vitest";
 import { parseDrawing, MAX_POINTS, MAX_STROKES } from "./drawing.js";
 
-const drawing = strokes => ({ w: 256, h: 128, strokes });
+const drawing = (strokes, h = 192) => ({ w: 256, h, strokes });
 const stroke = (p = [0, 0, 10, 10], c = 0, s = 1) => ({ c, s, p });
 
 describe(`parseDrawing`, () => {
   it(`accepts a valid drawing and keeps only the known fields`, () => {
     const result = parseDrawing({ ...drawing([{ ...stroke([1, 2, 255, 128]), extra: 1 }]), junk: true });
     expect(result).toEqual({ ok: true, drawing: drawing([stroke([1, 2, 255, 128])]) });
+  });
+
+  it(`still accepts drawings from the old 2:1 pad, within its height`, () => {
+    expect(parseDrawing(drawing([stroke([1, 2, 255, 128])], 128))).toEqual({ ok: true, drawing: drawing([stroke([1, 2, 255, 128])], 128) });
+    expect(parseDrawing(drawing([stroke([1, 2, 255, 150])], 128)).ok).toBe(false);
+    expect(parseDrawing(drawing([stroke([1, 2, 255, 150])])).ok).toBe(true);
+    expect(parseDrawing(drawing([stroke()], 100)).ok).toBe(false);
   });
 
   it(`accepts a single dot, the biggest allowed point count and the biggest stroke count`, () => {
@@ -32,7 +39,7 @@ describe(`parseDrawing`, () => {
     expect(parseDrawing(drawing([stroke([0, 0], 0, 3)])).ok).toBe(false);
     expect(parseDrawing(drawing([stroke([0, 0, 1], 0, 1)])).ok).toBe(false);
     expect(parseDrawing(drawing([stroke([257, 0])])).ok).toBe(false);
-    expect(parseDrawing(drawing([stroke([0, 129])])).ok).toBe(false);
+    expect(parseDrawing(drawing([stroke([0, 193])])).ok).toBe(false);
     expect(parseDrawing(drawing([stroke([0.5, 0])])).ok).toBe(false);
     expect(parseDrawing(drawing([stroke([-1, 0])])).ok).toBe(false);
     expect(parseDrawing(drawing([stroke([`1`, 0])])).ok).toBe(false);

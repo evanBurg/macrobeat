@@ -19,6 +19,7 @@ const unread = db.prepare(
 const markRead = db.prepare(
   `INSERT INTO chat_reads (user_id, up_to) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET up_to = MAX(up_to, excluded.up_to)`
 );
+const readMark = db.prepare(`SELECT up_to FROM chat_reads WHERE user_id = ?`);
 const prune = db.prepare(`DELETE FROM chat_messages WHERE created_at < ?`);
 const latest = db.prepare(`SELECT MAX(created_at) AS last FROM chat_messages`);
 
@@ -34,6 +35,8 @@ export const getPage = (userId, before, limit) => page.all(before, userId, userI
 export const countUnread = userId => unread.get(userId, userId, userId).n;
 
 export const setRead = (userId, upTo) => markRead.run(userId, upTo);
+
+export const getRead = userId => readMark.get(userId)?.up_to ?? 0;
 
 export const pruneBefore = cutoff => prune.run(cutoff).changes;
 

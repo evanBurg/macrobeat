@@ -7,14 +7,16 @@ const LINE_H = 18;
 const PAD_X = 24;
 const PAD_Y = 16;
 const DRAWING_W = 170;
+const drawingRatio = drawing => (drawing.w > 0 && drawing.h > 0 ? drawing.h / drawing.w : 0.75);
 
 // How much room a speech bubble and its avatar take. Close enough to place it before it renders.
 export const unitSize = status => {
   const text = (status && status.text) || "";
   const drawing = !!(status && status.drawing);
+  const drawingH = drawing ? DRAWING_W * drawingRatio(status.drawing) : 0;
   const bubbleW = drawing ? DRAWING_W + PAD_X : Math.min(MAX_TEXT_W, Math.max(MIN_TEXT_W, Math.ceil(text.length * CHAR_W) + PAD_X));
   const lines = text ? Math.max(1, Math.ceil((text.length * CHAR_W) / (bubbleW - PAD_X))) : 0;
-  const bubbleH = PAD_Y + lines * LINE_H + (drawing ? DRAWING_W / 2 + (text ? 6 : 0) : 0);
+  const bubbleH = PAD_Y + lines * LINE_H + (drawing ? drawingH + (text ? 6 : 0) : 0);
   return { w: AVATAR + TAIL + bubbleW, h: Math.max(AVATAR, bubbleH), bubbleW };
 };
 

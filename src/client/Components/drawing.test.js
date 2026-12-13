@@ -1,7 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { MAX_POINTS, MAX_STROKES, bytesOf, clampPoint, fromDrawing, hitsStroke, pointCount, simplify, smoothPoint, strokePath, toDrawing, withinLimits } from "./drawing";
+import { MAX_POINTS, MAX_STROKES, bytesOf, shapeOf, clampPoint, fromDrawing, hitsStroke, pointCount, simplify, smoothPoint, strokePath, toDrawing, withinLimits } from "./drawing";
 
 const stroke = (p, c = 1, s = 2) => ({ c, s, p });
+
+describe("shapeOf", () => {
+  it("reads the size from the drawing, old or new", () => {
+    expect(shapeOf({ w: 256, h: 128 }).ratio).toBe(0.5);
+    expect(shapeOf({ w: 256, h: 192 }).ratio).toBe(0.75);
+    expect(shapeOf({}).ratio).toBe(0.75);
+  });
+});
 
 describe("drawing serialization", () => {
   it("is null when there are no strokes", () => {
@@ -9,7 +17,7 @@ describe("drawing serialization", () => {
   });
 
   it("outputs the documented shape", () => {
-    expect(toDrawing([stroke([10, 10, 12, 14])])).toEqual({ w: 256, h: 128, strokes: [{ c: 1, s: 2, p: [10, 10, 12, 14] }] });
+    expect(toDrawing([stroke([10, 10, 12, 14])])).toEqual({ w: 256, h: 192, strokes: [{ c: 1, s: 2, p: [10, 10, 12, 14] }] });
   });
 
   it("copies so edits don't leak back", () => {
@@ -53,7 +61,7 @@ describe("limits", () => {
 
 describe("pointer helpers", () => {
   it("rounds and clamps to the canvas", () => {
-    expect(clampPoint(-5, 300)).toEqual([0, 128]);
+    expect(clampPoint(-5, 300)).toEqual([0, 192]);
     expect(clampPoint(10.6, 20.4)).toEqual([11, 20]);
     expect(clampPoint(999, 4)).toEqual([256, 4]);
   });
