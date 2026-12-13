@@ -1,4 +1,4 @@
-.ch { position: fixed; inset: 0 0 calc(var(--tabbar-h) + var(--safe-b)) 0; display: flex; flex-direction: column; background: var(--bg); }
+.ch { position: fixed; inset: 0 var(--col-x) calc(var(--tabbar-h) + var(--safe-b)) var(--col-x); display: flex; flex-direction: column; background: var(--bg); }
 .ch-mini { bottom: calc(var(--tabbar-h) + var(--mini-h) + var(--safe-b)); }
 .ch .mb-page-head { flex: none; padding-bottom: var(--space-2); }
 .ch-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 0 var(--space-4) var(--space-3); }

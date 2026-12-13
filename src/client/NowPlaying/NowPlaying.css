@@ -1,4 +1,4 @@
-.np { position: fixed; inset: 0; z-index: 22; will-change: transform; overflow: hidden; color: var(--text); background: var(--bg); isolation: isolate; font-family: var(--font); }
+.np { position: fixed; inset: 0 var(--col-x); z-index: 22; will-change: transform; overflow: hidden; color: var(--text); background: var(--bg); isolation: isolate; font-family: var(--font); }
 .np-scroll { position: relative; height: 100%; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; box-sizing: border-box; padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 .np-header > :first-child { justify-self: start; }
 .np-header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 56px; padding-top: var(--space-3); flex: none; }
@@ -14,7 +14,7 @@
 @keyframes np-spin { to { transform: rotate(360deg); } }
 .np-details { display: flex; flex-direction: column; width: 100%; min-width: 0; }
 .np-meta { text-align: center; padding: 4px 0 8px; min-width: 0; }
-.np-song { font-size: clamp(22px, 6.4vw, 30px); font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; }
+.np-song { font-size: clamp(22px, calc(var(--vw) * 6.4), 30px); font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; }
 .np-artist { margin-top: 4px; font-size: 17px; font-weight: 500; color: var(--text-2); }
 .np-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 4px 12px 4px 4px; border-radius: var(--radius-pill); background: var(--fill-2); font-size: 13px; color: var(--text-2); max-width: 100%; }
 .np-chip .ua { flex: none; }
@@ -43,7 +43,7 @@
 .np-loading { flex: 1; display: flex; align-items: center; justify-content: center; }
 .np-loading .np-spin { width: 36px; height: 36px; border-color: var(--track); border-top-color: var(--accent); }
 
-@media (min-width: 900px) {
+@media (min-width: 900px) and (not (pointer: fine)) {
   .np-scroll { padding-left: 48px; padding-right: 48px; }
   .np-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 56px; align-content: center; align-items: center; }
   .np-stage-wrap { padding: 0; }

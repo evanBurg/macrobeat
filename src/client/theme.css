@@ -1,6 +1,8 @@
 /* Design tokens. Macrobeat is dark at all times; --accent follows the current artwork (see Components/accent.js). */
 :root {
   color-scheme: dark;
+  --col-x: 0px;
+  --vw: 1vw;
 
   --bg: #0b0d14;
   --surface-1: #12141d;

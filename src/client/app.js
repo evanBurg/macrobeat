@@ -2,6 +2,7 @@ import { IoAddCircleOutline, IoClose, IoDisc, IoListCircle, IoList, IoMic, IoMus
 import React, { Component } from "react";
 import { createRoot } from "react-dom/client";
 import Speaker from "./Speaker/Speaker";
+import { hasPicture } from "./Library/libraryTools";
 import { SpeakerClient } from "./Speaker/SpeakerClient";
 import "./theme.css";
 import "./Components/ui.css";
@@ -1133,7 +1134,8 @@ class App extends Component {
     };
 
     return (
-      <div onClick={this.setUpNotification}>
+      <div className="mb-app" onClick={this.setUpNotification}>
+        {Queue && Queue.CurrentSong && hasPicture(Queue.CurrentSong.Image) && <div className="mb-app-art" aria-hidden="true" style={{ backgroundImage: `url("${Queue.CurrentSong.Image}")` }} />}
         <AppContext.Provider value={context}>
           {this.state.kicked && <Removed />}
 

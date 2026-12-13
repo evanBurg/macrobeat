@@ -102,7 +102,8 @@ class Bubbles extends Component {
     const chrome = document.querySelector(".mp") || document.querySelector(".tb");
     const top = (header ? header.getBoundingClientRect().bottom : 70) + 4;
     const bottom = (chrome ? chrome.getBoundingClientRect().top : window.innerHeight) - 8;
-    const area = { left: margin, top, w: window.innerWidth - margin * 2, h: bottom - top };
+    const frame = rectOf(document.querySelector(".tb")) || { left: 0, w: window.innerWidth };
+    const area = { left: frame.left + margin, top, w: frame.w - margin * 2, h: bottom - top };
     // The hero holds the play controls, so bubbles keep clear of the whole card
     const obstacles = [rectOf(document.querySelector(".hm-hero"), 8), ...this.state.shown.filter(b => !b.leaving).map(b => b.rect)].filter(Boolean);
     const rect = placeUnit({ size, area, obstacles });
