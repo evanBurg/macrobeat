@@ -3,6 +3,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { PLEX_URL, PLEX_TOKEN, QUERY_LIMIT, USER_AGENT } from "../utilities/config.js";
+import { rankByMatch } from "./song-match.js";
 
 const SEARCH_TIMEOUT_MS = 8000;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -50,24 +51,34 @@ const request = async (route, { timeout, accept = `*/*`, what }) => {
 };
 
 const EXPANDED_ALBUMS = 2;
+const ARTIST_TRACKS = 100;
 
-// Songs matched by name first, then the tracks of the best matching albums, each song once
+// Every song once, in the order found
 export const mergeTracks = (direct, fromAlbums, limit) => {
   const seen = new Set();
   return [...direct, ...fromAlbums.flat()].filter(track => !seen.has(track.id) && seen.add(track.id)).slice(0, limit);
 };
 
-// Plex only matches songs by their own title, so "xcx world" finds the album but none of its songs
+const keysOf = (hubs, type, count) =>
+  (hubs.find(hub => hub.type === type)?.Metadata || [])
+    .map(item => String(item.ratingKey))
+    .filter(key => /^\d+$/.test(key))
+    .slice(0, count);
+
+const artistTracks = async key => {
+  const res = await request(`/library/metadata/${key}/allLeaves?X-Plex-Container-Start=0&X-Plex-Container-Size=${ARTIST_TRACKS}`, { timeout: SEARCH_TIMEOUT_MS, accept: `application/json`, what: `an artist` });
+  return ((await res.json())?.MediaContainer?.Metadata || []).map(toResult).filter(Boolean);
+};
+
+// Plex only matches songs by their own title, so songs from matching artists and albums join in and everything is ranked on title, artist and album
 export const search = async (query, limit = QUERY_LIMIT) => {
   const res = await request(`/hubs/search?query=${encodeURIComponent(query)}&limit=${limit}`, { timeout: SEARCH_TIMEOUT_MS, accept: `application/json`, what: `a search` });
   const hubs = (await res.json())?.MediaContainer?.Hub || [];
   const direct = (hubs.find(hub => hub.type === `track`)?.Metadata || []).map(toResult).filter(Boolean);
-  const albumKeys = (hubs.find(hub => hub.type === `album`)?.Metadata || [])
-    .map(item => String(item.ratingKey))
-    .filter(key => /^\d+$/.test(key))
-    .slice(0, EXPANDED_ALBUMS);
-  const fromAlbums = await Promise.all(albumKeys.map(key => albumById(key).then(album => album?.tracks ?? [], () => [])));
-  return mergeTracks(direct, fromAlbums, limit);
+  const fromArtists = keysOf(hubs, `artist`, 1).map(key => artistTracks(key).catch(() => []));
+  const fromAlbums = keysOf(hubs, `album`, EXPANDED_ALBUMS).map(key => albumById(key).then(album => album?.tracks ?? [], () => []));
+  const found = await Promise.all([...fromAlbums, ...fromArtists]);
+  return rankByMatch(query, mergeTracks(direct, found, Infinity)).slice(0, limit);
 };
 
 export const download = async (partKey, dir, key) => {
