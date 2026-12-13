@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { PLEX_URL, PLEX_TOKEN, QUERY_LIMIT, USER_AGENT } from "../utilities/config.js";
 import { rankByMatch } from "./song-match.js";
+import { pickAlbum } from "./album-match.js";
 
 const SEARCH_TIMEOUT_MS = 8000;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -121,13 +122,16 @@ export const searchAlbums = async (query, limit = 12) => {
   return albums.filter(item => /^\d+$/.test(String(item.ratingKey))).slice(0, limit).map(toAlbumCard);
 };
 
+const order = value => (Number.isInteger(value) ? value : Infinity);
+const byDiscAndTrack = (a, b) => order(a.parentIndex) - order(b.parentIndex) || order(a.index) - order(b.index);
+
 // Every track gets the album's own title so a client grouping by album name keeps them together
 export const toAlbumDetail = (id, container) => {
   const items = container?.Metadata || [];
   const first = items[0] ?? {};
   const title = first.parentTitle || container?.title2 || ``;
   const art = container?.thumb || first.parentThumb;
-  const tracks = items.map(toResult).filter(Boolean).map(track => ({ ...track, album: title }));
+  const tracks = [...items].sort(byDiscAndTrack).map(toResult).filter(Boolean).map(track => ({ ...track, album: title }));
   return {
     id: String(id),
     title,
@@ -149,4 +153,10 @@ export const albumById = async id => {
   }
   const album = toAlbumDetail(id, (await res.json())?.MediaContainer);
   return album.tracks.length ? album : null;
+};
+
+// The full tracklist of a library album, found by its title and artist
+export const albumTracks = async ({ artist, album }) => {
+  const match = pickAlbum(await searchAlbums(album), { artist, album });
+  return match ? ((await albumById(match.id))?.tracks ?? []) : [];
 };

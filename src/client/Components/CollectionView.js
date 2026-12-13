@@ -9,7 +9,8 @@ import SelectionScope from "./SelectionScope";
 import CollectionActions from "./CollectionActions";
 import MoreFromAlbum from "./MoreFromAlbum";
 import BlurCanvas from "./BlurCanvas";
-import { hasRealAlbum } from "./albumMore";
+import Song from "../View Models/Song";
+import { hasRealAlbum, orderByTracklist, prefersPlex } from "./albumMore";
 import { albumLine } from "./songText";
 import { formatDuration, formatLength, plural, totalSeconds } from "../Library/libraryTools";
 import { ScrollLock, overlay } from "./motion";
@@ -25,13 +26,45 @@ const statsLine = (item, type) => {
 const rowSubtitle = (song, type) => (type === "album" ? formatLength(song.Length) : [albumLine(song), formatLength(song.Length)].filter(Boolean).join(" · "));
 
 class CollectionView extends Component {
+  static contextType = AppContext;
+
   constructor(props) {
     super(props);
 
     this.state = {
-      image: null
+      image: null,
+      tracklist: { status: "loading", tracks: [] }
     };
   }
+
+  wantsTracklist = () => {
+    const { open, type, item } = this.props;
+    return open && type === "album" && !!item && !item.remote && hasRealAlbum(item);
+  };
+
+  // The real album's tracklist: it orders the library songs and fills in More from this album
+  loadTracklist = async () => {
+    const { item } = this.props;
+    this.tracklistAbort?.abort();
+    const abort = (this.tracklistAbort = new AbortController());
+    this.setState({ tracklist: { status: "loading", tracks: [] } });
+    const params = new URLSearchParams({ artist: item.Artist, album: item.Name });
+    if (prefersPlex(item.Songs)) params.set("prefer", "plex");
+    try {
+      const response = await fetch(`/api/album-tracks?${params}`, { headers: { "x-macrobeat-user": this.context.userID }, signal: abort.signal });
+      if (!response.ok) throw new Error(`Album ${response.status}`);
+      const raw = await response.json();
+      this.setState({ tracklist: { status: "ready", tracks: raw.map(song => new Song(song, song.source)) } });
+    } catch {
+      if (!abort.signal.aborted) this.setState({ tracklist: { status: "error", tracks: [] } });
+    }
+  };
+
+  startTracklist = () => {
+    if (this.tracklistStarted || !this.wantsTracklist()) return;
+    this.tracklistStarted = true;
+    this.loadTracklist();
+  };
 
   base64encode(file) {
     return new Promise((res, rej) => {
@@ -67,10 +100,16 @@ class CollectionView extends Component {
 
   componentDidMount() {
     this.attachFileInput();
+    this.startTracklist();
   }
 
   componentDidUpdate() {
     this.attachFileInput();
+    this.startTracklist();
+  }
+
+  componentWillUnmount() {
+    this.tracklistAbort?.abort();
   }
 
   render() {
@@ -82,6 +121,8 @@ class CollectionView extends Component {
 
     const image = this.state.image || item.Image;
     const sub = type === "album" ? item.Artist : "";
+    const { tracklist } = this.state;
+    const songs = this.wantsTracklist() && tracklist.status === "ready" ? orderByTracklist(item.Songs, tracklist.tracks) : item.Songs;
 
     return (
       <AppContext.Consumer>
@@ -106,7 +147,7 @@ class CollectionView extends Component {
                     </button>
                   )}
                 </div>
-                <SelectionScope id="collection" songs={item.Songs}>
+                <SelectionScope id="collection" songs={songs}>
                 <div className="cv-hero">
                   <div
                     className={`cv-cover ${type === "artist" ? "cv-round" : ""}`}
@@ -121,18 +162,18 @@ class CollectionView extends Component {
                     <Header className="cv-name">{item.Name}</Header>
                     {sub && <div className="cv-sub">{sub}</div>}
                     <div className="cv-stats">{statsLine(item, type)}</div>
-                    <CollectionActions songs={item.Songs} queue={context.Queue} notify={context.notify} />
+                    <CollectionActions songs={songs} queue={context.Queue} notify={context.notify} />
                   </div>
                 </div>
                 <div className="cv-songs">
-                  {item.Songs.length === 0 && (
+                  {songs.length === 0 && (
                     <div className="cv-empty"><IoMusicalNotes /> No songs left here</div>
                   )}
-                  {item.Songs.map((song, index) => (
+                  {songs.map((song, index) => (
                     <SongRow key={index} song={song} type="song" number={type === "album" ? index + 1 : undefined} subtitle={rowSubtitle(song, type)} />
                   ))}
                 </div>
-                {type === "album" && !item.remote && hasRealAlbum(item) && <MoreFromAlbum album={item} />}
+                {this.wantsTracklist() && <MoreFromAlbum album={item} status={tracklist.status} tracks={tracklist.tracks} onRetry={this.loadTracklist} />}
                 </SelectionScope>
               </div>
               <input

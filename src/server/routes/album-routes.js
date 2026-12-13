@@ -21,10 +21,18 @@ const parseLimit = raw => {
 const field = value => (typeof value === `string` ? value.trim().slice(0, MAX_FIELD) : ``);
 
 // Deezer first (it has the cleanest tracklists), YouTube Music when Deezer has nothing or is down
+// Albums already from Plex look there first so the missing songs come from the same files
 // Only an answer gets cached: if every source failed, the page offers a retry instead of remembering nothing
-const lookup = async wanted => {
+const albumSources = plex => {
+  const catalog = [[`deezer`, deezerservice], [`youtube music`, youtubemusicservice]];
+  if (!plexservice.enabled()) return catalog;
+  const own = [`plex`, plexservice];
+  return plex ? [own, ...catalog] : [...catalog, own];
+};
+
+const lookup = async (wanted, plex) => {
   let failed = 0;
-  const sources = [[`deezer`, deezerservice], [`youtube music`, youtubemusicservice]];
+  const sources = albumSources(plex);
   for (const [name, source] of sources) {
     try {
       const tracks = await source.albumTracks(wanted);
@@ -41,9 +49,10 @@ const lookup = async wanted => {
 router.get(`/album-tracks`, requireMember, async (req, res) => {
   const artist = field(req.query.artist);
   const album = field(req.query.album);
+  const plex = req.query.prefer === `plex`;
   if (!album) return res.status(400).json({ message: `Which album?` });
   try {
-    res.json(await cache.run(`${artist.toLowerCase()}|${album.toLowerCase()}`, () => lookup({ artist, album })));
+    res.json(await cache.run(`${plex ? `plex|` : ``}${artist.toLowerCase()}|${album.toLowerCase()}`, () => lookup({ artist, album }, plex)));
   } catch {
     res.status(502).json({ message: `Couldn't look up that album` });
   }
