@@ -4,6 +4,7 @@ import { Text } from "./WrapperComponents";
 import { Art } from "./SongRow";
 import { artistLine } from "./songText";
 import { ScrollLock, overlay } from "./motion";
+import { BackClose } from "./backStack";
 import "./overlays.css";
 
 const ContextItem = props => {
@@ -31,6 +32,7 @@ const Menu = ({ items, close, selected, type }) => {
   return (
     <motion.div onClick={close} key="container" className="cm-scrim" {...scrim}>
       <ScrollLock />
+      <BackClose onClose={close} />
       <motion.div key="menu" onClick={e => e.stopPropagation()} className="cm-sheet" {...panel}>
         {selected && <Preview item={selected} type={type} />}
         {items.map(item => (

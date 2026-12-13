@@ -3,6 +3,7 @@ import { IoClose } from "react-icons/io5";
 import { motion } from "motion/react";
 import PartyQR from "../Components/PartyQR";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import "./JoinQr.css";
 
 // Shows the join code on a phone so a friend can scan it
@@ -22,6 +23,7 @@ class JoinQr extends Component {
     return (
       <motion.div className="jq" {...overlay().panel} onClick={close}>
         <ScrollLock />
+        <BackClose onClose={close} />
         <button type="button" className="se-close" aria-label="Close join code" onClick={close}>
           <IoClose />
         </button>

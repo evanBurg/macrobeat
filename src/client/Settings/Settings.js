@@ -8,6 +8,7 @@ import ProfileScreen from "./ProfileScreen";
 import { HostBadge } from "../People/HostBadge";
 import StatusEditor from "../Status/StatusEditor";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import { mediaControlsSupported } from "../mediaControls";
 import { InstallRow } from "../Install/InstallRow";
 import "./Settings.css";
@@ -25,6 +26,7 @@ class Settings extends Component {
     return (
       <motion.div {...overlay().panel} className="se">
         <ScrollLock />
+        <BackClose onClose={() => ctx.settingsOpen(false)} />
         <button type="button" className="se-close" aria-label="Close settings" onClick={() => ctx.settingsOpen(false)}>
           <IoClose />
         </button>

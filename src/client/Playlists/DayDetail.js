@@ -1,8 +1,10 @@
 import React, { Component } from "react";
 import { IoCheckmarkCircle, IoChevronBack, IoMusicalNotes, IoPlay, IoSaveOutline, IoShareOutline, IoShuffle } from "react-icons/io5";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import DragSheet from "../Components/DragSheet";
 import { AppContext } from "../AppContext";
 import { ScrollLock, overlay } from "../Components/motion";
+import { BackClose } from "../Components/backStack";
 import SongRow from "../Components/SongRow";
 import SelectionScope from "../Components/SelectionScope";
 import SelectButton from "../Components/SelectButton";
@@ -81,11 +83,14 @@ class DayDetail extends Component {
     const covers = tracks.map(t => t.Image).filter(Boolean).slice(0, 4);
 
     return (
-      <motion.div className="pl-view" {...overlay().panel}>
+      <DragSheet className="pl-view" onDismiss={onClose} {...overlay().panel}>
+{start => (
+<>
         <ScrollLock />
+        <BackClose onClose={onClose} />
         <div className="pl-scroll">
-          <div className="pl-bar">
-            <button type="button" className="cv-btn" aria-label="Back" onClick={onClose}><IoChevronBack /></button>
+          <div className="pl-bar" onPointerDown={start}>
+            <button type="button" className="cv-btn" aria-label="Back" onPointerDown={e => e.stopPropagation()} onClick={onClose}><IoChevronBack /></button>
           </div>
           {status === "error" && (
             <Empty icon={IoMusicalNotes} title="Couldn't load this day" hint="Check your connection and try again">
@@ -125,7 +130,9 @@ class DayDetail extends Component {
         <AnimatePresence>
           {exporting && <ExportSheet key="export" title="Export day" endpoint={`/api/playlists/daily/${day}/export`} tracks={tracks} onClose={() => this.setState({ exporting: false })} />}
         </AnimatePresence>
-      </motion.div>
+</>
+)}
+      </DragSheet>
     );
   }
 }
