@@ -19,6 +19,10 @@ describe(`matchScore`, () => {
     expect(matchScore(`xcx world`, song(`Bounce`, `Charli xcx`, `XCX World`))).toBeGreaterThan(0.8);
   });
 
+  it(`puts the artist's own songs above features`, () => {
+    expect(matchScore(`charli xcx`, song(`Boys`, `Charli xcx`, `Boys`))).toBeGreaterThan(matchScore(`charli xcx`, song(`Fancy (feat. Charli XCX)`, `Iggy Azalea`, `Reclassified`)));
+  });
+
   it(`rewards typed words spread across fields`, () => {
     expect(matchScore(`taxi charli`, song(`Taxi`, `Charli xcx`, `XCX World`))).toBeGreaterThan(matchScore(`taxi charli`, song(`Taxi`, `Other`, `Else`)));
   });

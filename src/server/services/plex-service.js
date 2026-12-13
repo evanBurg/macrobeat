@@ -70,7 +70,7 @@ const artistTracks = async key => {
   return ((await res.json())?.MediaContainer?.Metadata || []).map(toResult).filter(Boolean);
 };
 
-// Plex only matches songs by their own title, so songs from matching artists and albums join in and everything is ranked on title, artist and album
+// Plex only matches songs by their own title, so songs from the matching artist and albums join in, ranked on title, artist and album
 export const search = async (query, limit = QUERY_LIMIT) => {
   const res = await request(`/hubs/search?query=${encodeURIComponent(query)}&limit=${limit}`, { timeout: SEARCH_TIMEOUT_MS, accept: `application/json`, what: `a search` });
   const hubs = (await res.json())?.MediaContainer?.Hub || [];

@@ -1,6 +1,8 @@
 import { diceCoefficient } from "../utilities/util.js";
 
 const WEIGHTS = { title: 1, artist: 0.85, album: 0.8 };
+// Where a song was found still counts a little: Plex's own title matches come first on near ties
+const POSITION_WEIGHT = 0.15;
 
 export const normalize = text =>
   String(text ?? ``)
@@ -14,7 +16,8 @@ const fieldScore = (query, value) => {
   const field = normalize(value);
   if (!field) return 0;
   if (field === query) return 1;
-  if (` ${field} `.includes(` ${query} `)) return 0.9;
+  // A title that only contains the words ("Fancy (feat. Charli XCX)") loses to the artist itself
+  if (` ${field} `.includes(` ${query} `)) return 0.75;
   return diceCoefficient(query, field) * 0.8;
 };
 
@@ -29,9 +32,9 @@ export const matchScore = (query, track) => {
   return best * 0.6 + covered * 0.4;
 };
 
-// Best match first; songs that score the same keep their original order
+// Best match first, nudged by where the platform put each song; equal scores keep their order
 export const rankByMatch = (query, tracks) =>
   tracks
-    .map((track, index) => ({ track, index, score: matchScore(query, track) }))
+    .map((track, index) => ({ track, index, score: matchScore(query, track) + (1 - index / tracks.length) * POSITION_WEIGHT }))
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map(entry => entry.track);
