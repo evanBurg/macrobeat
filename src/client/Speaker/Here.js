@@ -16,7 +16,12 @@ export const Here = ({ users }) => {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = () => setRoom(r => (r.width === el.clientWidth && r.height === el.clientHeight ? r : { width: el.clientWidth, height: el.clientHeight }));
+    const measure = () => {
+      const style = getComputedStyle(el);
+      const width = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const height = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      setRoom(r => (r.width === width && r.height === height ? r : { width, height }));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);

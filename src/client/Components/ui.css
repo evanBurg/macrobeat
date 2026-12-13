@@ -18,7 +18,7 @@
 .mb-label { font-size: var(--fs-xs); color: var(--text-3); }
 
 /* Toasts look like Android's: a dark see-through pill near the bottom. Only the close button takes touches. */
-.mb-toast-at { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--space-2)); display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none; }
+.mb-toast-at { position: fixed; z-index: 60; left: var(--col-x); right: var(--col-x); bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--space-2)); display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none; }
 .mb-toast-mini { bottom: calc(var(--chrome-h) + var(--space-2)); }
 .mb-toast-select { bottom: calc(120px + var(--safe-b)); }
 .mb-toast-screen { bottom: calc(var(--space-4) + var(--safe-b)); }
