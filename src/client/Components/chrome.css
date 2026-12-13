@@ -26,11 +26,6 @@
 .tb-item .tb-icon { position: relative; display: flex; font-size: 22px; letter-spacing: 0; }
 .tb-badge { position: absolute; top: -4px; right: -10px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: var(--radius-s); background: var(--danger); color: #fff; font-size: 10px; font-weight: 800; font-style: normal; line-height: 16px; text-align: center; letter-spacing: 0; }
 
-/* Desktops get a phone-shaped column with the current artwork blurred in the margins */
-.mb-app-art { display: none; }
-@media (min-width: 760px) and (pointer: fine) {
-  body:has(.mb-app) { background: transparent; --col-w: clamp(420px, 56dvh, 560px); --col-x: max(0px, calc((100% - var(--col-w)) / 2)); --vw: calc(var(--col-w) / 100); }
-  html:has(.mb-app) { scrollbar-width: none; }
-  .mb-app { position: relative; max-width: var(--col-w); min-height: 100dvh; margin: 0 auto; background: var(--bg); box-shadow: 0 0 80px rgba(0, 0, 0, 0.6); }
-  .mb-app-art { display: block; position: fixed; z-index: -1; inset: -10%; background: center / cover no-repeat; filter: blur(48px) saturate(1.3) brightness(0.45); }
-}
+/* Wide screens keep the app to a centred 1000px column */
+body:has(.mb-app) { --col-w: 1000px; --col-x: max(0px, calc((100% - var(--col-w)) / 2)); --vw: min(1vw, 10px); }
+.mb-app { max-width: var(--col-w); margin: 0 auto; }

@@ -43,11 +43,11 @@
 .np-loading { flex: 1; display: flex; align-items: center; justify-content: center; }
 .np-loading .np-spin { width: 36px; height: 36px; border-color: var(--track); border-top-color: var(--accent); }
 
-@media (min-width: 900px) and (not (pointer: fine)) {
+@media (min-width: 900px) {
   .np-scroll { padding-left: 48px; padding-right: 48px; }
   .np-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 56px; align-content: center; align-items: center; }
   .np-stage-wrap { padding: 0; }
-  .np .st-stage { --art: min(40vw, 60dvh, 460px); }
+  .np .st-stage { --art: min(calc(var(--vw) * 40), 60dvh, 460px); }
   .np-details { max-width: 480px; }
   .np-meta { text-align: left; }
   .np-song { font-size: 34px; }

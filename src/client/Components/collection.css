@@ -19,7 +19,7 @@
 .cv-songs .sw + .sw { margin-top: 2px; }
 .cv-empty { display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-6); color: var(--text-3); }
 
-@media (min-width: 720px) and (not (pointer: fine)) {
+@media (min-width: 720px) {
   .cv-scroll { padding-left: var(--space-6); padding-right: var(--space-6); }
   .cv-hero { flex-direction: row; align-items: flex-end; gap: var(--space-6); padding: var(--space-4) 0 var(--space-6); text-align: left; }
   .cv-cover { width: 260px; }

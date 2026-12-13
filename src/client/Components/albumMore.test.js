@@ -43,6 +43,18 @@ describe("orderByTracklist", () => {
     expect(orderByTracklist(songs, tracks).map(t => t.Name)).toEqual(["A", "B", "Z", "Y"]);
   });
 
+  it("keeps a second disc's demos apart from the originals", () => {
+    const tracks = [song("Bounce"), song("No Angel"), song("No Angel (SOPHIE Demo)"), song("Bounce (Solo Edit)")];
+    const songs = [song("Bounce (Solo Edit)"), song("No Angel (SOPHIE Demo)"), song("No Angel"), song("Bounce")];
+    expect(orderByTracklist(songs, tracks).map(t => t.Name)).toEqual(["Bounce", "No Angel", "No Angel (SOPHIE Demo)", "Bounce (Solo Edit)"]);
+  });
+
+  it("matches Plex songs by id even when titles differ", () => {
+    const tracks = [{ ID: "1", Type: "plex", Name: "Up N_ Down" }, { ID: "2", Type: "plex", Name: "Naked" }];
+    const songs = [{ ID: "2", Type: "plex", Name: "Naked" }, { ID: "1", Type: "plex", Name: "Up N' Down" }];
+    expect(orderByTracklist(songs, tracks).map(t => t.ID)).toEqual(["1", "2"]);
+  });
+
   it("leaves songs alone without a tracklist", () => {
     const songs = [song("B"), song("A")];
     expect(orderByTracklist(songs, [])).toBe(songs);
