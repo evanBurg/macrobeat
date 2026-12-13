@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hasRealAlbum, missingTracks, titleKey } from "./albumMore";
+import { hasRealAlbum, missingTracks, orderByTracklist, prefersPlex, titleKey } from "./albumMore";
 
 const song = Name => ({ Name });
 
@@ -27,5 +27,31 @@ describe("hasRealAlbum", () => {
     expect(hasRealAlbum({ Name: "Album", Artist: "Band" })).toBe(true);
     expect(hasRealAlbum({ Name: "Unknown", Artist: "Band" })).toBe(false);
     expect(hasRealAlbum({ Name: "Album", Artist: "Unknown" })).toBe(false);
+  });
+});
+
+describe("orderByTracklist", () => {
+  it("sorts library songs into album order", () => {
+    const tracks = [song("Intro"), song("Midnight City"), song("Reunion")];
+    const songs = [song("Reunion"), song("intro"), song("Midnight City - Remastered")];
+    expect(orderByTracklist(songs, tracks).map(t => t.Name)).toEqual(["intro", "Midnight City - Remastered", "Reunion"]);
+  });
+
+  it("keeps unknown songs at the end in their old order", () => {
+    const tracks = [song("A"), song("B")];
+    const songs = [song("Z"), song("B"), song("Y"), song("A")];
+    expect(orderByTracklist(songs, tracks).map(t => t.Name)).toEqual(["A", "B", "Z", "Y"]);
+  });
+
+  it("leaves songs alone without a tracklist", () => {
+    const songs = [song("B"), song("A")];
+    expect(orderByTracklist(songs, [])).toBe(songs);
+  });
+});
+
+describe("prefersPlex", () => {
+  it("is true when any song came from Plex", () => {
+    expect(prefersPlex([{ Type: "youtube" }, { Type: "plex" }])).toBe(true);
+    expect(prefersPlex([{ Type: "deezer" }])).toBe(false);
   });
 });

@@ -98,6 +98,13 @@ describe(`album shapes`, () => {
     expect(album.tracks.map(t => [t.title, t.album])).toEqual([[`One`, `The Album`], [`Two`, `The Album`]]);
   });
 
+  it(`sorts tracks by disc and track number`, () => {
+    const album = toAlbumDetail(`42`, {
+      Metadata: [track({ title: `Disc 2 one`, parentIndex: 2, index: 1 }), track({ title: `Two`, parentIndex: 1, index: 2 }), track({ title: `One`, parentIndex: 1, index: 1 })]
+    });
+    expect(album.tracks.map(t => t.title)).toEqual([`One`, `Two`, `Disc 2 one`]);
+  });
+
   it(`falls back to the container title`, () => {
     const album = toAlbumDetail(`42`, { title2: `Fallback`, title1: `Someone`, Metadata: [] });
     expect(album).toMatchObject({ title: `Fallback`, artist: `Someone`, image: null, tracks: [] });

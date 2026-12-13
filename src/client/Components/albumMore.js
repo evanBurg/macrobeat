@@ -22,3 +22,20 @@ export const missingTracks = (tracks, librarySongs) => {
 };
 
 export const hasRealAlbum = album => !!album.Name && album.Name.toLowerCase() !== "unknown" && !!album.Artist && album.Artist.toLowerCase() !== "unknown";
+
+// Library songs in the real album's track order; songs the tracklist doesn't know keep their place at the end
+export const orderByTracklist = (songs, tracks) => {
+  const position = new Map();
+  tracks.forEach((track, index) => {
+    const key = titleKey(track.Name);
+    if (key && !position.has(key)) position.set(key, index);
+  });
+  if (position.size === 0) return songs;
+  const at = song => position.get(titleKey(song.Name)) ?? Infinity;
+  return songs
+    .map((song, index) => ({ song, index }))
+    .sort((a, b) => at(a.song) - at(b.song) || a.index - b.index)
+    .map(entry => entry.song);
+};
+
+export const prefersPlex = songs => songs.some(song => song.Type === "plex");
