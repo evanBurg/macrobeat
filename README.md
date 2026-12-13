@@ -77,12 +77,25 @@ Set these in `.env` (see [.env.example](.env.example)).
 | `DATA_DIR` | `./data` | Where the database, cache, host secret and yt-dlp live |
 | `DB_FILE` | `<DATA_DIR>/macrobeat.db` | SQLite file override (`:memory:` in tests) |
 | `DIST_DIR` | `./dist` | Built client to serve; lets a test server use its own build without touching `dist/` |
+| `HTTPS_DOMAIN` | empty | A domain you own that points at this machine, for real HTTPS (see below) |
+| `HTTPS_PORT` | `443` | Port for HTTPS when `HTTPS_DOMAIN` is set |
 
 ## Nicer address and installing the app
 
 The server also answers to `http://macrobeat.local:5000` (change the name with `MDNS_HOST`) and logs it at startup. It works on iPhones, Macs and Windows; Android's support for `.local` names is hit and miss, which is why the join QR code stays on the IP address. Set `PORT=80` (may need admin rights or `setcap`) and the address drops the port: `http://macrobeat.local`. The join link, QR code and TV app discovery all follow the port.
 
-Phones only offer to install a web app from a secure address, and plain `http://` on the LAN isn't one. On Android, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it, add the server address (for example `http://192.168.1.20:5000`), and relaunch Chrome. Macrobeat then shows an Install card on Home and an Install app row in Settings. Where the browser won't offer it (iPhone, no flag), Settings shows a short how-to for Add to Home Screen instead.
+Phones only offer to install a web app from a secure address, and plain `http://` on the LAN isn't one. On Android, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it, add the server address (for example `http://192.168.1.20:5000`), and relaunch Chrome. Macrobeat then shows an Install card on Home and an Install app row in Settings. Where the browser won't offer it (iPhone, no flag), Settings shows a short how-to for Add to Home Screen instead. Installed this way, Android still opens it in a Chrome tab rather than its own window; real HTTPS fixes that.
+
+### Real HTTPS on your home network
+
+If you own a domain, Macrobeat can serve a proper Let's Encrypt certificate on it while staying LAN only:
+
+1. In your DNS, add an A record like `party.example.com` pointing at this machine's LAN IP (on Cloudflare, set it to DNS only, not proxied). Outside your network that address leads nowhere. A DHCP reservation in your router keeps the IP from changing.
+2. Set `HTTPS_DOMAIN=party.example.com` in `.env`.
+3. Run `pnpm cert`. It prints a TXT record; add it in your DNS, press Enter, and the certificate is saved in `data/tls`. Delete the TXT record afterwards.
+4. Restart the server. It serves `https://party.example.com` on port 443 next to the usual `http://` address, and only answers home network addresses. Allow port 443 in your firewall for private networks.
+
+Certificates last about 90 days. Run `pnpm cert` again before then; the server logs a reminder in the last two weeks and picks up the new certificate without a restart. The join QR code stays on plain `http://` so guests never see a certificate warning.
 
 ## Host link
 

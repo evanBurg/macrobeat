@@ -39,7 +39,8 @@ import {
   createHostClaim,
   createQueueStore,
   advertiseMdns,
-  friendlyUrl
+  friendlyUrl,
+  startHttps
 } from "./src/server/services/index.js";
 import pkg from "./package.json" with { type: "json" };
 import { util, config, avatarPresets } from "./src/server/utilities/index.js";
@@ -800,8 +801,10 @@ server.listen(port, () => {
   util.log(`listening on port ${port}`);
   util.log(`host link (keep private): ${hostSecret.claimUrl()}`);
   const stopMdns = advertiseMdns({ port, version: pkg.version });
+  const stopHttps = startHttps({ app, io });
   const shutdown = () => {
     stopMdns();
+    stopHttps();
     queueStore.flush();
     setTimeout(() => process.exit(0), 300).unref();
   };
