@@ -15,7 +15,7 @@ import { linkKind } from "./linkKind";
 import SkeletonRows from "../Components/SkeletonRows";
 import { createResultCache } from "./resultCache";
 import { sortResults, sortsFor } from "./sortResults";
-import { PLATFORMS, pickPlatform, loadPlatform, savePlatform, loadRecents, addRecent, clearRecents } from "./searchPrefs";
+import { platformsFor, pickPlatform, loadPlatform, savePlatform, loadRecents, addRecent, clearRecents } from "./searchPrefs";
 import "./Search.css";
 
 const RESULT_LIMIT = 30;
@@ -83,12 +83,14 @@ class Search extends Component {
       sort: "relevance",
       recents: loadRecents(localStorage),
       customOpen: false,
-      similarOf: null
+      similarOf: null,
+      plex: false
     };
   }
 
   componentDidMount() {
     this.takeSimilar();
+    this.loadParty();
   }
 
   componentDidUpdate() {
@@ -132,11 +134,24 @@ class Search extends Component {
   };
 
   componentWillUnmount() {
+    this.unmounted = true;
     this.controller?.abort();
     clearTimeout(this.timer);
   }
 
-  platformFor = () => pickPlatform(this.state.platform, PLATFORMS);
+  loadParty = async () => {
+    try {
+      const response = await fetch("/api/party");
+      const party = await response.json();
+      if (!this.unmounted) this.setState({ plex: !!party.plex });
+    } catch {
+      // No party info just means no Plex chip
+    }
+  };
+
+  platforms = () => platformsFor({ plex: this.state.plex });
+
+  platformFor = () => pickPlatform(this.state.platform, this.platforms());
 
   toEntries = raw => raw.map(song => ({ song: new Song(song, song.source), rank: song.rank || 0 }));
 
@@ -303,7 +318,7 @@ class Search extends Component {
       <AppContext.Consumer>
         {context => {
           const platform = this.platformFor();
-          const label = PLATFORMS.find(p => p.value === platform).label;
+          const label = this.platforms().find(p => p.value === platform).label;
 
           return (
             <Page heading="Search">
@@ -321,7 +336,7 @@ class Search extends Component {
                   />
                 </div>
                 <div className="sx-seg" role="radiogroup" aria-label="Search on">
-                  {PLATFORMS.map(p => (
+                  {this.platforms().map(p => (
                     <button
                       type="button"
                       key={p.value}

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { util } from "../utilities/index.js";
-import { deezerservice, youtubeservice, youtubemusicservice, soundcloudservice } from "../services/index.js";
+import { deezerservice, youtubeservice, youtubemusicservice, soundcloudservice, plexservice } from "../services/index.js";
 import { createSearchCache, parseLimit } from "../services/search-cache.js";
 
 const router = Router();
@@ -38,6 +38,7 @@ router.get(`/:searchQuery`, async (req, res) => {
     soundcloud: remembered(`soundcloud`, soundcloudservice.search),
     deezer: () => deezerservice.search(searchQuery, limit)
   };
+  if (plexservice.enabled()) providers.plex = remembered(`plex`, plexservice.search);
   const enabled = selectedServices.filter(name => providers[name]);
 
   // One failing provider shouldn't take the whole search down.

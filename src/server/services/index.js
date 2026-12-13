@@ -3,6 +3,7 @@ import * as itunesservice from "./itunes-service.js";
 import * as youtubemusicservice from "./youtube-music-service.js";
 import * as youtubeservice from "./youtube-service.js";
 import * as soundcloudservice from "./soundcloud-service.js";
+import * as plexservice from "./plex-service.js";
 import { resolveToYouTube, rematchToYouTube } from "./track-matcher.js";
 import { lookupTrackFields } from "./metadata-lookup.js";
 import { enrichSong } from "./library-enrichment.js";
@@ -10,7 +11,7 @@ import { QueueEngine } from "./queue-engine.js";
 import { Playback } from "./playback.js";
 import { HistoryRecorder } from "./play-history.js";
 import { AudioCache } from "./audio-cache.js";
-import { ensureYtdlp, updateYtdlpInBackground, fetchInfo, fetchPlaylist } from "./ytdlp.js";
+import { ensureYtdlp, updateYtdlpInBackground, downloadAudio, fetchInfo, fetchPlaylist } from "./ytdlp.js";
 
 export {
   youtubeservice,
@@ -18,6 +19,7 @@ export {
   itunesservice,
   youtubemusicservice,
   soundcloudservice,
+  plexservice,
   resolveToYouTube,
   rematchToYouTube,
   lookupTrackFields,
@@ -28,6 +30,7 @@ export {
   AudioCache,
   ensureYtdlp,
   updateYtdlpInBackground,
+  downloadAudio,
   fetchInfo,
   fetchPlaylist
 };

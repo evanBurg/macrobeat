@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { Server as SocketServer } from "socket.io";
-import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes, similarroutes, albumroutes } from "./src/server/routes/index.js";
+import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes, similarroutes, albumroutes, plexroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
 import {
   resolveToYouTube,
@@ -15,6 +15,8 @@ import {
   Playback,
   HistoryRecorder,
   AudioCache,
+  downloadAudio,
+  plexservice,
   ensureYtdlp,
   updateYtdlpInBackground,
   fetchInfo,
@@ -52,9 +54,13 @@ const port = config.PORT;
 
 const engine = new QueueEngine();
 const loudness = new Loudness({ enabled: () => settings.get(`normalizeVolume`) });
-const cache = new AudioCache({ onCached: (key, file) => loudness.schedule(key, file) });
+const cache = new AudioCache({
+  download: (url, dir, key) => (url.startsWith(`plex:`) ? plexservice.download(url.slice(5), dir, key) : downloadAudio(url, dir, key)),
+  onCached: (key, file) => loudness.schedule(key, file)
+});
 cache.registerResolver(`spotify`, resolveToYouTube, rematchToYouTube);
 cache.registerResolver(`deezer`, resolveToYouTube, rematchToYouTube);
+cache.registerResolver(`plex`, track => (plexservice.isPartKey(track.ID) ? `plex:${track.ID}` : null));
 const history = new HistoryRecorder({ onChange: () => emitHistoryChanged(), onLibraryChange: () => emitLibraryChanged() });
 const Player = new Playback({ engine, cache, history, loudness });
 const queueStore = createQueueStore({ engine, player: Player });
@@ -79,6 +85,7 @@ app.use(`/api`, chatroutes);
 app.use(`/api`, playlistroutes);
 app.use(`/api`, similarroutes);
 app.use(`/api`, albumroutes);
+app.use(`/api`, plexroutes);
 app.use(`/api`, settingsroutes({ capabilities: () => ({ loudness: loudness.available() }) }));
 app.use(`/api`, lyricsroutes({ findTrack: queueId => engine.items.find(it => it.queueId === queueId)?.track }));
 app.use(`/media`, mediaroutes(cache));

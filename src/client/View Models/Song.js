@@ -76,6 +76,7 @@ class Song {
         break;
       case "spotify":
       case "deezer":
+      case "plex":
         song = CatalogAdapter(SongJSON, Source);
         break;
       case "bandcamp":

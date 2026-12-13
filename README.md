@@ -79,6 +79,12 @@ Set these in `.env` (see [.env.example](.env.example)).
 | `DIST_DIR` | `./dist` | Built client to serve; lets a test server use its own build without touching `dist/` |
 | `HTTPS_DOMAIN` | empty | A domain you own that points at this machine, for real HTTPS (see below) |
 | `HTTPS_PORT` | `443` | Port for HTTPS when `HTTPS_DOMAIN` is set |
+| `PLEX_URL` | empty | Address of your Plex Media Server, for example `http://127.0.0.1:32400` |
+| `PLEX_TOKEN` | empty | Plex token; with `PLEX_URL` it turns on Plex search (see below) |
+
+## Plex
+
+Set `PLEX_URL` and `PLEX_TOKEN` and Plex shows up as a place to search, so people can queue songs from your own music library. Plex songs play the original file (no YouTube matching). MP3, AAC and FLAC play everywhere; Apple Lossless (ALAC) files usually won't play in Chrome. In Plex Web, open any item, choose Get Info, View XML, and copy the `X-Plex-Token` from that URL. The token stays on the server: phones only ever see the song info and artwork Macrobeat passes along.
 
 ## Nicer address and installing the app
 

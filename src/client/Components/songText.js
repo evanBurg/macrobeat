@@ -4,6 +4,7 @@ const SOURCES = {
   bandcamp: "Bandcamp",
   spotify: "Spotify",
   deezer: "Deezer",
+  plex: "Plex",
   url: "Link"
 };
 

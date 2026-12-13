@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { config, util } from "../utilities/index.js";
+import * as plexservice from "./plex-service.js";
 import { pickLanAddress, buildJoinUrl } from "./lan-address.js";
 
 const CHECK_MS = 60 * 1000;
@@ -12,7 +13,8 @@ export const createParty = ({
   publicUrl = config.PUBLIC_URL,
   port = config.PUBLIC_PORT,
   name = config.PARTY_NAME,
-  friendlyUrl = null
+  friendlyUrl = null,
+  plex = plexservice.enabled()
 } = {}) => {
   let cached = null;
   let cachedFor = null;
@@ -22,7 +24,7 @@ export const createParty = ({
   const info = async () => {
     const url = joinUrl();
     if (cachedFor !== url) {
-      cached = { joinUrl: url, qrSvg: await qrSvg(url), hostPin: null, name, friendlyUrl };
+      cached = { joinUrl: url, qrSvg: await qrSvg(url), hostPin: null, name, friendlyUrl, plex };
       cachedFor = url;
     }
     return cached;

@@ -23,3 +23,5 @@ export const AUTO_SPEAKER_TV = process.env.AUTO_SPEAKER_TV?.trim().toLowerCase()
 export const HTTPS_DOMAIN = process.env.HTTPS_DOMAIN?.trim().toLowerCase() || ``;
 export const HTTPS_PORT = parseInt(process.env.HTTPS_PORT, 10) || 443;
 export const TLS_DIR = path.join(DATA_DIR, `tls`);
+export const PLEX_URL = (process.env.PLEX_URL?.trim() || ``).replace(/\/+$/, ``);
+export const PLEX_TOKEN = process.env.PLEX_TOKEN?.trim() || ``;

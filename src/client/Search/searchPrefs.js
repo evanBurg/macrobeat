@@ -2,8 +2,12 @@ export const PLATFORMS = [
   { label: "YT Music", value: "ytmusic", icon: "fas fa-compact-disc" },
   { label: "Deezer", value: "deezer", icon: "fas fa-music" },
   { label: "YouTube", value: "youtube", icon: "fab fa-youtube" },
-  { label: "SoundCloud", value: "soundcloud", icon: "fab fa-soundcloud" }
+  { label: "SoundCloud", value: "soundcloud", icon: "fab fa-soundcloud" },
+  { label: "Plex", value: "plex", icon: "fas fa-server" }
 ];
+
+// Plex only shows up when the server has one set up
+export const platformsFor = ({ plex }) => PLATFORMS.filter(p => p.value !== "plex" || plex);
 
 const PLATFORM_KEY = "macrobeat.searchPlatform";
 const RECENT_KEY = "macrobeat.recentSearches";
