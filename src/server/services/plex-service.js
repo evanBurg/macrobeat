@@ -49,11 +49,25 @@ const request = async (route, { timeout, accept = `*/*`, what }) => {
   return res;
 };
 
+const EXPANDED_ALBUMS = 2;
+
+// Songs matched by name first, then the tracks of the best matching albums, each song once
+export const mergeTracks = (direct, fromAlbums, limit) => {
+  const seen = new Set();
+  return [...direct, ...fromAlbums.flat()].filter(track => !seen.has(track.id) && seen.add(track.id)).slice(0, limit);
+};
+
+// Plex only matches songs by their own title, so "xcx world" finds the album but none of its songs
 export const search = async (query, limit = QUERY_LIMIT) => {
   const res = await request(`/hubs/search?query=${encodeURIComponent(query)}&limit=${limit}`, { timeout: SEARCH_TIMEOUT_MS, accept: `application/json`, what: `a search` });
   const hubs = (await res.json())?.MediaContainer?.Hub || [];
-  const tracks = hubs.find(hub => hub.type === `track`)?.Metadata || [];
-  return tracks.map(toResult).filter(Boolean);
+  const direct = (hubs.find(hub => hub.type === `track`)?.Metadata || []).map(toResult).filter(Boolean);
+  const albumKeys = (hubs.find(hub => hub.type === `album`)?.Metadata || [])
+    .map(item => String(item.ratingKey))
+    .filter(key => /^\d+$/.test(key))
+    .slice(0, EXPANDED_ALBUMS);
+  const fromAlbums = await Promise.all(albumKeys.map(key => albumById(key).then(album => album?.tracks ?? [], () => [])));
+  return mergeTracks(direct, fromAlbums, limit);
 };
 
 export const download = async (partKey, dir, key) => {

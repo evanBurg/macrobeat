@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toResult, isArtPath, isPartKey, toAlbumCard, toAlbumDetail } from "./plex-service.js";
+import { toResult, isArtPath, isPartKey, toAlbumCard, toAlbumDetail, mergeTracks } from "./plex-service.js";
 
 const track = (extra = {}) => ({
   title: `Song`,
@@ -101,5 +101,21 @@ describe(`album shapes`, () => {
   it(`falls back to the container title`, () => {
     const album = toAlbumDetail(`42`, { title2: `Fallback`, title1: `Someone`, Metadata: [] });
     expect(album).toMatchObject({ title: `Fallback`, artist: `Someone`, image: null, tracks: [] });
+  });
+});
+
+describe(`mergeTracks`, () => {
+  const t = id => ({ id, title: id });
+
+  it(`keeps name matches first, then album tracks, each song once`, () => {
+    expect(mergeTracks([t(`a`), t(`b`)], [[t(`b`), t(`c`)], [t(`d`)]], 10).map(x => x.id)).toEqual([`a`, `b`, `c`, `d`]);
+  });
+
+  it(`stops at the limit`, () => {
+    expect(mergeTracks([t(`a`)], [[t(`b`), t(`c`)]], 2).map(x => x.id)).toEqual([`a`, `b`]);
+  });
+
+  it(`works with no albums`, () => {
+    expect(mergeTracks([t(`a`)], [], 5).map(x => x.id)).toEqual([`a`]);
   });
 });
