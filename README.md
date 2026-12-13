@@ -71,11 +71,18 @@ Set these in `.env` (see [.env.example](.env.example)).
 | `PUBLIC_PORT` | `PORT` | Port guests reach the app on (5173 in dev) |
 | `PARTY_NAME` | `Macrobeat` | Party name shown in the app and advertised over mDNS |
 | `HOST_SECRET` | generated | Secret for the host link; empty generates one into `data/host-secret.txt` |
-| `MDNS` | `on` | `off` stops advertising `_macrobeat._tcp` for the Android TV app |
+| `MDNS` | `on` | `off` stops all mDNS: the `_macrobeat._tcp` advert for the Android TV app and the friendly name |
+| `MDNS_HOST` | `macrobeat` | Friendly name the network resolves to this machine (`macrobeat.local`); `.local` is added for you |
 | `AUTO_SPEAKER_TV` | `on` | A TV takes over from a browser speaker; `off` is first come, first served |
 | `DATA_DIR` | `./data` | Where the database, cache, host secret and yt-dlp live |
 | `DB_FILE` | `<DATA_DIR>/macrobeat.db` | SQLite file override (`:memory:` in tests) |
 | `DIST_DIR` | `./dist` | Built client to serve; lets a test server use its own build without touching `dist/` |
+
+## Nicer address and installing the app
+
+The server also answers to `http://macrobeat.local:5000` (change the name with `MDNS_HOST`) and logs it at startup. It works on iPhones, Macs and Windows; Android's support for `.local` names is hit and miss, which is why the join QR code stays on the IP address. Set `PORT=80` (may need admin rights or `setcap`) and the address drops the port: `http://macrobeat.local`. The join link, QR code and TV app discovery all follow the port.
+
+Phones only offer to install a web app from a secure address, and plain `http://` on the LAN isn't one. On Android, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it, add the server address (for example `http://192.168.1.20:5000`), and relaunch Chrome. Macrobeat then shows an Install card on Home and an Install app row in Settings. Where the browser won't offer it (iPhone, no flag), Settings shows a short how-to for Add to Home Screen instead.
 
 ## Host link
 

@@ -34,5 +34,6 @@ describe(`buildJoinUrl`, () => {
   it(`builds from the address and port`, () => {
     expect(buildJoinUrl({ address: `192.168.1.9`, port: 5173 })).toBe(`http://192.168.1.9:5173/`);
     expect(buildJoinUrl({ address: null, port: 5000 })).toBe(`http://localhost:5000/`);
+    expect(buildJoinUrl({ address: `192.168.1.9`, port: 80 })).toBe(`http://192.168.1.9/`);
   });
 });

@@ -11,7 +11,8 @@ export const createParty = ({
   getAddress = () => pickLanAddress(),
   publicUrl = config.PUBLIC_URL,
   port = config.PUBLIC_PORT,
-  name = config.PARTY_NAME
+  name = config.PARTY_NAME,
+  friendlyUrl = null
 } = {}) => {
   let cached = null;
   let cachedFor = null;
@@ -21,7 +22,7 @@ export const createParty = ({
   const info = async () => {
     const url = joinUrl();
     if (cachedFor !== url) {
-      cached = { joinUrl: url, qrSvg: await qrSvg(url), hostPin: null, name };
+      cached = { joinUrl: url, qrSvg: await qrSvg(url), hostPin: null, name, friendlyUrl };
       cachedFor = url;
     }
     return cached;

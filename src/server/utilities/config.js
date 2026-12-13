@@ -18,4 +18,5 @@ export const PUBLIC_URL = process.env.PUBLIC_URL?.trim() || ``;
 export const PUBLIC_PORT = parseInt(process.env.PUBLIC_PORT, 10) || PORT;
 export const PARTY_NAME = process.env.PARTY_NAME?.trim() || `Macrobeat`;
 export const MDNS_ENABLED = process.env.MDNS?.trim().toLowerCase() !== `off`;
+export const MDNS_HOST = process.env.MDNS_HOST?.trim() || `macrobeat`;
 export const AUTO_SPEAKER_TV = process.env.AUTO_SPEAKER_TV?.trim().toLowerCase() !== `off`;

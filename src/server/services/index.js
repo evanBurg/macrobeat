@@ -52,4 +52,4 @@ export { Loudness } from "./loudness.js";
 export { createParty } from "./party.js";
 export { createHostSecret } from "./host-secret.js";
 export { createHostClaim } from "./host-claim.js";
-export { advertise as advertiseMdns } from "./mdns.js";
+export { advertise as advertiseMdns, friendlyUrl } from "./mdns.js";

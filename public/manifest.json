@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "short_name": "Macrobeat",
   "name": "Macrobeat",
   "icons": [
@@ -6,7 +7,9 @@
     { "src": "./img/logo/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "./img/logo/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "description": "A party jukebox: everyone adds songs from their phone.",
   "start_url": "./",
+  "scope": "/",
   "display": "standalone",
   "theme_color": "#0b0d14",
   "background_color": "#0b0d14"

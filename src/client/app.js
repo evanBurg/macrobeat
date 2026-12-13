@@ -46,6 +46,7 @@ import AddToPlaylist from "./Playlists/AddToPlaylist";
 import keepFocusVisible from "./Components/keepFocusVisible";
 import { byUser, withoutExpired } from "./Status/statusTools";
 import { DEFAULT_SETTINGS } from "./Party/partyTools";
+import "./Install/install";
 import { loadMediaControls, mediaControlsSupported, saveMediaControls } from "./mediaControls";
 
 const CHAT_TAB = 3;
