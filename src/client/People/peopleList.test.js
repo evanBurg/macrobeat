@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { sortPeople, lastSeenText, groupPeople } from "./peopleList";
+import { formatTime } from "../Components/time";
 
 describe("sortPeople", () => {
   it("puts online people first, then the most recently seen", () => {
@@ -26,8 +27,10 @@ describe("lastSeenText", () => {
   });
 
   it("switches to local clock times after an hour", () => {
-    expect(lastSeenText(ago(3600), now)).toMatch(/^Last seen Today 9:00\sPM$/);
-    expect(lastSeenText(new Date(2026, 11, 8, 23, 5).getTime() / 1000, now)).toMatch(/^Last seen Yesterday 11:05\sPM$/);
+    // Times follow the machine's locale ("9:00 PM" or "9:00 p.m."), so compare with the same formatter
+    expect(lastSeenText(ago(3600), now)).toBe(`Last seen Today ${formatTime(now - 3600 * 1000)}`);
+    const lateYesterday = new Date(2026, 11, 8, 23, 5).getTime();
+    expect(lastSeenText(lateYesterday / 1000, now)).toBe(`Last seen Yesterday ${formatTime(lateYesterday)}`);
   });
 
   it("handles a missing timestamp", () => {
