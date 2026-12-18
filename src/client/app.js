@@ -1416,6 +1416,9 @@ class App extends Component {
   }
 }
 
+// Menus and drawers close with history.back(), and the browser would restore whatever scroll that old entry had
+if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+
 const { pathname, search } = window.location;
 const speakerFlag = new URLSearchParams(search).get("speaker") === "1";
 const liteFlag = new URLSearchParams(search).get("lite") === "1";

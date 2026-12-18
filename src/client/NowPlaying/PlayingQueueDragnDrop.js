@@ -6,7 +6,6 @@ import { motion } from "motion/react";
 import { UserAvatar } from "../Components/avatar";
 import { artistLine } from "../Components/songText";
 import { canEditSong } from "../Components/permissions";
-import SpeakerPicker from "./SpeakerPicker";
 import { AutoPick, isAutoPick } from "../Components/AutoPick";
 import DragSheet from "../Components/DragSheet";
 import { ScrollLock, overlay } from "../Components/motion";
@@ -180,7 +179,8 @@ function App(props) {
 
   const sheet = start => (
           <>
-        <AppContext.Consumer>
+        {/* The desktop panel keeps just the list; the queue tools live in the drawer */}
+        {!props.inline && <><AppContext.Consumer>
           {ctx => (
             <div className="pq-header" onPointerDown={start}>
               {!props.inline && <div className="pq-grabber" />}
@@ -274,10 +274,9 @@ function App(props) {
                 </div>
               )}
               {ctx.settings.fairQueue && fairOpen && <div className="pq-fair-note" role="status">Songs from different people take turns.</div>}
-              {ctx.isHost && ctx.speakers.length > 1 && <SpeakerPicker speakers={ctx.speakers} socket={ctx.socket} />}
             </>
           )}
-        </AppContext.Consumer>
+        </AppContext.Consumer></>}
         <div className="pq-list" ref={listRef}>
           <SelectionScope id="queue" songs={props.queue.Array}>
           <DragDropContext sensors={SENSORS} onDragStart={() => (still.current = true)} onDragEnd={onDragEnd}>
