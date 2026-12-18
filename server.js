@@ -349,8 +349,15 @@ io.on(`connection`, socket => {
   emitAll(socket);
 
   // The client sends its id with every (re)connect, so it is known before any other event
+  // A device still on a profile that was merged away switches to the merged one and reloads
+  const movedTo = id => {
+    const to = typeof id === `string` ? User.aliasOf(id) : null;
+    if (to) socket.emit(`link:done`, { id: to });
+    return !!to;
+  };
+
   const handshakeId = socket.handshake.auth?.id;
-  if (typeof handshakeId === `string` && handshakeId) {
+  if (typeof handshakeId === `string` && handshakeId && !movedTo(handshakeId)) {
     const known = User.findUser(handshakeId);
     if (known?.banned) dropBanned(socket, handshakeId);
     else {
@@ -395,7 +402,7 @@ io.on(`connection`, socket => {
   on(`ping:check`, () => {});
 
   on(`init`, ({ id } = {}) => {
-    if (!id || typeof id !== `string`) return;
+    if (!id || typeof id !== `string` || movedTo(id)) return;
     socket.userId = id;
     const user = User.findOrCreate(id);
     if (user.banned) return dropBanned(socket, id);
@@ -417,6 +424,7 @@ io.on(`connection`, socket => {
   // A name is enough; the avatar stays as it is unless a preset or an upload is sent
   on(`identify`, (data = {}) => {
     const id = socket.userId || data.id;
+    if (!socket.userId && movedTo(id)) return;
     if (!id || typeof id !== `string`) return toast(socket, `Couldn't tell who you are. Refresh and try again`);
     const profile = identity.parseIdentify(data);
     if (profile.error) return toast(socket, profile.error);
@@ -913,6 +921,7 @@ setInterval(
 
 party.watch(() => io.emit(`party:changed`));
 
+User.healAliases();
 queueStore.restore();
 
 const reassigned = User.reassignRetiredPresets(avatarPresets.findPreset, avatarPresets.randomPreset);

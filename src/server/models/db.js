@@ -177,6 +177,13 @@ export const MIGRATIONS = [
     volume INTEGER NOT NULL DEFAULT 100,
     updated_at INTEGER NOT NULL
   );
+  `,
+  // A merged profile's old id, so a device still holding it can be moved over when it reconnects
+  `
+  CREATE TABLE user_aliases (
+    old_id TEXT PRIMARY KEY,
+    new_id TEXT NOT NULL
+  );
   `
 ];
 

@@ -85,6 +85,28 @@ describe(`User.merge`, () => {
     expect(User.merge(`b`, `a`).user_name).toBe(`A`);
   });
 
+  it(`remembers merged ids so old devices can find the profile, even across chained merges`, () => {
+    makeUser(`a`);
+    makeUser(`b`);
+    makeUser(`c`);
+    User.merge(`c`, `b`);
+    User.merge(`b`, `a`);
+    expect(User.aliasOf(`b`)).toBe(`a`);
+    expect(User.aliasOf(`c`)).toBe(`a`);
+    expect(User.aliasOf(`a`)).toBeNull();
+  });
+
+  it(`heals rows and a recreated profile left under a merged id`, () => {
+    makeUser(`a`);
+    makeUser(`b`);
+    User.merge(`b`, `a`);
+    makeUser(`b`);
+    QueueState.save({ itemsJson: JSON.stringify({ items: [{ queueId: `q`, track: track(1), addedBy: `b` }], playing: false }), index: 0, repeat: `off`, positionMs: 0, volume: 100 });
+    User.healAliases();
+    expect(User.findUser(`b`)).toBeFalsy();
+    expect(JSON.parse(QueueState.load().items_json).items[0].addedBy).toBe(`a`);
+  });
+
   it(`rewrites addedBy in the saved queue`, () => {
     makeUser(`a`);
     makeUser(`b`);

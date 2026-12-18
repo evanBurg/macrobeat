@@ -134,6 +134,24 @@ const remapQueueJson = (fromId, toId) => {
   db.prepare(`UPDATE queue_state SET items_json = ? WHERE id = 1`).run(JSON.stringify(saved));
 };
 
+export const aliasOf = id => db.prepare(`SELECT new_id FROM user_aliases WHERE old_id = ?`).get(id)?.new_id ?? null;
+
+// Everything a person owns, moved from one id to another
+const moveRows = (fromId, toId) => {
+  // Messages between the two would become notes to self
+  db.prepare(`DELETE FROM chat_messages WHERE (sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?)`).run(fromId, toId, toId, fromId);
+  reassignColumns.forEach(([table, column]) => db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`).run(toId, fromId));
+  db.prepare(
+    `INSERT INTO chat_reads (user_id, up_to) SELECT ?, up_to FROM chat_reads WHERE user_id = ?
+     ON CONFLICT (user_id) DO UPDATE SET up_to = MAX(up_to, excluded.up_to)`
+  ).run(toId, fromId);
+  db.prepare(`DELETE FROM chat_reads WHERE user_id = ?`).run(fromId);
+  // Keep the target's status; take the old one only when there is none
+  db.prepare(`UPDATE OR IGNORE statuses SET user_id = ? WHERE user_id = ?`).run(toId, fromId);
+  db.prepare(`DELETE FROM statuses WHERE user_id = ?`).run(fromId);
+  remapQueueJson(fromId, toId);
+};
+
 // Folds one device's profile into another in a single transaction; the first id's row is deleted.
 // Name and avatar stay the target's; host and banned win if either had them.
 export const merge = (fromId, toId) =>
@@ -142,18 +160,7 @@ export const merge = (fromId, toId) =>
     const to = merged.get(toId);
     if (!to) throw new Error(`no user ${toId} to merge into`);
     if (!from) return find.get(toId);
-    // Messages between the two would become notes to self
-    db.prepare(`DELETE FROM chat_messages WHERE (sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?)`).run(fromId, toId, toId, fromId);
-    reassignColumns.forEach(([table, column]) => db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`).run(toId, fromId));
-    db.prepare(
-      `INSERT INTO chat_reads (user_id, up_to) SELECT ?, up_to FROM chat_reads WHERE user_id = ?
-       ON CONFLICT (user_id) DO UPDATE SET up_to = MAX(up_to, excluded.up_to)`
-    ).run(toId, fromId);
-    db.prepare(`DELETE FROM chat_reads WHERE user_id = ?`).run(fromId);
-    // Keep the target's status; take the old one only when there is none
-    db.prepare(`UPDATE OR IGNORE statuses SET user_id = ? WHERE user_id = ?`).run(toId, fromId);
-    db.prepare(`DELETE FROM statuses WHERE user_id = ?`).run(fromId);
-    remapQueueJson(fromId, toId);
+    moveRows(fromId, toId);
     const role = from.account_type === `host` || to.account_type === `host` ? `host` : to.account_type;
     db.prepare(`UPDATE users SET account_type = ?, banned = ?, limited = ?, last_seen = MAX(COALESCE(last_seen, 0), ?) WHERE unique_id = ?`).run(
       role,
@@ -163,5 +170,15 @@ export const merge = (fromId, toId) =>
       toId
     );
     db.prepare(`DELETE FROM users WHERE unique_id = ?`).run(fromId);
+    db.prepare(`UPDATE user_aliases SET new_id = ? WHERE new_id = ?`).run(toId, fromId);
+    db.prepare(`INSERT OR REPLACE INTO user_aliases (old_id, new_id) VALUES (?, ?)`).run(fromId, toId);
     return find.get(toId);
+  });
+
+// Anything still under a merged id (saved by a server that missed the merge, or a device that came back) moves to the merged profile
+export const healAliases = () =>
+  db.prepare(`SELECT old_id, new_id FROM user_aliases`).all().forEach(({ old_id, new_id }) => {
+    if (!merged.get(new_id)) return;
+    if (merged.get(old_id)) merge(old_id, new_id);
+    else transaction(() => moveRows(old_id, new_id));
   });
