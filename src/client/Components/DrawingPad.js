@@ -171,13 +171,13 @@ class DrawingPad extends Component {
             Eraser
           </button>
           <div className="dp-actions">
-            <button type="button" className={`dp-icon ${lined ? "dp-on" : ""}`} aria-label="Lined paper" aria-pressed={lined} onClick={() => this.setState({ lined: !lined })}>
+            <button type="button" className={`dp-icon ${lined ? "dp-on" : ""}`} aria-label="Lined paper" title="Lined paper" aria-pressed={lined} onClick={() => this.setState({ lined: !lined })}>
               <IoGrid />
             </button>
-            <button type="button" className="dp-icon" aria-label="Undo" disabled={strokes.length === 0} onClick={this.undo}>
+            <button type="button" className="dp-icon" aria-label="Undo" title="Undo" disabled={strokes.length === 0} onClick={this.undo}>
               <IoArrowUndo />
             </button>
-            <button type="button" className="dp-icon" aria-label="Clear drawing" disabled={strokes.length === 0} onClick={this.clear}>
+            <button type="button" className="dp-icon" aria-label="Clear drawing" title="Clear drawing" disabled={strokes.length === 0} onClick={this.clear}>
               <IoTrash />
             </button>
           </div>

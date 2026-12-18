@@ -20,7 +20,8 @@ describe(`settings`, () => {
       normalizeVolume: true,
       blockDuplicates: true,
       showJoinUrl: false,
-      chatOnTv: true
+      chatOnTv: true,
+      guestsCanPause: false
     });
   });
 

@@ -3,7 +3,10 @@ import { createRateLimiter } from "../utilities/rate-limit.js";
 import { cleanBlock, charCount } from "../utilities/text.js";
 import { parseDrawing, parseStored } from "../utilities/drawing.js";
 import { asObject } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import { isHost, isIdentified } from "./permissions.js";
+
+const log = logger(`chat`);
 
 export const MAX_CHARS = 500;
 export const KEEP_MS = 30 * 24 * 3600 * 1000;
@@ -52,6 +55,7 @@ export const send = (user, data, now = Date.now()) => {
   const createdAt = stamp(now);
   const drawingJson = drawing && JSON.stringify(drawing);
   const id = Chat.add({ from: user.unique_id, to: recipient, text, drawingJson, createdAt });
+  log.debug(recipient ? `whisper sent` : `message sent`, { id, from: user.user_name, chars: charCount(text), drawing: drawing ? true : undefined });
   return { ok: true, message: { id, from: user.unique_id, to: recipient, text, drawing, createdAt } };
 };
 
@@ -62,6 +66,7 @@ export const remove = (user, id) => {
   const own = row.sender === user.unique_id;
   if (!own && !(row.recipient === null && isHost(user))) return deny(`You can only delete your own messages`);
   Chat.deleteById(id);
+  log.debug(`message deleted`, { id, by: user.user_name, own });
   return { ok: true, id, from: row.sender, to: row.recipient };
 };
 

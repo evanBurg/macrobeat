@@ -90,7 +90,7 @@ class DayDetail extends Component {
         <BackClose onClose={onClose} />
         <div className="pl-scroll">
           <div className="pl-bar" onPointerDown={start}>
-            <button type="button" className="cv-btn" aria-label="Back" onPointerDown={e => e.stopPropagation()} onClick={onClose}><IoChevronBack /></button>
+            <button type="button" className="cv-btn" aria-label="Back" title="Back" onPointerDown={e => e.stopPropagation()} onClick={onClose}><IoChevronBack /></button>
           </div>
           {status === "error" && (
             <Empty icon={IoMusicalNotes} title="Couldn't load this day" hint="Check your connection and try again">

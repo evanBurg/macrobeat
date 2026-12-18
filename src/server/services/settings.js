@@ -16,7 +16,8 @@ export const SCHEMA = {
   normalizeVolume: toggle(true),
   blockDuplicates: toggle(true),
   showJoinUrl: toggle(false),
-  chatOnTv: toggle(true)
+  chatOnTv: toggle(true),
+  guestsCanPause: toggle(false)
 };
 
 export const KEYS = Object.keys(SCHEMA);

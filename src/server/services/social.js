@@ -3,7 +3,10 @@ import { createRateLimiter } from "../utilities/rate-limit.js";
 import { cleanLine, charCount } from "../utilities/text.js";
 import { parseDrawing, parseStored } from "../utilities/drawing.js";
 import { asObject } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import { isHost, isIdentified } from "./permissions.js";
+
+const log = logger(`chat`);
 
 export const STATUS_MAX_CHARS = 40;
 export const STATUS_TTL_MS = 12 * 3600 * 1000;
@@ -37,6 +40,7 @@ export const setStatus = (userId, data, now = Date.now()) => {
   if (!setLimiter.take(userId)) return deny(`You're changing your status too fast`);
   const row = { userId, text, drawingJson: drawing && JSON.stringify(drawing), updatedAt: now, expiresAt: now + STATUS_TTL_MS };
   Status.set(row);
+  log.debug(`status set`, { userId, chars: charCount(text), drawing: drawing ? true : undefined });
   return { ok: true, status: toStatus({ text, drawing_json: row.drawingJson, updated_at: now, expires_at: row.expiresAt }) };
 };
 
@@ -44,7 +48,9 @@ export const setStatus = (userId, data, now = Date.now()) => {
 export const clearStatus = (actor, targetId) => {
   const target = typeof targetId === `string` && targetId ? targetId : actor.unique_id;
   if (target !== actor.unique_id && !isHost(actor)) return deny(`Only hosts can clear other people's statuses`);
-  return { ok: true, userId: target, cleared: Status.clear(target) };
+  const cleared = Status.clear(target);
+  log.debug(`status cleared`, { userId: target, by: actor.user_name, cleared });
+  return { ok: true, userId: target, cleared };
 };
 
 export const listStatuses = (now = Date.now()) =>
@@ -62,5 +68,6 @@ export const poke = (from, toId) => {
   if (!pokeLimiter.allows(from)) return deny(`You've poked a lot lately, take a breather`);
   pairLimiter.hit(pair);
   pokeLimiter.hit(from);
+  log.debug(`poke`, { from, to: target.user_name });
   return { ok: true, to: target.unique_id };
 };

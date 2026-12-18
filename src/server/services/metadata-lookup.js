@@ -1,9 +1,12 @@
 import { MetadataCache, ArtistImage } from "../models/index.js";
 import { LOOKUP_TTL, MISS_TTL } from "../utilities/config.js";
 import { parseTitle } from "../utilities/title-parser.js";
-import { diceCoefficient, log } from "../utilities/util.js";
+import { diceCoefficient } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import * as deezerservice from "./deezer-service.js";
 import * as itunesservice from "./itunes-service.js";
+
+const log = logger(`search`);
 
 const MIN_TITLE = 0.85;
 const MIN_ARTIST = 0.6;
@@ -50,7 +53,7 @@ export const findCatalogMatch = async wanted => {
       if (found) return { match: { ...found, source: name }, complete };
     } catch (e) {
       complete = false;
-      if (e.name !== `CooldownError`) log(`${name} lookup failed: ${e.message}`);
+      if (e.name !== `CooldownError`) log.warn(`metadata lookup failed`, { provider: name, err: e });
     }
   }
   return { match: null, complete };
@@ -103,7 +106,7 @@ export const findArtistImage = async artist => {
       return image;
     }
   } catch (e) {
-    log(`deezer artist image lookup failed: ${e.message}`);
+    log.warn(`artist image lookup failed`, { provider: `deezer`, err: e });
   }
   return false;
 };

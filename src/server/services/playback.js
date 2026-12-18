@@ -1,6 +1,11 @@
 import { EventEmitter } from "node:events";
 import { PREFETCH_COUNT, AUTO_SPEAKER_TV } from "../utilities/config.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
+
+const log = logger(`playback`);
+
+const speakerLog = logger(`speaker`);
+const songName = item => (item ? `${item.track.Name}${item.track.Artist ? ` by ${item.track.Artist}` : ``}` : `nothing`);
 
 /**
  * Ties the QueueEngine to the active speaker (a browser page or the TV app).
@@ -8,6 +13,7 @@ import { log } from "../utilities/util.js";
  * authoritative status/position from the speaker's reports.
  *
  * Emits: `change` ({ positionOnly }), `toast` ({ type, message }), `queueEnded` (the item that played last).
+ * `stalled` is set while the speaker reports it is stuck buffering or was paused by something other than us.
  */
 export class Playback extends EventEmitter {
   constructor({ engine, cache, history = null, loudness = null, now = Date.now, autoTv = AUTO_SPEAKER_TV }) {
@@ -21,6 +27,7 @@ export class Playback extends EventEmitter {
     this.autoTv = autoTv;
     this.status = `idle`; // idle | loading | playing | paused | ended
     this.wantPlay = true;
+    this.stalled = false;
     this.positionMs = 0;
     this.durationMs = 0;
     this.atServerTime = now();
@@ -47,9 +54,10 @@ export class Playback extends EventEmitter {
     const isTv = kind === `tv`;
     this.speakers = this.speakers.filter(s => s.id !== socket.id);
     this.speakers.push({ id: socket.id, name: name || `Speaker`, kind: isTv ? `tv` : `browser`, socket });
-    log(`speaker registered: ${name || socket.id}${isTv ? ` (tv)` : ``}`);
     const tvTakeover = this.autoTv && isTv && previous?.kind !== `tv`;
-    if (previous && previous.id !== socket.id && !tvTakeover) return this._changed();
+    const standby = previous && previous.id !== socket.id && !tvTakeover;
+    speakerLog.info(`speaker registered`, { name: name || socket.id, kind: isTv ? `tv` : `browser`, active: !standby, count: this.speakers.length });
+    if (standby) return this._changed();
     this.activeId = socket.id;
     this._speakerChanged(previous);
   }
@@ -73,6 +81,7 @@ export class Playback extends EventEmitter {
     if (next.id === this.activeId) return true;
     const previous = this.speaker;
     this.activeId = next.id;
+    speakerLog.info(`speaker selected`, { name: next.name, from: previous?.name ?? `none` });
     this._speakerChanged(previous);
     return true;
   }
@@ -80,10 +89,12 @@ export class Playback extends EventEmitter {
   removeSpeaker(socketId) {
     const wasActive = this.activeId === socketId;
     const before = this.speakers.length;
+    const leaving = this.speakers.find(s => s.id === socketId);
+    if (leaving) speakerLog.info(`speaker left`, { name: leaving.name, active: wasActive });
     this.speakers = this.speakers.filter(s => s.id !== socketId);
     if (wasActive) {
       this.activeId = this.speakers[this.speakers.length - 1]?.id ?? null;
-      log(`active speaker left; ${this.speaker ? `falling back to ` + this.speaker.name : `none connected`}`);
+      speakerLog.info(this.speaker ? `falling back to another speaker` : `no speaker connected`, this.speaker ? { name: this.speaker.name } : undefined);
       this._speakerChanged(null);
     } else if (this.speakers.length !== before) {
       this._changed();
@@ -92,6 +103,7 @@ export class Playback extends EventEmitter {
 
   _speakerChanged(previous) {
     if (previous && previous.id !== this.speaker?.id) previous.socket.emit(`speaker:pause`);
+    this.stalled = false;
     if (this.engine.current && this.status !== `idle` && this.status !== `ended`) {
       const pos = this.getPositionMs();
       this._load(pos, this.wantPlay);
@@ -114,7 +126,8 @@ export class Playback extends EventEmitter {
   state() {
     return {
       status: this.status,
-      playing: this.status === `playing` || (this.status === `loading` && this.wantPlay),
+      playing: !this.stalled && (this.status === `playing` || (this.status === `loading` && this.wantPlay)),
+      stalled: this.stalled,
       positionMs: this.getPositionMs(),
       durationMs: this.durationMs,
       volume: this.volume,
@@ -122,6 +135,11 @@ export class Playback extends EventEmitter {
       speakerCount: this.speakers.length,
       speakers: this.speakers.map(({ id, name, kind }) => ({ id, name, kind, active: id === this.activeId }))
     };
+  }
+
+  /** Whether the party wants music right now, paused by nobody; this is what survives a restart. */
+  wantsToPlay() {
+    return this.wantPlay && this.status !== `idle` && this.status !== `ended`;
   }
 
   _changed(positionOnly = false) {
@@ -142,6 +160,7 @@ export class Playback extends EventEmitter {
   async _load(positionMs = 0, autoplay = true) {
     const item = this.engine.current;
     const token = ++this._loadToken;
+    this.stalled = false;
     if (!item) {
       this._send(`speaker:pause`);
       this.status = `idle`;
@@ -156,6 +175,8 @@ export class Playback extends EventEmitter {
     this.durationMs = (item.track.Length || 0) * 1000;
     this._changed();
 
+    log.debug(`loading`, { song: songName(item), at: Math.round(positionMs / 1000) + `s`, autoplay });
+    const started = this._now();
     let media;
     try {
       media = await this.cache.ensure(item.track);
@@ -166,6 +187,7 @@ export class Playback extends EventEmitter {
     if (token !== this._loadToken) return;
     this._failures = 0;
     if (!this.speaker) {
+      log.warn(`ready but no speaker connected`, { song: songName(item) });
       this._toast(`No speaker connected. Open /speaker on the PC or the TV app.`);
       return; // stays `loading`; a speaker registering re-triggers the load
     }
@@ -173,6 +195,7 @@ export class Playback extends EventEmitter {
     this._setPosition(positionMs);
     this.loudness?.schedule(media.key, media.path);
     this._loaded = { key: media.key, queueId: item.queueId };
+    log.info(this.wantPlay ? `now playing` : `loaded paused`, { song: songName(item), speaker: this.speaker.name, tookMs: this._now() - started });
     this._send(`speaker:load`, {
       url: `/media/${media.key}`,
       queueId: item.queueId,
@@ -192,7 +215,7 @@ export class Playback extends EventEmitter {
   }
 
   _failed(item, err) {
-    log(`failed to load ${item.track.Type}:${item.track.Name}: ${err.message}`);
+    log.error(`couldn't play song`, { song: songName(item), type: item.track.Type, error: err.message });
     this._badTracks.add(`${item.track.Type}:${item.track.ID}`);
     this._toast(`Couldn't play "${item.track.Name}", skipping it`);
     this._failures += 1;
@@ -246,6 +269,7 @@ export class Playback extends EventEmitter {
     if (queueId && queueId !== this.engine.current?.queueId) return;
     this.history?.finish(`completed`, this.engine.current);
     const last = this.engine.current;
+    log.info(`song ended`, { song: songName(last) });
     const next = this.engine.advance();
     if (next) this._load(0, true);
     else {
@@ -259,13 +283,28 @@ export class Playback extends EventEmitter {
   onError(socketId, { message } = {}) {
     if (this.speaker?.id !== socketId) return;
     const item = this.engine.current;
+    speakerLog.warn(`speaker reported an error`, { speaker: this.speaker.name, error: message || `unknown` });
     if (item) this._failed(item, new Error(message || `speaker error`));
+  }
+
+  onSpeakerState(socketId, { queueId, state } = {}) {
+    if (this.speaker?.id !== socketId) return;
+    if (queueId && queueId !== this.engine.current?.queueId) return;
+    const stalled = state === `stalled`;
+    if (!stalled && state !== `playing`) return;
+    if (stalled === this.stalled) return;
+    this.stalled = stalled;
+    const fields = { speaker: this.speaker.name, song: songName(this.engine.current), at: Math.round(this.getPositionMs() / 1000) + `s` };
+    if (stalled) speakerLog.warn(`speaker stalled`, fields);
+    else speakerLog.info(`speaker recovered`, fields);
+    this._changed();
   }
 
   // ---- controls ----
 
   pause() {
     this.wantPlay = false;
+    this.stalled = false;
     if (this.status === `playing`) {
       this._setPosition(this.getPositionMs());
       this.status = `paused`;
@@ -274,12 +313,13 @@ export class Playback extends EventEmitter {
     this._changed();
   }
 
-  /** Pick up a restored queue: paused at the saved spot, loading into a speaker once one is there. */
-  restore({ positionMs = 0, volume = this.volume } = {}) {
+  /** Pick up a restored queue: paused at the saved spot, loading into a speaker once one is there (playing if it was before). */
+  restore({ positionMs = 0, volume = this.volume, playing = false } = {}) {
     const item = this.engine.current;
     this.volume = volume;
     if (!item) return;
-    this.wantPlay = false;
+    // Old saves have no playing flag and stay paused
+    this.wantPlay = playing === true;
     this.status = `paused`;
     this._loaded = null;
     this._setPosition(positionMs);

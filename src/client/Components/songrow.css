@@ -9,7 +9,16 @@
 .sr-picked { background: rgba(var(--accent-rgb), 0.14); }
 .sr-check { flex: none; box-sizing: border-box; width: 24px; height: 24px; margin: 0 10px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--track); border-radius: 50%; color: var(--on-accent); font-size: 16px; transition: background 0.15s, border-color 0.15s; }
 .sr-on { background: var(--accent); border-color: var(--accent); }
-.sr-skeleton .sr-art { background: none; }
-.sr-line { height: 14px; margin: 4px 0; }
-.sr-line-sub { height: 11px; }
+.sr-skeleton { animation: sk-in 0.3s ease-out both; animation-delay: var(--sk-delay, 0ms); }
+.sr-skeleton .skeleton { animation-delay: var(--sk-delay, 0ms); }
+.sr-skeleton .sr-name, .sr-skeleton .sr-sub { display: flex; align-items: center; }
+.sr-skeleton .sr-name { height: 1.4em; }
+.sr-skeleton .sr-sub { height: 1.4em; }
+.sr-line { display: block; height: 0.8em; border-radius: 999px; }
+.sr-line-sub { height: 0.7em; opacity: 0.7; }
+.sr-dot { display: block; width: 22px; height: 22px; border-radius: 50%; opacity: 0.6; }
+.sr-skeleton .sr-art.skeleton { background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%) 0 0 / 300% 100%; }
+.sr-skeleton .sr-add, .sr-skeleton .sr-add:hover { cursor: default; background: none; }
+@keyframes sk-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sr-skeleton { animation: none; } }
 .sr-num { flex: none; width: 28px; text-align: center; font-size: var(--fs-md); font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }

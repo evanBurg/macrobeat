@@ -6,14 +6,16 @@ import { SpeakerClient } from "./Speaker/SpeakerClient";
 import "./theme.css";
 import "./Components/ui.css";
 import { AppContext } from "./AppContext";
-import { createSilentAudioUrl } from "./silence";
 import Dexie from 'dexie';
 import { shareLink, shareTrack } from "./Components/shareLink";
 import TabBar from "./Components/TabBar";
 import MiniPlayer from "./Components/MiniPlayer";
+import Sidebar from "./Desktop/Sidebar";
+import SidePanel from "./Desktop/SidePanel";
+import { WIDE_QUERY, chatVisible, readWide, widen } from "./Desktop/layout";
 import SelectionBar from "./Components/SelectionBar";
-import { BackClose } from "./Components/backStack";
-import { NONE as NO_SELECTION, selectAllEntries, songKey, toggleEntry } from "./Components/selection";
+import { BackClose, closeTopOverlay } from "./Components/backStack";
+import { NONE as NO_SELECTION, rangeEntries, selectAllEntries, songKey, toggleEntry } from "./Components/selection";
 import { applyAccent, getAccent } from "./Components/accent";
 import io from "socket.io-client";
 import { installOutbox, verifySocket, LONG_HIDDEN_MS, GIVE_UP_MESSAGE } from "./outbox";
@@ -39,6 +41,7 @@ import PlayingQueue from "./NowPlaying/PlayingQueueDragnDrop";
 import ScrollToTop from "./Components/ScrollToTop";
 import Settings from "./Settings/Settings";
 import JoinQr from "./Party/JoinQr";
+import { linkCodeFromPath, cleanCode } from "./Link/linkTools";
 import HostClaim from "./Party/HostClaim";
 import Chat from "./Chat/Chat";
 import ProfileSheet from "./Status/ProfileSheet";
@@ -49,10 +52,14 @@ import { byUser, withoutExpired } from "./Status/statusTools";
 import { DEFAULT_SETTINGS } from "./Party/partyTools";
 import "./Install/install";
 import { loadMediaControls, mediaControlsSupported, saveMediaControls } from "./mediaControls";
+import { MediaSession } from "./mediaSession";
+import { canPause, playPauseEvent } from "./playControl";
+import { carriesLink, droppedUrl, shortcutFor } from "./shortcuts";
+import { setTabIcon, tabTitle } from "./tabTitle";
+import { desktopNotifySupported, loadDesktopNotify, mentionNotice, saveDesktopNotify, shouldNotify, songNotice } from "./desktopNotify";
 
 const CHAT_TAB = 3;
-const MEDIA_SEEKS = ["seekto", "seekforward", "seekbackward"];
-const SEEK_STEP = 10;
+const SEARCH_TAB = 1;
 
 //"./View Models/YouTubeSearch.json"
 
@@ -125,6 +132,7 @@ class App extends Component {
       socket: io({ autoConnect: false }),
       firstLoginOpen: false,
       mediaControls: loadMediaControls(),
+      desktopNotify: loadDesktopNotify(),
       settingsOpen: false,
       users: [],
       speakers: [],
@@ -142,6 +150,8 @@ class App extends Component {
       statuses: {},
       known: {},
       chatUnread: 0,
+      wide: readWide(),
+      panelTab: "queue",
       whisperTo: null,
       profileId: null,
       pickerTracks: null,
@@ -188,6 +198,7 @@ class App extends Component {
 
   componentDidUpdate(prevProps, prevState) {
     this.syncAccent();
+    this.syncTab();
     this.dropStaleSelection(prevState);
 
     if (prevState.contextOpen !== this.state.contextOpen || prevState.nowPlayingOpen !== this.state.nowPlayingOpen) {
@@ -210,6 +221,13 @@ class App extends Component {
     });
     window.addEventListener("scroll", this.scrollEvent, { passive: true });
     window.addEventListener("keydown", this.escapeSelection);
+    window.addEventListener("keydown", this.shortcut);
+    window.addEventListener("dragstart", this.markInnerDrag);
+    window.addEventListener("dragend", this.markInnerDrag);
+    window.addEventListener("dragover", this.allowLinkDrop);
+    window.addEventListener("drop", this.dropLink);
+    // Media controls need a real gesture to start the silent audio
+    ["pointerdown", "keydown"].forEach(type => window.addEventListener(type, this.firstGesture, { capture: true }));
 
     let userID = await window.db.user.toArray();
 
@@ -231,6 +249,10 @@ class App extends Component {
       onGiveUp: () => this.showToast({ message: GIVE_UP_MESSAGE })
     });
 
+    this.wideQuery = window.matchMedia(WIDE_QUERY);
+    this.wideQuery.addEventListener("change", this.wideChanged);
+    if (this.state.wide) this.wideChanged(this.wideQuery);
+
     //Set up event listeners
     this.state.socket.on("queue:state", this.queueState);
     this.state.socket.on("presence", this.presence);
@@ -246,6 +268,8 @@ class App extends Component {
     this.state.socket.on("poked", this.poked);
     this.state.socket.on("host:claimed", this.hostClaimed);
     this.state.socket.on("host:claimFailed", this.hostClaimFailed);
+    this.state.socket.on("link:done", this.linkDone);
+    this.state.socket.on("link:failed", this.linkFailed);
     this.state.socket.on("settings:changed", this.settingsChanged);
     this.state.socket.on("skip:votes", this.skipVotesChanged);
     this.pruneTimer = setInterval(() => this.setState(({ statuses }) => { const live = withoutExpired(statuses); return live === statuses ? null : { statuses: live }; }), 30000);
@@ -260,7 +284,14 @@ class App extends Component {
   };
 
   componentWillUnmount() {
+    this.wideQuery && this.wideQuery.removeEventListener("change", this.wideChanged);
     window.removeEventListener("keydown", this.escapeSelection);
+    window.removeEventListener("keydown", this.shortcut);
+    window.removeEventListener("dragstart", this.markInnerDrag);
+    window.removeEventListener("dragend", this.markInnerDrag);
+    window.removeEventListener("dragover", this.allowLinkDrop);
+    window.removeEventListener("drop", this.dropLink);
+    ["pointerdown", "keydown"].forEach(type => window.removeEventListener(type, this.firstGesture, { capture: true }));
     window.removeEventListener("online", this.reconnectNow);
     window.removeEventListener("pageshow", this.reconnectNow);
     document.removeEventListener("visibilitychange", this.reconnectIfVisible);
@@ -290,11 +321,34 @@ class App extends Component {
     this.setState({ Library: library });
   };
 
+  // Opening /link/<code> redeems it once the server knows this device; a fresh one skips making a profile
+  redeemLink = () => {
+    const { linkCode } = this.props;
+    if (!linkCode || this.linkSent) return false;
+    this.linkSent = true;
+    this.state.socket.emit("link:redeem", { code: linkCode });
+    return true;
+  };
+
+  // This device now is the other profile: swap the stored id and start over as them
+  linkDone = async ({ id }) => {
+    await window.db.user.clear();
+    await window.db.user.put({ ID: id });
+    window.location.replace("/");
+  };
+
+  linkFailed = () => {
+    if (!this.props.linkCode) return;
+    window.history.replaceState(null, "", "/");
+    if (!this.identified) this.setState({ firstLoginOpen: true });
+  };
+
   handleLogIn = data => {
     this.identified = !!data.loggedIn;
     if (!data.loggedIn) {
-      this.setState({ firstLoginOpen: true });
+      if (!this.redeemLink()) this.setState({ firstLoginOpen: true });
     } else {
+      this.redeemLink();
       this.outbox.flush();
       this.setState({
         User: data.User,
@@ -317,7 +371,7 @@ class App extends Component {
         fetch("/api/statuses").then(r => (r.ok ? r.json() : [])),
         fetch("/api/chat/unread", { headers: { "x-macrobeat-user": this.state.userID } }).then(r => (r.ok ? r.json() : { unread: 0 }))
       ]);
-      this.setState({ statuses: byUser(statuses), chatUnread: this.state.tab === CHAT_TAB ? 0 : unread.unread });
+      this.setState({ statuses: byUser(statuses), chatUnread: this.chatOpen() ? 0 : unread.unread });
     } catch {
       // Statuses and the badge are nice to have; the next event fills them in
     }
@@ -332,7 +386,11 @@ class App extends Component {
     });
 
   chatMessage = message => {
-    if (message.from === this.state.userID || (this.state.tab === CHAT_TAB && !document.hidden)) return;
+    const me = this.state.User && { id: this.state.userID, name: this.state.User.user };
+    const from = this.userById(message.from);
+    const notice = mentionNotice(message, me, from && from.name);
+    if (notice) this.desktopNotice(notice.title, notice.body, "chat");
+    if (message.from === this.state.userID || (this.chatOpen() && !document.hidden)) return;
     this.setState(({ chatUnread }) => ({ chatUnread: chatUnread + 1 }));
   };
 
@@ -411,7 +469,16 @@ class App extends Component {
 
   openProfile = profileId => this.setState({ profileId });
 
-  openWhisper = id => this.setState({ whisperTo: id, profileId: null, tab: CHAT_TAB });
+  chatOpen = () => chatVisible({ wide: this.state.wide, tab: this.state.tab, panelTab: this.state.panelTab, chatTab: CHAT_TAB });
+
+  openWhisper = id => this.setState({ whisperTo: id, profileId: null, ...(this.state.wide ? { panelTab: "chat", chatUnread: 0 } : { tab: CHAT_TAB }) });
+
+  setPanelTab = panelTab => this.setState({ panelTab, ...(panelTab === "chat" ? { chatUnread: 0 } : {}) });
+
+  // The sidebar's Chat opens the side panel's chat instead of a page
+  setSidebarTab = tab => (tab === CHAT_TAB ? this.setPanelTab("chat") : this.setTab(tab));
+
+  wideChanged = e => this.setState(({ tab }) => ({ wide: e.matches, ...(e.matches ? widen({ tab, chatTab: CHAT_TAB }) : {}) }));
 
   openAddToPlaylist = (tracks, title) => this.setState({ pickerTracks: tracks, pickerTitle: title, contextOpen: false });
 
@@ -427,6 +494,8 @@ class App extends Component {
 
   toggleSelected = (song, scope) => this.setState(({ selection }) => ({ selection: toggleEntry(selection, song, scope) }));
 
+  rangeSelected = (song, scope) => this.setState(({ selection }) => ({ selection: rangeEntries(selection, song, scope) }));
+
   startSelection = scope => {
     const entries = new Map(scope.songs.map(song => [songKey(song), { key: songKey(song), song }]));
     this.setState({ selection: { entries: [...entries.values()], scope } });
@@ -436,7 +505,12 @@ class App extends Component {
 
   clearSelection = () => this.state.selection.entries.length > 0 && this.setState({ selection: NO_SELECTION });
 
-  escapeSelection = e => e.key === "Escape" && this.clearSelection();
+  // Esc closes the newest popup, sheet or drawer first, then drops a selection
+  escapeSelection = e => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    if (closeTopOverlay()) return e.preventDefault();
+    this.clearSelection();
+  };
 
   // Picking belongs to one tab and one overlay, so changing either ends it
   dropStaleSelection = prev => {
@@ -469,6 +543,9 @@ class App extends Component {
   queueState = ({ queue, currentSong, repeat, people }) => {
     // People who added songs and have since left still need a name and avatar
     if (people && people.length) this.rememberUsers(people);
+    const prev = this.state.Queue && this.state.Queue.CurrentSong;
+    const text = this.state.Queue && songNotice(prev && prev.queueId, queue[currentSong], this.state.userID);
+    if (text) this.desktopNotice("Macrobeat", text, "song");
     this.setState({
       Queue: new Queue(queue, currentSong, this.state.socket),
       repeatState: repeat
@@ -496,58 +573,41 @@ class App extends Component {
     }, this.richMediaNotification);
   };
 
-  audioTag = null;
+  mediaSession = new MediaSession({
+    read: () => {
+      const { User, settings, Queue, playing, status, positionMs, positionReceivedAt, currentDuration } = this.state;
+      const isHost = isHostRole(User && User.role);
+      return {
+        song: Queue && Queue.CurrentSong,
+        playing,
+        ticking: status === "playing",
+        positionMs,
+        receivedAt: positionReceivedAt,
+        duration: currentDuration,
+        isHost,
+        canPause: canPause(isHost, settings)
+      };
+    },
+    act: (action, value) => {
+      const { socket, Queue } = this.state;
+      if (action === "play" || action === "pause") socket.emit(action);
+      if (action === "next") socket.emit("nextTrack");
+      if (action === "prev") socket.emit("prevTrack");
+      if (action === "seek" && Queue) Queue.Seek(value);
+    }
+  });
 
-  // Looping silence makes the browser treat the page as playing: the OS shows its media controls and Android keeps the connection alive in the background
   setUpNotification = () => {
-    if (this.audioTag || !this.state.mediaControls || !mediaControlsSupported()) return;
-    this.audioTag = document.createElement("audio");
-    document.body.appendChild(this.audioTag);
-    this.audioTag.src = createSilentAudioUrl();
-    this.audioTag.loop = true;
-    this.audioTag.play().catch(() => {});
-    const session = navigator.mediaSession;
-    const hostOnly = action => () => isHostRole(this.state.User && this.state.User.role) && this.state.socket.emit(action);
-    session.setActionHandler("previoustrack", hostOnly("prevTrack"));
-    session.setActionHandler("nexttrack", hostOnly("nextTrack"));
-    session.setActionHandler("play", () => !this.state.playing && this.state.socket.emit("playpause"));
-    session.setActionHandler("pause", () => this.state.playing && this.state.socket.emit("playpause"));
-    this.richMediaNotification();
+    if (this.state.mediaControls && mediaControlsSupported()) this.mediaSession.setUp();
   };
 
-  tearDownNotification = () => {
-    if (!this.audioTag) return;
-    this.audioTag.pause();
-    URL.revokeObjectURL(this.audioTag.src);
-    this.audioTag.remove();
-    this.audioTag = null;
-    const session = navigator.mediaSession;
-    ["previoustrack", "nexttrack", "play", "pause"].forEach(action => session.setActionHandler(action, null));
-    this.setSeekHandlers(false);
-    session.metadata = null;
-    session.playbackState = "none";
-  };
+  tearDownNotification = () => this.mediaSession.tearDown();
 
-  // Only hosts get a draggable bar, like the scrubber on Now Playing; older browsers throw on actions they don't know
-  setSeekHandlers = on => {
-    if (this.seekHandlers === on) return;
-    this.seekHandlers = on;
-    MEDIA_SEEKS.forEach(action => {
-      try {
-        navigator.mediaSession.setActionHandler(action, on ? details => this.mediaSeek(action, details) : null);
-      } catch {
-        // not supported here
-      }
-    });
-  };
+  richMediaNotification = () => this.mediaSession.sync();
 
-  mediaSeek = (action, details) => {
-    const { User, Queue, playing, positionMs, positionReceivedAt, currentDuration } = this.state;
-    if (!isHostRole(User && User.role) || !Queue || !(currentDuration > 0)) return;
-    const now = (positionMs + (playing ? performance.now() - positionReceivedAt : 0)) / 1000;
-    const step = (details && details.seekOffset) || SEEK_STEP;
-    const target = action === "seekto" ? details.seekTime : action === "seekforward" ? now + step : now - step;
-    Queue.Seek(Math.max(0, Math.min(currentDuration, target)));
+  firstGesture = () => {
+    ["pointerdown", "keydown"].forEach(type => window.removeEventListener(type, this.firstGesture, { capture: true }));
+    this.setUpNotification();
   };
 
   setMediaControls = on => {
@@ -555,32 +615,93 @@ class App extends Component {
     this.setState({ mediaControls: on }, on ? this.setUpNotification : this.tearDownNotification);
   };
 
-  richMediaNotification = () => {
-    if (!this.audioTag) return;
-    const session = navigator.mediaSession;
-    const { playing, positionMs, currentDuration } = this.state;
-    // The silence keeps playing while the party is paused so the controls stay up
-    this.audioTag.play().catch(() => {});
-    this.setSeekHandlers(isHostRole(this.state.User && this.state.User.role));
-    const song = this.state.Queue && this.state.Queue.CurrentSong;
-    if (!song) {
-      session.metadata = null;
-    } else if (!session.metadata || song.Name !== session.metadata.title || (song.Artist || "") !== session.metadata.artist) {
+  canPause = () => canPause(isHostRole(this.state.User && this.state.User.role), this.state.settings);
+
+  playPause = () => {
+    if (this.canPause()) this.state.socket.emit(playPauseEvent(this.state.playing));
+  };
+
+  shortcut = e => {
+    if (!this.identified || this.state.firstLoginOpen) return;
+    const action = shortcutFor(e, { isHost: isHostRole(this.state.User && this.state.User.role), canPause: this.canPause() });
+    if (!action) return;
+    e.preventDefault();
+    if (action === "playPause") this.playPause();
+    if (action === "next") this.state.socket.emit("nextTrack");
+    if (action === "prev") this.state.socket.emit("prevTrack");
+    if (action === "search") this.goToSearch();
+  };
+
+  // Overlays cover the Search tab, so they step aside before the field takes focus
+  goToSearch = () => {
+    this.setState({ tab: SEARCH_TAB, nowPlayingOpen: false, queueOpen: false, collectionOpen: false, collectionItem: null, contextOpen: false, contextItems: [], settingsOpen: false });
+    const started = Date.now();
+    const focus = () => {
+      const field = document.getElementById("searchField");
+      if (field) return field.focus();
+      if (Date.now() - started < 1000) requestAnimationFrame(focus);
+    };
+    requestAnimationFrame(focus);
+  };
+
+  // Links dragged from inside the page (art, chips) shouldn't queue themselves
+  innerDrag = false;
+
+  markInnerDrag = e => (this.innerDrag = e.type === "dragstart");
+
+  allowLinkDrop = e => {
+    if (this.innerDrag || !this.identified || !e.dataTransfer || !carriesLink(e.dataTransfer.types)) return;
+    if (e.target && e.target.closest && e.target.closest("input, textarea, [contenteditable='true']")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+
+  dropLink = e => {
+    if (this.innerDrag || !this.identified || !e.dataTransfer || !carriesLink(e.dataTransfer.types)) return;
+    if (e.target && e.target.closest && e.target.closest("input, textarea, [contenteditable='true']")) return;
+    e.preventDefault();
+    const url = droppedUrl(type => e.dataTransfer.getData(type));
+    if (url) this.state.socket.emit("queueUrl", { url });
+    else this.showToast({ message: "That doesn't look like a link" });
+  };
+
+  shownTitle = null;
+  shownIcon = null;
+
+  syncTab = () => {
+    const { Queue, playing } = this.state;
+    const song = Queue && Queue.CurrentSong;
+    const title = tabTitle(song, playing);
+    if (title !== this.shownTitle) document.title = this.shownTitle = title;
+    const icon = (song && song.Image) || "";
+    if (icon !== this.shownIcon) setTabIcon((this.shownIcon = icon));
+  };
+
+  setDesktopNotify = async on => {
+    if (on && desktopNotifySupported() && Notification.permission === "default") {
       try {
-        const meta = { title: song.Name || "", artist: song.Artist || "", album: song.Album || "" };
-        if (song.Image) meta.artwork = [{ src: new URL(song.Image, window.location.href).href }];
-        session.metadata = new MediaMetadata(meta);
+        await Notification.requestPermission();
       } catch {
-        session.metadata = null;
+        // Old Safari only takes a callback; the toggle then waits for the next try
       }
     }
-    session.playbackState = playing ? "playing" : "paused";
-    if (session.setPositionState && currentDuration > 0) {
-      try {
-        session.setPositionState({ duration: currentDuration, position: Math.min(positionMs / 1000, currentDuration), playbackRate: 1 });
-      } catch {
-        // Older browsers reject some position states
-      }
+    const allowed = on && desktopNotifySupported() && Notification.permission === "granted";
+    if (on && !allowed) this.showToast({ message: "Notifications are blocked in your browser settings" });
+    saveDesktopNotify(allowed);
+    this.setState({ desktopNotify: allowed });
+  };
+
+  desktopNotice = (title, body, tag) => {
+    const permission = desktopNotifySupported() ? Notification.permission : "denied";
+    if (!shouldNotify({ enabled: this.state.desktopNotify, hidden: document.hidden, permission })) return;
+    try {
+      const note = new Notification(title, { body, tag, icon: "/img/logo/icon-192.png" });
+      note.onclick = () => {
+        window.focus();
+        note.close();
+      };
+    } catch {
+      // Android Chrome only notifies through a service worker
     }
   };
 
@@ -1071,12 +1192,15 @@ class App extends Component {
       settings,
       capabilities,
       skipVotes,
-      selection
+      selection,
+      wide,
+      panelTab
     } = this.state;
 
     const overlayOpen = nowPlayingOpen || contextOpen || collectionOpen || queueOpen || peopleOpen || partyOpen || this.state.settingsOpen || this.state.joinQrOpen || this.state.firstLoginOpen || !!profileId || !!pickerTracks;
 
     const context = {
+      wide,
       User,
       Library,
       Queue,
@@ -1112,6 +1236,11 @@ class App extends Component {
       setSetting: this.setSetting,
       mediaControls: this.state.mediaControls,
       setMediaControls: this.setMediaControls,
+      desktopNotifications: this.state.desktopNotify,
+      desktopNotificationsSupported: desktopNotifySupported(),
+      setDesktopNotifications: this.setDesktopNotify,
+      canPause: canPause(isHostRole(User && User.role), settings),
+      playPause: this.playPause,
       overlayOpen,
       similarRequest: this.state.similarRequest,
       takeSimilarRequest: () => this.setState({ similarRequest: null }),
@@ -1122,6 +1251,7 @@ class App extends Component {
         entries: selection.entries,
         has: key => selection.entries.some(entry => entry.key === key),
         toggle: this.toggleSelected,
+        range: this.rangeSelected,
         start: this.startSelection,
         selectAll: this.selectAllSelected,
         clear: this.clearSelection
@@ -1133,7 +1263,7 @@ class App extends Component {
     };
 
     return (
-      <div className="mb-app" onClick={this.setUpNotification}>
+      <div className={`mb-app ${wide ? "dt" : ""}`}>
         <AppContext.Provider value={context}>
           {this.state.kicked && <Removed />}
 
@@ -1205,7 +1335,7 @@ class App extends Component {
                 )}
               </AnimatePresence>
               <AnimatePresence>
-                {Queue && Queue.CurrentSong && !nowPlayingOpen && (
+                {!wide && Queue && Queue.CurrentSong && !nowPlayingOpen && (
                   <MiniPlayer
                     key="miniplayer"
                     song={Queue.CurrentSong}
@@ -1215,11 +1345,27 @@ class App extends Component {
                     ticking={status === "playing"}
                     duration={currentDuration}
                     onOpen={this.openNowPlaying}
-                    onPlayPause={() => Queue.PlayPause()}
+                    canPause={canPause(isHostRole(User && User.role), settings)}
+                    onPlayPause={this.playPause}
                   />
                 )}
               </AnimatePresence>
-              <TabBar tab={tab} onChange={this.setTab} hidden={nowPlayingOpen} badges={{ [CHAT_TAB]: chatUnread }} />
+              {wide ? (
+                <>
+                  <Sidebar tab={tab} onChange={this.setSidebarTab} hidden={nowPlayingOpen} badges={{ [CHAT_TAB]: chatUnread }} />
+                  <SidePanel
+                    panelTab={panelTab}
+                    onTab={this.setPanelTab}
+                    onOpenNowPlaying={this.openNowPlaying}
+                    ticking={status === "playing"}
+                    reorderQueue={this.reorderQueue}
+                    chatUnread={chatUnread}
+                    hidden={nowPlayingOpen}
+                  />
+                </>
+              ) : (
+                <TabBar tab={tab} onChange={this.setTab} hidden={nowPlayingOpen} badges={{ [CHAT_TAB]: chatUnread }} />
+              )}
               <AnimatePresence>
                 {this.state.showScrollToTop && (
                   <ScrollToTop key={"scroller"} onClick={this.scrollToTop} />
@@ -1257,6 +1403,7 @@ const { pathname, search } = window.location;
 const speakerFlag = new URLSearchParams(search).get("speaker") === "1";
 const isTv = pathname.replace(/\/$/, "") === "/tv";
 const hostSecret = (pathname.match(/^\/host\/([^/]+)\/?$/) || [])[1];
+const linkCode = linkCodeFromPath(pathname);
 const root = createRoot(document.getElementById("react-root"));
 
 if (/^\/(speaker|tv)\/?$/.test(pathname)) {
@@ -1266,7 +1413,7 @@ if (/^\/(speaker|tv)\/?$/.test(pathname)) {
   // ?speaker=1 on any page also makes it the speaker
   if (speakerFlag) new SpeakerClient({ socket: io(), name: "Browser" }).start();
   keepFocusVisible();
-  root.render(<App hostSecret={hostSecret && decodeURIComponent(hostSecret)} />);
+  root.render(<App hostSecret={hostSecret && decodeURIComponent(hostSecret)} linkCode={linkCode && cleanCode(decodeURIComponent(linkCode))} />);
 }
 
 export { AppContext };

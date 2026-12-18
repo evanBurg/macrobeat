@@ -3,6 +3,8 @@ import React, { useContext } from "react";
 import { AppContext } from "../AppContext";
 import { trackType } from "../Components/songActions";
 import { artistLine } from "../Components/songText";
+import ScrollRow from "../Components/ScrollRow";
+import { useRightClick } from "../Components/useRightClick";
 
 const SkeletonCards = ({ round }) =>
   Array.from({ length: 4 }, (_, i) => (
@@ -18,19 +20,21 @@ export const Shelf = ({ title, loading, empty, round, children }) => (
   <section className="hm-section">
     <div className="hm-head"><h2>{title}</h2></div>
     {loading ? (
-      <div className="hm-row"><SkeletonCards round={round} /></div>
+      <ScrollRow className="hm-row"><SkeletonCards round={round} /></ScrollRow>
     ) : React.Children.count(children) === 0 ? (
       <div className="hm-note hm-shelf-slot">{empty}</div>
     ) : (
-      <div className="hm-row">{children}</div>
+      <ScrollRow className="hm-row">{children}</ScrollRow>
     )}
   </section>
 );
 
 export const TrackCard = ({ track, plays }) => {
   const ctx = useContext(AppContext);
+  const open = () => ctx.openContextMenu(track, trackType(ctx, track));
+  const rightClick = useRightClick(open);
   return (
-    <button type="button" className="hm-card" onClick={() => ctx.openContextMenu(track, trackType(ctx, track))}>
+    <button type="button" className="hm-card" onClick={open} {...rightClick}>
       <div className="hm-card-art" style={track.Image ? { backgroundImage: `url("${track.Image}")` } : null}>
         {!track.Image && <IoMusicalNotes />}
         {plays > 0 && <span className="hm-badge">{plays}x</span>}

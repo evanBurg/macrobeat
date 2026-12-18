@@ -31,6 +31,8 @@ export const createVoteSkip = () => {
     // People who went offline no longer count
     prune: onlineIds => [...votes].filter(id => !onlineIds.has(id)).forEach(id => votes.delete(id)),
     reset: () => votes.clear(),
+    // A merged profile keeps its vote, once
+    rename: (fromId, toId) => votes.delete(fromId) && votes.add(toId),
     state: (online, settings) => ({ queueId, votes: [...votes], needed: votesNeeded(online, settings) }),
     reached: (online, settings) => queueId !== null && votes.size >= votesNeeded(online, settings)
   };

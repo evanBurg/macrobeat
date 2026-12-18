@@ -1,0 +1,10 @@
+/* The context menu as a small popup at the pointer after a right-click */
+.cm-scrim.cm-at { display: block; background: transparent; }
+.cm-at .cm-sheet { position: fixed; width: 280px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: var(--space-1); border-radius: var(--radius-l); box-shadow: var(--shadow-3), inset 0 0 0 1px var(--line); }
+.cm-at .cm-sheet::before { display: none; }
+.cm-at .cm-preview { padding: var(--space-2); }
+.cm-at .cm-art.sr-art { width: 44px; height: 44px; font-size: 20px; }
+.cm-at .cm-title { font-size: var(--fs-md); }
+.cm-at .cm-item { min-height: 40px; padding: 2px var(--space-2); }
+.cm-at .cm-icon { width: 30px; height: 30px; font-size: 17px; }
+.cm-at .cm-text.mb-text { font-size: var(--fs-sm); }

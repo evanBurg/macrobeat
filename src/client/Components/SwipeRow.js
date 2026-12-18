@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { motion, useMotionValue, useTransform } from "motion/react";
+import { isMouseMenu, rememberPoint } from "./menuPoint";
 import "./swipe.css";
 
 const TRIGGER = 80;
@@ -27,10 +28,10 @@ const Reveal = ({ action, side, x }) => {
 };
 
 // A row you can swipe right (`right`) or left (`left`) with a colored reveal, tap, or long-press.
-// The horizontal axis locks after ~10px so vertical scrolling keeps working.
-const SwipeRow = ({ left, right, onTap, onLongPress, className = "", children }) => {
+// The horizontal axis locks after ~10px so vertical scrolling keeps working. Right-click runs `onMenu`, else the tap or long-press.
+const SwipeRow = ({ left, right, onTap, onLongPress, onMenu, className = "", children }) => {
   const x = useMotionValue(0);
-  const gesture = useRef({ dragged: false, pressed: false, timer: null, startX: 0, startY: 0, armed: false });
+  const gesture = useRef({ dragged: false, pressed: false, timer: null, startX: 0, startY: 0, armed: false, pointer: "" });
 
   const clear = () => {
     clearTimeout(gesture.current.timer);
@@ -42,6 +43,7 @@ const SwipeRow = ({ left, right, onTap, onLongPress, className = "", children })
     g.dragged = false;
     g.pressed = false;
     g.armed = false;
+    g.pointer = e.pointerType;
     if (!onLongPress || (e.pointerType === "mouse" && e.button !== 0)) return;
     g.startX = e.clientX;
     g.startY = e.clientY;
@@ -70,6 +72,16 @@ const SwipeRow = ({ left, right, onTap, onLongPress, className = "", children })
     const dx = info.offset.x;
     if (right && dx > TRIGGER) right.onTrigger();
     else if (left && dx < -TRIGGER) left.onTrigger();
+  };
+
+  const onContextMenu = e => {
+    const menu = onMenu || onTap || onLongPress;
+    if (!isMouseMenu(e, gesture.current.pointer)) return e.preventDefault();
+    if (!menu) return;
+    e.preventDefault();
+    clear();
+    rememberPoint(e.clientX, e.clientY);
+    menu(e);
   };
 
   const onClick = e => {
@@ -104,7 +116,7 @@ const SwipeRow = ({ left, right, onTap, onLongPress, className = "", children })
         onPointerMove={onPointerMove}
         onPointerUp={clear}
         onPointerCancel={clear}
-        onContextMenu={e => e.preventDefault()}
+        onContextMenu={onContextMenu}
         onClick={onClick}
       >
         {children}

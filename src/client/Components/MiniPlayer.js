@@ -9,7 +9,7 @@ const DISTANCE = 36;
 const VELOCITY = 450;
 
 // Swipe up (or tap) to open Now Playing; the vertical axis locks after ~10px
-const MiniPlayer = ({ song, playing, positionMs, receivedAt, ticking, duration, onOpen, onPlayPause }) => {
+const MiniPlayer = ({ song, playing, positionMs, receivedAt, ticking, duration, canPause, onOpen, onPlayPause }) => {
   const dragged = useRef(false);
   const seconds = usePosition({ positionMs, receivedAt, ticking, duration });
   const pct = duration > 0 ? Math.min(100, (seconds / duration) * 100) : 0;
@@ -44,10 +44,12 @@ const MiniPlayer = ({ song, playing, positionMs, receivedAt, ticking, duration, 
           <div className="mp-artist">{artistLine(song)}</div>
         </div>
       </button>
-      <button type="button" className="mp-play" aria-label={playing ? "Pause" : "Play"} onClick={onPlayPause}>
-        {playing ? <IoPause /> : <IoPlay />}
-      </button>
-      <button type="button" className="mp-up" aria-label="Open Now Playing" onClick={onOpen}>
+      {canPause && (
+        <button type="button" className="mp-play" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} onClick={onPlayPause}>
+          {playing ? <IoPause /> : <IoPlay />}
+        </button>
+      )}
+      <button type="button" className="mp-up" aria-label="Open Now Playing" title="Open Now Playing" onClick={onOpen}>
         <IoChevronUp />
       </button>
       <div className="mp-progress"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>

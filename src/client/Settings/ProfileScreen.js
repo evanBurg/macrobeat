@@ -75,7 +75,7 @@ class ProfileScreen extends Component {
       <motion.div {...overlay().panel} className="se se-avatar">
         <ScrollLock />
         <BackClose onClose={this.props.close} />
-        <button type="button" className="se-close" aria-label="Close edit profile" onClick={this.props.close}>
+        <button type="button" className="se-close" aria-label="Close edit profile" title="Close edit profile" onClick={this.props.close}>
           <IoClose />
         </button>
         <Header className="se-avatar-title">Edit profile</Header>

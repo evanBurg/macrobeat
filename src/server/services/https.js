@@ -3,7 +3,10 @@ import path from "node:path";
 import https from "node:https";
 import { BlockList, isIP } from "node:net";
 import { X509Certificate } from "node:crypto";
-import { config, util } from "../utilities/index.js";
+import { config } from "../utilities/index.js";
+import { logger } from "../utilities/logger.js";
+
+const log = logger(`server`);
 
 const DAY_MS = 24 * 3600 * 1000;
 const WARN_DAYS = 14;
@@ -58,22 +61,22 @@ export const startHttps = ({ app, io, domain = config.HTTPS_DOMAIN, port = confi
   try {
     current = readCert(dir);
   } catch (err) {
-    util.log(`https: couldn't read the certificate: ${err.message}`);
+    log.warn(`https: couldn't read the certificate`, { err });
     return () => {};
   }
   if (!current) {
-    util.log(`https: no certificate yet for ${domain}. Run pnpm cert to get one`);
+    log.warn(`https: no certificate yet for ${domain}. Run pnpm cert to get one`);
     return () => {};
   }
-  if (!current.x509.checkHost(domain)) util.log(`https: the certificate isn't for ${domain}. Run pnpm cert to get a new one`);
+  if (!current.x509.checkHost(domain)) log.warn(`https: the certificate isn't for ${domain}. Run pnpm cert to get a new one`);
 
   const server = https.createServer({ cert: current.cert, key: current.key }, app);
   server.on(`connection`, socket => {
     if (!isLocalAddress(socket.remoteAddress)) socket.destroy();
   });
-  server.on(`error`, err => util.log(`https unavailable on port ${port}: ${err.message}`));
+  server.on(`error`, err => log.warn(`https unavailable`, { port, err }));
   io.attach(server);
-  server.listen(port, () => util.log(`https: serving ${httpsUrl(domain, port)}`));
+  server.listen(port, () => log.info(`https: serving ${httpsUrl(domain, port)}`, { daysLeft: daysLeft(current.expires) }));
 
   // Picks up a renewed certificate without a restart, and nags while it's close to expiring
   const check = () => {
@@ -82,13 +85,13 @@ export const startHttps = ({ app, io, domain = config.HTTPS_DOMAIN, port = confi
       if (next && !next.cert.equals(current.cert)) {
         server.setSecureContext({ cert: next.cert, key: next.key });
         current = next;
-        util.log(`https: loaded the renewed certificate`);
+        log.info(`https: loaded the renewed certificate`);
       }
     } catch (err) {
-      util.log(`https: couldn't reload the certificate: ${err.message}`);
+      log.warn(`https: couldn't reload the certificate`, { err });
     }
     const warning = expiryWarning(current.expires);
-    if (warning) util.log(warning);
+    if (warning) log.warn(warning);
   };
   check();
   const timer = setInterval(check, 12 * 3600 * 1000);

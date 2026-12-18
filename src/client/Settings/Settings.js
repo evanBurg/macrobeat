@@ -11,6 +11,7 @@ import { ScrollLock, overlay } from "../Components/motion";
 import { BackClose } from "../Components/backStack";
 import { mediaControlsSupported } from "../mediaControls";
 import { InstallRow } from "../Install/InstallRow";
+import { LinkRow } from "../Link/LinkDevice";
 import "./Settings.css";
 
 class Settings extends Component {
@@ -27,11 +28,11 @@ class Settings extends Component {
       <motion.div {...overlay().panel} className="se">
         <ScrollLock />
         <BackClose onClose={() => ctx.settingsOpen(false)} />
-        <button type="button" className="se-close" aria-label="Close settings" onClick={() => ctx.settingsOpen(false)}>
+        <button type="button" className="se-close" aria-label="Close settings" title="Close settings" onClick={() => ctx.settingsOpen(false)}>
           <IoClose />
         </button>
         <div className="se-profile">
-          <button type="button" className="se-face" aria-label="Edit your profile" onClick={() => this.setState({ editing: true })}>
+          <button type="button" className="se-face" aria-label="Edit your profile" title="Edit your profile" onClick={() => this.setState({ editing: true })}>
             <UserAvatar id={User.id} name={User.user} version={User.avatarVersion} size={96} />
             <span className="se-face-edit"><IoPencil /></span>
           </button>
@@ -39,6 +40,7 @@ class Settings extends Component {
           {isHost ? <HostBadge /> : <Text>Guest</Text>}
         </div>
 
+        <div className="se-title">Party</div>
         <div className="se-group">
           <div className="se-row">
             <Text className="se-label">Join code</Text>
@@ -58,8 +60,9 @@ class Settings extends Component {
           )}
         </div>
 
-        {mediaControlsSupported() && (
-          <div className="se-group se-device">
+        <div className="se-title">This device</div>
+        <div className="se-group">
+          {mediaControlsSupported() && (
             <button type="button" role="switch" aria-checked={ctx.mediaControls} className="se-row se-toggle" onClick={() => ctx.setMediaControls(!ctx.mediaControls)}>
               <span className="se-text">
                 <span className="se-label">Show in media controls</span>
@@ -67,10 +70,20 @@ class Settings extends Component {
               </span>
               <span className={`se-switch ${ctx.mediaControls ? "se-switch-on" : ""}`} aria-hidden="true"><i /></span>
             </button>
-          </div>
-        )}
+          )}
 
-        <InstallRow />
+          {ctx.desktopNotificationsSupported && (
+            <button type="button" role="switch" aria-checked={ctx.desktopNotifications} className="se-row se-toggle" onClick={() => ctx.setDesktopNotifications(!ctx.desktopNotifications)}>
+              <span className="se-text">
+                <span className="se-label">Desktop notifications</span>
+                <span className="se-hint">A heads up when your song comes on or someone @mentions you while this tab is hidden.</span>
+              </span>
+              <span className={`se-switch ${ctx.desktopNotifications ? "se-switch-on" : ""}`} aria-hidden="true"><i /></span>
+            </button>
+          )}
+          <InstallRow />
+          <LinkRow />
+        </div>
 
         <div className="se-title">Your status</div>
         <StatusEditor />

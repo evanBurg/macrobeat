@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { RULES, authorize, canRemove, splitRemovable, canReorder, canSetRole } from "./permissions.js";
+import { RULES, authorize, canRemove, splitRemovable, canReorder, canSetRole, canPause } from "./permissions.js";
 import { ROOT } from "../utilities/config.js";
 
 const host = { unique_id: `h`, user_name: `Host`, account_type: `host`, banned: 0 };
@@ -16,7 +16,7 @@ describe(`authorize`, () => {
       [host, guest, stranger, null].forEach(user => expect(authorize(event, user).ok).toBe(true));
     });
     expect(byAccess(`open`).sort()).toEqual(
-      [`getupdate`, `identify`, `init`, `ping:check`, `speaker:ended`, `speaker:control`, `speaker:error`, `speaker:position`, `speaker:register`].sort()
+      [`getupdate`, `identify`, `init`, `link:redeem`, `ping:check`, `speaker:ended`, `speaker:control`, `speaker:error`, `speaker:position`, `speaker:register`, `speaker:state`].sort()
     );
   });
 
@@ -26,7 +26,7 @@ describe(`authorize`, () => {
       expect(authorize(event, guest).ok).toBe(true);
     });
     expect(byAccess(`member`)).toEqual(
-      expect.arrayContaining([`queue`, `queueMultiple`, `addToLibraryMultiple`, `playNext`, `playNextMultiple`, `playpause`, `removeFromQueue`, `reorder`])
+      expect.arrayContaining([`link:create`, `queue`, `queueMultiple`, `addToLibraryMultiple`, `playNext`, `playNextMultiple`, `play`, `pause`, `playpause`, `removeFromQueue`, `reorder`])
     );
   });
 
@@ -155,5 +155,22 @@ describe(`party feature events`, () => {
     });
     expect(authorize(`settings:update`, guest)).toEqual({ ok: false, message: `Only hosts can change party settings` });
     expect(authorize(`settings:update`, host).ok).toBe(true);
+  });
+});
+
+describe(`canPause`, () => {
+  it(`always lets hosts play and pause`, () => {
+    expect(canPause(host, false).ok).toBe(true);
+    expect(canPause(host, true).ok).toBe(true);
+  });
+
+  it(`lets guests only when the host turned it on`, () => {
+    expect(canPause(guest, false)).toEqual({ ok: false, message: `Only the host can pause right now` });
+    expect(canPause(guest, undefined).ok).toBe(false);
+    expect(canPause(guest, true).ok).toBe(true);
+  });
+
+  it(`does not treat a banned host as a host`, () => {
+    expect(canPause({ ...host, banned: 1 }, false).ok).toBe(false);
   });
 });

@@ -64,3 +64,14 @@ describe(`createVoteSkip`, () => {
     expect(votes.reached(1, { voteSkipPercent: 10, voteSkipMin: 1 })).toBe(false);
   });
 });
+
+describe(`rename`, () => {
+  it(`moves a vote to the merged profile without double counting`, () => {
+    const votes = createVoteSkip();
+    votes.follow(`q1`);
+    votes.toggle(`old`);
+    votes.toggle(`new`);
+    votes.rename(`old`, `new`);
+    expect(votes.state(3, defaults).votes).toEqual([`new`]);
+  });
+});

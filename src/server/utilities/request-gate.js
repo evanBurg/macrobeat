@@ -1,5 +1,7 @@
 import { USER_AGENT } from "./config.js";
-import { log } from "./util.js";
+import { logger } from "./logger.js";
+
+const log = logger(`search`);
 
 export class CooldownError extends Error {
   constructor(name, seconds, reason) {
@@ -66,7 +68,7 @@ export const createRequestGate = ({ name, concurrency = 2, minIntervalMs = 0, ti
       nextStart = Date.now() + wait + minIntervalMs;
       if (wait > 0) await sleep(wait);
       calls += 1;
-      log(`${name} api calls: ${calls}`);
+      log.debug(`api call`, { api: name, calls, waitedMs: wait > 0 ? wait : undefined });
       return await fn();
     } finally {
       release();
@@ -84,7 +86,7 @@ export const createRequestGate = ({ name, concurrency = 2, minIntervalMs = 0, ti
       if (res.status === 429) {
         const seconds = retryAfterSeconds(res.headers.get(`Retry-After`));
         cooldown(seconds);
-        log(`${name} rate limited, pausing for ${seconds}s`);
+        log.warn(`rate limited, pausing`, { api: name, seconds });
         throw new CooldownError(name, seconds);
       }
       return res;

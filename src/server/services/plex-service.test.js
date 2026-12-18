@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toResult, isArtPath, isPartKey, toAlbumCard, toAlbumDetail, mergeTracks } from "./plex-service.js";
+import { toResult, isArtPath, isPartKey, toAlbumCard, toAlbumDetail, mergeTracks, orderBases } from "./plex-service.js";
 
 const track = (extra = {}) => ({
   title: `Song`,
@@ -124,5 +124,15 @@ describe(`mergeTracks`, () => {
 
   it(`works with no albums`, () => {
     expect(mergeTracks([t(`a`)], [], 5).map(x => x.id)).toEqual([`a`]);
+  });
+});
+
+describe("orderBases", () => {
+  const bases = ["http://home:32400", "http://public:11891"];
+  it("tries the address that answered last first", () => {
+    expect(orderBases(bases, "http://public:11891")).toEqual(["http://public:11891", "http://home:32400"]);
+  });
+  it("keeps the configured order otherwise", () => {
+    expect(orderBases(bases, "http://gone")).toEqual(bases);
   });
 });

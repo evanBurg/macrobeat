@@ -39,6 +39,7 @@ import {
   createParty,
   createHostSecret,
   createHostClaim,
+  createDeviceLinks,
   createQueueStore,
   advertiseMdns,
   friendlyUrl,
@@ -48,6 +49,14 @@ import pkg from "./package.json" with { type: "json" };
 import { util, config, avatarPresets } from "./src/server/utilities/index.js";
 import { cleanTrack, cleanTracks } from "./src/server/utilities/track.js";
 import { createRateLimiter } from "./src/server/utilities/rate-limit.js";
+import { logger, httpLogger, printPrivate } from "./src/server/utilities/logger.js";
+
+const log = logger(`server`);
+const socketLog = logger(`socket`);
+const queueLog = logger(`queue`);
+const playbackLog = logger(`playback`);
+const speakerLog = logger(`speaker`);
+const partyLog = logger(`party`);
 
 const app = express();
 const port = config.PORT;
@@ -66,14 +75,17 @@ const Player = new Playback({ engine, cache, history, loudness });
 const queueStore = createQueueStore({ engine, player: Player });
 const party = createParty({ friendlyUrl: config.MDNS_ENABLED && !config.PUBLIC_URL ? friendlyUrl() : null });
 const voteSkip = createVoteSkip();
+const deviceLinks = createDeviceLinks();
 const reactions = reactionsService.createReactions();
 const autoplay = createAutoplay();
 const linkLimiter = createRateLimiter({ max: 3, windowMs: 60 * 1000 });
 const nameOf = id => (id ? User.findUser(id)?.user_name || `someone` : `Macrobeat`);
+const songList = items => items.map(item => item.track.Name).join(`, `);
 const intake = createIntake({ engine, settings, nameOf });
 const hostSecret = createHostSecret({ getJoinUrl: party.joinUrl });
 const hostClaim = createHostClaim({ hostSecret });
 
+app.use(httpLogger);
 app.use(express.json({ limit: `5mb` }));
 
 app.use(`/api/search`, searchroutes);
@@ -123,7 +135,7 @@ const enrichUrlTrack = async item => {
       Image: info.thumbnail || item.track.Image
     });
   } catch (e) {
-    util.log(`url metadata lookup failed: ${e.message}`);
+    queueLog.warn(`url metadata lookup failed`, { song: item.track.Name, error: e.message });
   }
 };
 
@@ -135,7 +147,7 @@ const enrichQueueItems = items =>
       const fields = await lookupTrackFields(item.track);
       if (fields) engine.updateTrack(item.queueId, fields);
     } catch (e) {
-      util.log(`queue metadata lookup failed: ${e.message}`);
+      queueLog.warn(`queue metadata lookup failed`, { song: item.track.Name, error: e.message });
     }
   });
 
@@ -333,6 +345,7 @@ const bootId = crypto.randomUUID();
 
 io.on(`connection`, socket => {
   socket.emit(`server:hello`, { bootId });
+  socketLog.debug(`connected`, { socket: socket.id, address: socket.handshake.address });
   emitAll(socket);
 
   // The client sends its id with every (re)connect, so it is known before any other event
@@ -343,6 +356,7 @@ io.on(`connection`, socket => {
     else {
       socket.userId = handshakeId;
       if (permissions.isIdentified(known)) setOnline(handshakeId);
+      socketLog.info(`connected`, { who: known?.user_name || `new guest`, socket: socket.id });
     }
   }
 
@@ -368,6 +382,7 @@ io.on(`connection`, socket => {
       if (!verdict.ok) {
         // Not identified yet (a reconnect still in flight): let the client retry instead of scolding
         if (ack && !permissions.isIdentified(user)) return reply({ ok: false, retry: true });
+        socketLog.debug(`denied`, { event, who: user?.user_name || `unknown`, reason: verdict.message });
         toast(socket, verdict.message);
         return reply({ ok: false });
       }
@@ -411,10 +426,12 @@ io.on(`connection`, socket => {
     const joining = !permissions.isIdentified(existing);
     const user = identity.electHost(identity.applyProfile(id, profile));
     if (joining) chat.startFresh(id);
+    socketLog.info(joining ? `joined the party` : `updated their profile`, { who: user.user_name, role: user.account_type });
     User.touch(id);
     setOnline(id);
     emitQueue();
-    socket.emit(`init`, loggedIn(user));
+    // A linked person's other devices pick up the new name and picture too
+    socketsOf(id).forEach(s => s.emit(`init`, loggedIn(user)));
   });
 
   on(`getupdate`, () => emitAll(socket));
@@ -475,11 +492,58 @@ io.on(`connection`, socket => {
     socket.emit(`host:claimed`);
   });
 
+  on(`link:create`, (data, user) => {
+    const result = deviceLinks.create(user.unique_id);
+    if (!result.ok) return toast(socket, result.message);
+    partyLog.info(`link code made`, { who: user.user_name });
+    socket.emit(`link:code`, { code: result.code, expiresAt: result.expiresAt });
+  });
+
+  // The device sending this becomes the code owner's person: its profile folds into theirs
+  on(`link:redeem`, ({ code } = {}) => {
+    const fromId = socket.userId;
+    if (!fromId) return toast(socket, `Couldn't tell who you are. Refresh and try again`);
+    const result = deviceLinks.redeem(code, fromId);
+    if (!result.ok) {
+      socket.emit(`link:failed`, { message: result.message });
+      return toast(socket, result.message);
+    }
+    const ownerId = result.ownerId;
+    const old = User.findUser(fromId);
+    let merged;
+    try {
+      merged = User.merge(fromId, ownerId);
+    } catch (err) {
+      partyLog.error(`couldn't link devices`, { error: err.message });
+      socket.emit(`link:failed`, { message: `Couldn't link the devices` });
+      return toast(socket, `Couldn't link the devices`);
+    }
+    engine.reassign(fromId, ownerId);
+    voteSkip.rename(fromId, ownerId);
+    const moved = socketsOf(fromId);
+    moved.forEach(s => (s.userId = ownerId));
+    setOffline(fromId);
+    setOnline(ownerId);
+    partyLog.info(`linked a device`, { who: merged.user_name, was: old?.user_name || `new guest` });
+    moved.forEach(s => s.emit(`link:done`, { id: ownerId }));
+    socketsOf(ownerId).filter(s => !moved.includes(s)).forEach(s => s.emit(`init`, loggedIn(merged)));
+    io.emit(`status:changed`, { userId: fromId, status: null });
+    emitQueue();
+    emitPresence();
+    emitHistoryChanged();
+    emitLibraryChanged();
+    emitPlaylistsChanged();
+    queueStore.flush();
+  });
+
   // ---- queue ----
-  const finishAdd = ({ items, duplicates, limited }, requested) => {
+  // `announce` is off where the caller sends its own "Added n from X" toast
+  const finishAdd = ({ items, duplicates, limited }, requested, user, announce = true) => {
     if (limited) toast(socket, limited);
     if (duplicates.length) toast(socket, duplicateMessage(duplicates, requested), items.length ? `info` : `error`);
     if (!items.length) return items;
+    queueLog.info(`added`, { by: user.user_name, count: items.length, songs: songList(items) });
+    if (announce) toast(socket, items.length === 1 ? `Added ${items[0].track.Name}` : `Added ${items.length} songs`, `info`);
     Player.afterAdd(items);
     enrichQueueItems(items);
     return items;
@@ -488,13 +552,13 @@ io.on(`connection`, socket => {
   on(`queue`, (song, user) => {
     const track = cleanTrack(song);
     if (!track) return socket.emit(`queueError`);
-    finishAdd(intake.add(user, [track]), 1);
+    finishAdd(intake.add(user, [track]), 1, user);
   });
 
   on(`queueMultiple`, (songArray, user) => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`queueError`);
-    finishAdd(intake.add(user, tracks), tracks.length);
+    finishAdd(intake.add(user, tracks), tracks.length, user);
   });
 
   on(`queueUrl`, async (data, user) => {
@@ -504,10 +568,10 @@ io.on(`connection`, socket => {
     try {
       const result = await linkQueue.linkToTracks(url);
       if (!result.tracks) return toast(socket, result.message, result.type);
-      const items = finishAdd(intake.add(user, result.tracks), result.tracks.length);
+      const items = finishAdd(intake.add(user, result.tracks), result.tracks.length, user, !result.playlist);
       if (result.playlist && items.length) toast(socket, `Added ${items.length} songs from ${result.playlist}`, `info`);
     } catch (e) {
-      util.log(`queueUrl failed: ${e.message}`);
+      queueLog.warn(`couldn't read a pasted link`, { by: user.user_name, error: e.message });
       toast(socket, `Couldn't read that link`);
     }
   });
@@ -518,18 +582,19 @@ io.on(`connection`, socket => {
     if (queued) {
       const verdict = permissions.canRemove(user, queued);
       if (!verdict.ok) return toast(socket, `Only hosts can move songs others added`);
+      queueLog.info(`moved up next`, { by: user.user_name, song: queued.track.Name });
       engine.moveNext(queued.queueId);
       return;
     }
     const track = cleanTrack(song);
     if (!track) return socket.emit(`playNextError`);
-    finishAdd(intake.playNext(user, [track]), 1);
+    finishAdd(intake.playNext(user, [track]), 1, user);
   });
 
   on(`playNextMultiple`, (songArray, user) => {
     const tracks = cleanTracks(songArray);
     if (!tracks.length) return socket.emit(`playNextError`);
-    finishAdd(intake.playNext(user, tracks), tracks.length);
+    finishAdd(intake.playNext(user, tracks), tracks.length, user);
   });
 
   on(`removeFromQueue`, (song, user) => {
@@ -538,6 +603,7 @@ io.on(`connection`, socket => {
     if (item) {
       const verdict = permissions.canRemove(user, item);
       if (!verdict.ok) return toast(socket, verdict.message);
+      queueLog.info(`removed`, { by: user.user_name, song: item.track.Name });
     }
     Player.afterRemove(engine.remove(song.queueId));
   });
@@ -546,41 +612,82 @@ io.on(`connection`, socket => {
     const ids = new Set((Array.isArray(songs) ? songs : []).map(song => song?.queueId).filter(Boolean));
     const { allowed, denied } = permissions.splitRemovable(user, engine.items.filter(it => ids.has(it.queueId)));
     if (denied) toast(socket, `Only hosts can remove songs others added`);
-    if (allowed.length) Player.afterRemove(engine.removeMany(allowed.map(it => it.queueId)));
+    if (!allowed.length) return;
+    queueLog.info(`removed`, { by: user.user_name, count: allowed.length, songs: songList(allowed) });
+    Player.afterRemove(engine.removeMany(allowed.map(it => it.queueId)));
   });
 
   on(`reorder`, (newQueue, user) => {
     const order = Array.isArray(newQueue) ? newQueue : [];
     const verdict = permissions.canReorder(user, engine.items, engine.resolveOrder(order));
     if (!verdict.ok) return toast(socket, verdict.message);
+    queueLog.info(`reordered`, { by: user.user_name });
     engine.reorder(order);
   });
 
-  on(`clearQueue`, () => {
+  on(`clearQueue`, (data, user) => {
+    queueLog.info(`cleared the queue`, { by: user.user_name, songs: engine.length });
     Player.clear();
     queueStore.flush();
   });
 
-  on(`shuffle`, () => engine.shuffle());
+  on(`shuffle`, (data, user) => {
+    queueLog.info(`shuffled`, { by: user.user_name });
+    engine.shuffle();
+  });
 
-  on(`repeat`, () => engine.cycleRepeat());
+  on(`repeat`, (data, user) => {
+    engine.cycleRepeat();
+    queueLog.info(`repeat changed`, { by: user.user_name, repeat: engine.repeat });
+  });
 
-  on(`jumpTo`, ({ queueId } = {}) => Player.jumpTo(queueId));
+  on(`jumpTo`, ({ queueId } = {}, user) => {
+    playbackLog.info(`jumped to a song`, { by: user.user_name, song: engine.items.find(it => it.queueId === queueId)?.track.Name ?? queueId });
+    Player.jumpTo(queueId);
+  });
 
   // ---- transport ----
-  on(`play`, () => Player.resume());
+  // Tells everyone else only when the music really started or stopped, not on a repeated press
+  const transport = (event, user, action) => {
+    const verdict = permissions.canPause(user, settings.get(`guestsCanPause`));
+    if (!verdict.ok) {
+      playbackLog.info(`blocked a guest pause`, { by: user.user_name, event });
+      return toast(socket, verdict.message);
+    }
+    const before = Player.wantsToPlay();
+    action();
+    const after = Player.wantsToPlay();
+    if (before === after) return playbackLog.debug(`${event} changed nothing`, { by: user.user_name, status: Player.status });
+    playbackLog.info(after ? `hit play` : `paused`, { by: user.user_name, event, song: engine.current?.track.Name });
+    const message = after ? `${user.user_name} hit play` : `${user.user_name} paused`;
+    io.sockets.sockets.forEach(s => s.userId !== user.unique_id && toast(s, message, `info`));
+  };
 
-  on(`volume`, volume => Player.setVolume(volume));
+  on(`play`, (data, user) => transport(`play`, user, () => Player.resume()));
 
-  on(`playpause`, () => Player.toggle());
+  on(`pause`, (data, user) => transport(`pause`, user, () => Player.pause()));
 
-  on(`prevTrack`, () => Player.prev());
+  on(`playpause`, (data, user) => transport(`playpause`, user, () => Player.toggle()));
 
-  on(`nextTrack`, () => Player.next());
+  on(`volume`, (volume, user) => {
+    Player.setVolume(volume);
+    playbackLog.debug(`volume`, { by: user.user_name, level: Player.volume });
+  });
 
-  on(`scrub`, data => {
+  on(`prevTrack`, (data, user) => {
+    playbackLog.info(`previous`, { by: user.user_name, from: engine.current?.track.Name });
+    Player.prev();
+  });
+
+  on(`nextTrack`, (data, user) => {
+    playbackLog.info(`skipped`, { by: user.user_name, song: engine.current?.track.Name });
+    Player.next();
+  });
+
+  on(`scrub`, (data, user) => {
     const ms = data && Number.isFinite(data.positionMs) ? data.positionMs : Number(data && data.timestamp) * 1000;
     if (Number.isFinite(ms)) {
+      playbackLog.info(`seeked`, { by: user.user_name, to: Math.round(ms / 1000) + `s` });
       Player.seek(ms);
     } else {
       socket.emit(`scrubError`);
@@ -594,6 +701,7 @@ io.on(`connection`, socket => {
     if (!current || (queueId && queueId !== current.queueId)) return;
     voteSkip.follow(current.queueId);
     voteSkip.toggle(user.unique_id);
+    playbackLog.debug(`skip vote`, { by: user.user_name, song: current.track.Name });
     syncVotes();
   });
 
@@ -604,9 +712,10 @@ io.on(`connection`, socket => {
     io.emit(`reaction`, result.reaction);
   });
 
-  on(`settings:update`, data => {
+  on(`settings:update`, (data, user) => {
     const result = settings.update(data);
     if (!result.ok) return toast(socket, result.message);
+    partyLog.info(`setting changed`, { by: user.user_name, key: result.key, value: result.value });
     emitSettings();
     if (result.key === `normalizeVolume`) {
       if (result.value) loudness.scheduleUnmeasured();
@@ -626,7 +735,7 @@ io.on(`connection`, socket => {
         io.emit(`reloadLibrary`, getLibrary());
         enrichSong(record, () => io.emit(`reloadLibrary`, getLibrary()));
       } catch (err) {
-        util.log(err.message);
+        log.error(`couldn't save to the library`, { error: err.message });
         socket.emit(`addToLibraryError`);
       }
     } else {
@@ -642,7 +751,7 @@ io.on(`connection`, socket => {
       io.emit(`reloadLibrary`, getLibrary());
       records.forEach(record => enrichSong(record, () => io.emit(`reloadLibrary`, getLibrary())));
     } catch (err) {
-      util.log(err.message);
+      log.error(`couldn't save to the library`, { error: err.message });
       socket.emit(`addToLibraryError`);
     }
   });
@@ -742,7 +851,7 @@ io.on(`connection`, socket => {
   on(`playlist:queue`, (data, user) => {
     const result = playlists.tracksToQueue(data);
     if (!result.ok) return toast(socket, result.message);
-    const items = finishAdd(intake.add(user, result.tracks), result.tracks.length);
+    const items = finishAdd(intake.add(user, result.tracks), result.tracks.length, user, false);
     if (items.length) toast(socket, `Queued ${items.length} from ${result.name}`, `info`);
   });
 
@@ -751,7 +860,8 @@ io.on(`connection`, socket => {
   );
 
   // ---- speaker protocol ----
-  on(`speaker:select`, ({ speakerId } = {}) => {
+  on(`speaker:select`, ({ speakerId } = {}, user) => {
+    speakerLog.debug(`speaker select`, { by: user.user_name, speaker: speakerId });
     if (!Player.selectSpeaker(speakerId)) toast(socket, `That speaker isn't connected`);
   });
 
@@ -763,11 +873,15 @@ io.on(`connection`, socket => {
 
   on(`speaker:error`, data => Player.onError(socket.id, data));
 
+  on(`speaker:state`, data => Player.onSpeakerState(socket.id, util.asObject(data)));
+
   on(`speaker:control`, ({ action } = {}) => {
-    if (!Player.control(socket.id, action)) toast(socket, `Only the TV can use the remote`);
+    if (!Player.control(socket.id, action)) return toast(socket, `Only the TV can use the remote`);
+    playbackLog.info(`tv remote`, { action, status: Player.status });
   });
 
-  socket.on(`disconnect`, () => {
+  socket.on(`disconnect`, reason => {
+    socketLog.info(`disconnected`, { who: socket.userId ? nameOf(socket.userId) : `device`, socket: socket.id, reason });
     Player.removeSpeaker(socket.id);
     if (socket.userId) {
       const stillHere = [...io.sockets.sockets.values()].some(s => s.userId === socket.userId);
@@ -784,7 +898,7 @@ ensureYtdlp()
     Player.warm();
     updateYtdlpInBackground();
   })
-  .catch(err => util.log(`yt-dlp unavailable, playback will fail: ${err.message}`));
+  .catch(err => log.error(`yt-dlp unavailable, playback will fail`, { error: err.message }));
 
 cache.evict();
 
@@ -802,11 +916,11 @@ party.watch(() => io.emit(`party:changed`));
 queueStore.restore();
 
 const reassigned = User.reassignRetiredPresets(avatarPresets.findPreset, avatarPresets.randomPreset);
-if (reassigned) util.log(`gave ${reassigned} user(s) a new avatar after the preset set changed`);
+if (reassigned) log.info(`gave people a new avatar after the preset set changed`, { count: reassigned });
 
 server.listen(port, () => {
-  util.log(`listening on port ${port}`);
-  util.log(`host link (keep private): ${hostSecret.claimUrl()}`);
+  log.info(`listening`, { port, version: pkg.version });
+  printPrivate(`host link (keep private): ${hostSecret.claimUrl()}`);
   const stopMdns = advertiseMdns({ port, version: pkg.version });
   const stopHttps = startHttps({ app, io });
   const shutdown = () => {

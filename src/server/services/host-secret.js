@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "../utilities/index.js";
+import { registerSecret } from "../utilities/logger.js";
 
 const MIN_LENGTH = 3;
 const GENERATED_LENGTH = 16;
@@ -42,6 +43,7 @@ const sameSecret = (given, secret) => {
 };
 
 export const createHostSecret = ({ secret = loadHostSecret(), getJoinUrl }) => {
+  registerSecret(secret);
   const claimUrl = () => `${getJoinUrl().replace(/\/?$/, `/`)}host/${secret}`;
   const matches = given => typeof given === `string` && sameSecret(given, secret);
   return { claimUrl, matches };

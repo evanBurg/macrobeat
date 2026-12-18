@@ -1,5 +1,8 @@
 import { Bonjour } from "bonjour-service";
-import { config, util } from "../utilities/index.js";
+import { config } from "../utilities/index.js";
+import { logger } from "../utilities/logger.js";
+
+const log = logger(`server`);
 
 export const SERVICE_TYPE = `macrobeat`;
 
@@ -15,20 +18,20 @@ export const friendlyUrl = ({ host = hostName(), port = config.PUBLIC_PORT } = {
 export const advertise = ({ name = config.PARTY_NAME, port = config.PORT, version, enabled = config.MDNS_ENABLED, host = hostName() } = {}) => {
   if (!enabled) return () => {};
   try {
-    const bonjour = new Bonjour(undefined, err => util.log(`mdns error: ${err.message}`));
+    const bonjour = new Bonjour(undefined, err => log.warn(`mdns error`, { err }));
     const service = bonjour.publish({ name, type: SERVICE_TYPE, protocol: `tcp`, port, host, txt: { path: `/tv`, version } });
-    service.on?.(`error`, err => util.log(`mdns error: ${err.message}`));
-    util.log(`mdns: advertising _${SERVICE_TYPE}._tcp "${name}" on port ${port}`);
-    util.log(`mdns: friendly address ${friendlyUrl({ host, port })}`);
+    service.on?.(`error`, err => log.warn(`mdns error`, { err }));
+    log.info(`mdns advertising`, { service: `_${SERVICE_TYPE}._tcp`, name, port });
+    log.info(`friendly address ${friendlyUrl({ host, port })}`);
     return () => {
       try {
         bonjour.unpublishAll(() => bonjour.destroy());
       } catch (err) {
-        util.log(`mdns stop failed: ${err.message}`);
+        log.warn(`mdns stop failed`, { err });
       }
     };
   } catch (err) {
-    util.log(`mdns unavailable: ${err.message}`);
+    log.warn(`mdns unavailable`, { err });
     return () => {};
   }
 };

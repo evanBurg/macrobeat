@@ -1,5 +1,5 @@
 // Events that must go straight to the socket: they run before the server knows who this is, or are plumbing
-export const RAW_EVENTS = new Set(["init", "identify", "getupdate", "ping:check"]);
+export const RAW_EVENTS = new Set(["init", "identify", "getupdate", "ping:check", "link:redeem"]);
 
 export const OUTBOX_TIMEOUT_MS = 4000;
 export const MAX_ATTEMPTS = 3;

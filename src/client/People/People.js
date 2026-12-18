@@ -142,7 +142,7 @@ class People extends Component {
       <motion.div {...overlay().panel} className="pp">
         <ScrollLock />
         <BackClose onClose={this.props.close} />
-        <button type="button" className="se-close" aria-label="Close people" onClick={this.props.close}>
+        <button type="button" className="se-close" aria-label="Close people" title="Close people" onClick={this.props.close}>
           <IoClose />
         </button>
         <Header className="pp-title">People</Header>

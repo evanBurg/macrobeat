@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 export default props => (
   <motion.button
     type="button"
-    aria-label="Scroll to top"
+    aria-label="Scroll to top" title="Scroll to top"
     initial={{ scale: 0 }}
     animate={{ scale: 1 }}
     exit={{ scale: 0 }}

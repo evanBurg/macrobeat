@@ -6,6 +6,7 @@ import { trackType } from "./songActions";
 import { allPicked, songsOf } from "./selection";
 import { planActions, runAction } from "./selectionActions";
 import { plural } from "../Library/libraryTools";
+import ScrollRow from "./ScrollRow";
 import "./selection.css";
 
 const LOOK = {
@@ -44,7 +45,7 @@ const Bar = ({ ctx }) => {
   return (
     <motion.div className="sb" role="toolbar" aria-label="Selected songs" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
       <div className="sb-head">
-        <button type="button" className="sb-close" aria-label="Cancel selection" onClick={sel.clear}>
+        <button type="button" className="sb-close" aria-label="Cancel selection" title="Cancel selection" onClick={sel.clear}>
           <IoClose />
         </button>
         <div className="sb-count" aria-live="polite">{plural(sel.count, "song")} selected</div>
@@ -54,7 +55,7 @@ const Bar = ({ ctx }) => {
           </button>
         )}
       </div>
-      <div className="sb-actions">
+      <ScrollRow className="sb-actions">
         {plan.map(action => {
           const { icon: Icon, label, title } = LOOK[action.key];
           return (
@@ -64,7 +65,7 @@ const Bar = ({ ctx }) => {
             </button>
           );
         })}
-      </div>
+      </ScrollRow>
     </motion.div>
   );
 };

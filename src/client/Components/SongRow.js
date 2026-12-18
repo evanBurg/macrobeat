@@ -3,7 +3,7 @@ import React, { useContext, useEffect, useRef, useState } from "react";
 import { AppContext } from "../AppContext";
 import SwipeRow from "./SwipeRow";
 import { ScopeContext } from "./SelectionScope";
-import { songKey } from "./selection";
+import { clickPick, songKey } from "./selection";
 import { artistLine } from "./songText";
 import { rowActions, trackType } from "./songActions";
 import "./songrow.css";
@@ -28,6 +28,12 @@ const SongRow = ({ song, type, subtitle, trailing, number, swipe = true, quickAd
   const picking = !!ctx.selection && ctx.selection.active;
   const picked = picking && ctx.selection.has(songKey(song));
   const pick = () => ctx.selection.toggle(song, scope);
+  const tap = e => {
+    const mode = ctx.selection && clickPick(e);
+    if (mode === "range") return ctx.selection.range(song, scope);
+    if (mode === "toggle" || picking) return pick();
+    return (onTap || open)(e);
+  };
   const add = e => {
     e.stopPropagation();
     if (!ctx.Queue) return;
@@ -40,7 +46,7 @@ const SongRow = ({ song, type, subtitle, trailing, number, swipe = true, quickAd
   return (
     <SwipeRow
       {...(picking ? {} : actions || (swipe ? rowActions(ctx, song) : {}))}
-      onTap={picking ? pick : onTap || open}
+      onTap={tap}
       onLongPress={!picking && ctx.selection ? pick : undefined}
     >
       <div className={`sr ${picked ? "sr-picked" : ""}`}>
@@ -56,7 +62,7 @@ const SongRow = ({ song, type, subtitle, trailing, number, swipe = true, quickAd
           </span>
         )}
         {!picking && quickAdd && (
-          <button type="button" className={`sr-add ${added ? "sr-added" : ""}`} aria-label={`Add ${song.Name} to queue`} onClick={add}>
+          <button type="button" className={`sr-add ${added ? "sr-added" : ""}`} aria-label={`Add ${song.Name} to queue`} title="Add to queue" onClick={add}>
             {added ? <IoCheckmark /> : <IoAdd />}
           </button>
         )}

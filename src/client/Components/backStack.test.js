@@ -108,3 +108,22 @@ describe("createBackStack", () => {
     expect(history.at).toBe(0);
   });
 });
+
+describe("closeTop", () => {
+  const fakeHistory = () => ({ state: null, back: vi.fn(), go: vi.fn(), pushState: vi.fn(), replaceState: vi.fn() });
+
+  it("goes back when an overlay is open", () => {
+    const history = fakeHistory();
+    const stack = createBackStack(history);
+    stack.push(() => {});
+    expect(stack.closeTop()).toBe(true);
+    expect(history.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing with nothing open", () => {
+    const history = fakeHistory();
+    const stack = createBackStack(history);
+    expect(stack.closeTop()).toBe(false);
+    expect(history.back).not.toHaveBeenCalled();
+  });
+});

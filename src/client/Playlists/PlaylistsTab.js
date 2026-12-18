@@ -4,6 +4,7 @@ import { IoAdd, IoCheckmarkCircle, IoMusicalNotes } from "react-icons/io5";
 import { AppContext } from "../AppContext";
 import { UserAvatar } from "../Components/avatar";
 import Empty from "../Components/Empty";
+import ScrollRow from "../Components/ScrollRow";
 import { plural } from "../Library/libraryTools";
 import Collage from "./Collage";
 import PlaylistDetail from "./PlaylistDetail";
@@ -66,7 +67,7 @@ class PlaylistsTab extends Component {
     return (
       <section className="pl-section">
         <h2 className="pl-head">Your days</h2>
-        <div className="pl-days">
+        <ScrollRow className="pl-days">
           {!days && <CardSkeletons />}
           {days && days.length === 0 && <div className="pl-note">Songs you play each day collect here for a month.</div>}
           {days && days.map(day => (
@@ -77,7 +78,7 @@ class PlaylistsTab extends Component {
               {!day.saved && <span className="pl-card-hint">{expiryText(day.day)}</span>}
             </button>
           ))}
-        </div>
+        </ScrollRow>
       </section>
     );
   }

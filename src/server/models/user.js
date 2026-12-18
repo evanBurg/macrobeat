@@ -112,3 +112,56 @@ const removeStatements = [`DELETE FROM users WHERE unique_id = ?`, `DELETE FROM 
 
 // Gone, not banned: they can join again as someone new. Their chat, plays and playlists stay, shown as "Guest".
 export const removeUser = uniqueId => transaction(() => removeStatements.forEach(statement => statement.run(uniqueId)));
+
+const merged = db.prepare(`SELECT unique_id, banned, limited, account_type, last_seen FROM users WHERE unique_id = ?`);
+const reassignColumns = [
+  [`play_history`, `added_by`],
+  [`library_songs`, `added_by`],
+  [`chat_messages`, `sender`],
+  [`chat_messages`, `recipient`],
+  [`playlists`, `created_by`],
+  [`playlist_tracks`, `added_by`]
+];
+
+// The saved queue holds addedBy inside its JSON
+const remapQueueJson = (fromId, toId) => {
+  const row = db.prepare(`SELECT items_json FROM queue_state WHERE id = 1`).get();
+  if (!row) return;
+  const saved = JSON.parse(row.items_json);
+  const items = Array.isArray(saved) ? saved : saved?.items;
+  if (!Array.isArray(items) || !items.some(item => item?.addedBy === fromId)) return;
+  items.forEach(item => item?.addedBy === fromId && (item.addedBy = toId));
+  db.prepare(`UPDATE queue_state SET items_json = ? WHERE id = 1`).run(JSON.stringify(saved));
+};
+
+// Folds one device's profile into another in a single transaction; the first id's row is deleted.
+// Name and avatar stay the target's; host and banned win if either had them.
+export const merge = (fromId, toId) =>
+  transaction(() => {
+    const from = merged.get(fromId);
+    const to = merged.get(toId);
+    if (!to) throw new Error(`no user ${toId} to merge into`);
+    if (!from) return find.get(toId);
+    // Messages between the two would become notes to self
+    db.prepare(`DELETE FROM chat_messages WHERE (sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?)`).run(fromId, toId, toId, fromId);
+    reassignColumns.forEach(([table, column]) => db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`).run(toId, fromId));
+    db.prepare(
+      `INSERT INTO chat_reads (user_id, up_to) SELECT ?, up_to FROM chat_reads WHERE user_id = ?
+       ON CONFLICT (user_id) DO UPDATE SET up_to = MAX(up_to, excluded.up_to)`
+    ).run(toId, fromId);
+    db.prepare(`DELETE FROM chat_reads WHERE user_id = ?`).run(fromId);
+    // Keep the target's status; take the old one only when there is none
+    db.prepare(`UPDATE OR IGNORE statuses SET user_id = ? WHERE user_id = ?`).run(toId, fromId);
+    db.prepare(`DELETE FROM statuses WHERE user_id = ?`).run(fromId);
+    remapQueueJson(fromId, toId);
+    const role = from.account_type === `host` || to.account_type === `host` ? `host` : to.account_type;
+    db.prepare(`UPDATE users SET account_type = ?, banned = ?, limited = ?, last_seen = MAX(COALESCE(last_seen, 0), ?) WHERE unique_id = ?`).run(
+      role,
+      from.banned || to.banned ? 1 : 0,
+      from.limited || to.limited ? 1 : 0,
+      from.last_seen ?? 0,
+      toId
+    );
+    db.prepare(`DELETE FROM users WHERE unique_id = ?`).run(fromId);
+    return find.get(toId);
+  });

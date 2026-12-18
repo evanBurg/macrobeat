@@ -3,6 +3,7 @@ import { AppContext } from "../AppContext";
 import { UserAvatar } from "../Components/avatar";
 import { IoChevronForward, IoQrCode } from "react-icons/io5";
 import HeadButton from "./HeadButton";
+import ScrollRow from "../Components/ScrollRow";
 import { plural } from "../Library/libraryTools";
 import { isActive } from "../Status/statusTools";
 import "../Status/status.css";
@@ -14,9 +15,9 @@ const Presence = ({ contributors }) => {
     return (
       <section className="hm-section" aria-hidden="true">
         <div className="hm-head"><h2>Who's here</h2></div>
-        <div className="hm-strip">
+        <ScrollRow className="hm-strip">
           {Array.from({ length: 4 }, (_, i) => <span className="hm-person" key={i}><i className="skeleton hm-avatar-skel" /></span>)}
-        </div>
+        </ScrollRow>
       </section>
     );
   }
@@ -41,7 +42,7 @@ const Presence = ({ contributors }) => {
         )}
         <HeadButton icon={IoQrCode} aria-label="Show join QR code" onClick={openJoinQr}>Invite</HeadButton>
       </div>
-      <div className="hm-strip">
+      <ScrollRow className="hm-strip">
         {users.map(user => (
           <div className="hm-person" key={user.id}>
             <span className="hm-avatar">
@@ -53,7 +54,7 @@ const Presence = ({ contributors }) => {
             {plays.has(user.id) && <span className="hm-person-plays">{plural(plays.get(user.id), "play")}</span>}
           </div>
         ))}
-      </div>
+      </ScrollRow>
     </section>
   );
 };

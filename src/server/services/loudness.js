@@ -2,7 +2,9 @@ import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
 import os from "node:os";
 import { AudioCache } from "../models/index.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
+
+const log = logger(`cache`);
 
 // Only turn the loudest masters down to a typical modern level: the TV can lower the volume but never raise it,
 // so aiming lower (or boosting) left the whole party quieter
@@ -84,7 +86,8 @@ export class Loudness extends EventEmitter {
     this.ffmpeg = null;
     this.ready = find().then(found => {
       this.ffmpeg = found;
-      log(found ? `ffmpeg found (${found}); volume normalization available` : `ffmpeg not found; volume normalization is off`);
+      if (found) log.info(`ffmpeg found, volume normalization available`, { ffmpeg: found });
+      else log.info(`ffmpeg not found, volume normalization is off`);
     });
     this.queued = new Set();
     this.waiting = [];
@@ -120,11 +123,11 @@ export class Loudness extends EventEmitter {
         const lufs = await this._measure(this.ffmpeg, job.file);
         if (lufs !== null) {
           AudioCache.setLoudness(job.key, lufs);
-          log(`measured ${job.key}: ${lufs} LUFS`);
+          log.debug(`measured loudness`, { key: job.key, lufs });
           this.emit(`measured`, { key: job.key, lufs });
         }
       } catch (err) {
-        log(`loudness measurement failed for ${job.key}: ${err.message}`);
+        log.warn(`loudness measurement failed`, { key: job.key, err });
       }
       this.queued.delete(job.key);
     }

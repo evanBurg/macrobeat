@@ -1,3 +1,5 @@
+import { playPauseEvent } from "../playControl";
+
 class Queue {
   constructor(SongArray, CurrentlyPlayingIndex, Socket) {
     this._Queue = SongArray;
@@ -54,8 +56,8 @@ class Queue {
     }
   }
 
-  PlayPause(){
-    this._Socket.emit("playpause");
+  PlayPause(playing){
+    this._Socket.emit(playPauseEvent(playing));
   }
 
   Seek(seconds){

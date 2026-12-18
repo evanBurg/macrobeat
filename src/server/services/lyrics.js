@@ -1,7 +1,9 @@
 import { MetadataCache } from "../models/index.js";
 import { createRequestGate } from "../utilities/request-gate.js";
 import { LOOKUP_TTL, MISS_TTL } from "../utilities/config.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
+
+const log = logger(`search`);
 
 const BASE = `https://lrclib.net/api`;
 const MAX_SECONDS_OFF = 3;
@@ -88,4 +90,4 @@ export const lyricsForTrack = track => {
 };
 
 /** Warm the cache for a track; failures are only logged. */
-export const prefetch = track => lyricsForTrack(track).catch(err => log(`lyrics prefetch failed: ${err.message}`));
+export const prefetch = track => lyricsForTrack(track).catch(err => log.debug(`lyrics prefetch failed`, { err }));

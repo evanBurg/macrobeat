@@ -246,3 +246,15 @@ describe(`moveNext`, () => {
     });
   });
 });
+
+describe(`reassign`, () => {
+  it(`hands one person's songs to another`, () => {
+    let n = 0;
+    const engine = new QueueEngine({ idGenerator: () => `q${++n}` });
+    engine.add({ ID: `a` }, `old`);
+    engine.add({ ID: `b` }, `other`);
+    expect(engine.reassign(`old`, `new`)).toBe(1);
+    expect(engine.items.map(item => item.addedBy)).toEqual([`new`, `other`]);
+    expect(engine.reassign(`old`, `new`)).toBe(0);
+  });
+});

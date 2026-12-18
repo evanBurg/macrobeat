@@ -138,11 +138,11 @@ class CollectionView extends Component {
               <div className="cv-bg">{image && <BlurCanvas image={image} blur={3} tint="saturate(1.4) brightness(0.5)" />}</div>
               <div className="cv-scroll">
                 <div className="cv-bar" onPointerDown={start}>
-                  <button type="button" className="cv-btn" aria-label="Back" onPointerDown={e => e.stopPropagation()} onClick={close}>
+                  <button type="button" className="cv-btn" aria-label="Back" title="Back" onPointerDown={e => e.stopPropagation()} onClick={close}>
                     <IoChevronBack />
                   </button>
                   {!item.remote && (
-                    <button type="button" className="cv-btn" aria-label="More" onPointerDown={e => e.stopPropagation()} onClick={() => context.openContextMenu(item, type)}>
+                    <button type="button" className="cv-btn" aria-label="More" title="More" onPointerDown={e => e.stopPropagation()} onClick={() => context.openContextMenu(item, type)}>
                       <IoEllipsisHorizontal />
                     </button>
                   )}

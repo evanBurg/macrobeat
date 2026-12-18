@@ -1,0 +1,17 @@
+.ln-body { display: flex; flex-direction: column; gap: var(--space-5); padding-top: var(--space-2); }
+.ln-half { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; padding: var(--space-4); border-radius: var(--radius-l); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line); }
+.ln-title { font-size: var(--fs-lg); font-weight: 800; }
+.ln-sub.mb-text { margin-top: calc(var(--space-2) * -1); color: var(--text-3); }
+.ln-show { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); width: 100%; }
+.ln-qr { width: min(100%, 200px); }
+.ln-code { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 2.2rem; font-weight: 800; letter-spacing: 0.12em; color: var(--accent); }
+.ln-time { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-3); }
+.ln-expired .ln-code, .ln-expired .ln-qr { opacity: 0.35; }
+.ln-wait { min-height: 120px; display: flex; align-items: center; color: var(--text-3); }
+.ln-field { width: 100%; max-width: 280px; }
+.ln-field .mb-input { text-align: center; font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: var(--fs-xl); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.ln-warn { font-size: var(--fs-sm); line-height: 1.35; color: var(--text-3); }
+@media (min-width: 900px) {
+  .ln-body { flex-direction: row; align-items: stretch; }
+  .ln-half { flex: 1; }
+}

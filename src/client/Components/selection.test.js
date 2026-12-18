@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { NONE, allPicked, isPicked, positionsOf, selectAllEntries, songKey, songsOf, toggleEntry } from "./selection";
+import { NONE, allPicked, isPicked, positionsOf, selectAllEntries, songKey, songsOf, toggleEntry, rangeEntries, clickPick } from "./selection";
 
 const song = n => ({ ID: `id${n}`, Type: "youtube", Name: `Song ${n}` });
 const scope = (id, songs) => ({ id, songs });
@@ -55,5 +55,32 @@ describe("positionsOf", () => {
   it("finds the list positions of the picked songs", () => {
     expect(positionsOf([song(3), song(1)], [song(1), song(2), song(3)])).toEqual([0, 2]);
     expect(positionsOf([song(9)], [song(1)])).toEqual([]);
+  });
+});
+
+describe("rangeEntries", () => {
+  const songs = ["a", "b", "c", "d", "e"].map(id => ({ ID: id, Type: "youtube" }));
+  const scope = { id: "search", songs };
+  it("picks everything between the last pick and the clicked song", () => {
+    const one = toggleEntry(NONE, songs[1], scope);
+    const run = rangeEntries(one, songs[3], scope);
+    expect(run.entries.map(e => e.song.ID)).toEqual(["b", "c", "d"]);
+  });
+  it("works upwards too", () => {
+    const one = toggleEntry(NONE, songs[3], scope);
+    expect(rangeEntries(one, songs[0], scope).entries.map(e => e.song.ID)).toEqual(["d", "a", "b", "c"]);
+  });
+  it("just picks the song when there is nothing to start from", () => {
+    expect(rangeEntries(NONE, songs[2], scope).entries.map(e => e.song.ID)).toEqual(["c"]);
+  });
+});
+
+describe("clickPick", () => {
+  it("reads the modifier keys", () => {
+    expect(clickPick({ shiftKey: true })).toBe("range");
+    expect(clickPick({ ctrlKey: true })).toBe("toggle");
+    expect(clickPick({ metaKey: true })).toBe("toggle");
+    expect(clickPick({})).toBe(null);
+    expect(clickPick(undefined)).toBe(null);
   });
 });

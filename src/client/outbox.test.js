@@ -35,7 +35,7 @@ describe("retryDelay", () => {
 
 describe("raw events", () => {
   it("keeps connection plumbing out of the outbox", () => {
-    expect([...RAW_EVENTS].sort()).toEqual(["getupdate", "identify", "init", "ping:check"]);
+    expect([...RAW_EVENTS].sort()).toEqual(["getupdate", "identify", "init", "link:redeem", "ping:check"]);
   });
 });
 

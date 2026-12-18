@@ -2,7 +2,7 @@ import { IoChatbubbles, IoHome, IoLibrary, IoSearch, IoTime } from "react-icons/
 import React from "react";
 import "./chrome.css";
 
-const TABS = [
+export const TABS = [
   { label: "Home", icon: IoHome },
   { label: "Search", icon: IoSearch },
   { label: "Library", icon: IoLibrary },

@@ -76,10 +76,10 @@ class StatusEditor extends Component {
 
         {drawing ? (
           <div className="st-drawn">
-            <button type="button" className="st-thumb" aria-label="Edit drawing" onClick={() => this.setState({ padOpen: true, draft: drawing })}>
+            <button type="button" className="st-thumb" aria-label="Edit drawing" title="Edit drawing" onClick={() => this.setState({ padOpen: true, draft: drawing })}>
               <DrawingView drawing={drawing} label="Your status drawing" />
             </button>
-            <button type="button" className="st-remove" aria-label="Remove drawing" onClick={() => this.setState({ drawing: null })}><IoClose /></button>
+            <button type="button" className="st-remove" aria-label="Remove drawing" title="Remove drawing" onClick={() => this.setState({ drawing: null })}><IoClose /></button>
           </div>
         ) : (
           <button type="button" className="st-add" onClick={() => this.setState({ padOpen: true, draft: null })}><IoBrush /> Add a drawing</button>

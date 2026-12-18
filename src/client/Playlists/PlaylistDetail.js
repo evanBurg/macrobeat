@@ -100,8 +100,8 @@ class PlaylistDetail extends Component {
         <BackClose onClose={onClose} />
         <div className="pl-scroll">
           <div className="pl-bar" onPointerDown={start}>
-            <button type="button" className="cv-btn" aria-label="Back" onPointerDown={e => e.stopPropagation()} onClick={onClose}><IoChevronBack /></button>
-            {editable && <button type="button" className="cv-btn" aria-label="Delete playlist" onPointerDown={e => e.stopPropagation()} onClick={() => this.setState({ confirming: true })}><IoTrash /></button>}
+            <button type="button" className="cv-btn" aria-label="Back" title="Back" onPointerDown={e => e.stopPropagation()} onClick={onClose}><IoChevronBack /></button>
+            {editable && <button type="button" className="cv-btn" aria-label="Delete playlist" title="Delete playlist" onPointerDown={e => e.stopPropagation()} onClick={() => this.setState({ confirming: true })}><IoTrash /></button>}
           </div>
 
           {confirming && (
@@ -129,7 +129,7 @@ class PlaylistDetail extends Component {
                   {renaming === null ? (
                     <div className="pl-title">
                       <Header className="pl-name">{playlist.name}</Header>
-                      {editable && <button type="button" className="pl-edit" aria-label="Rename playlist" onClick={() => this.setState({ renaming: playlist.name })}><IoPencil /></button>}
+                      {editable && <button type="button" className="pl-edit" aria-label="Rename playlist" title="Rename playlist" onClick={() => this.setState({ renaming: playlist.name })}><IoPencil /></button>}
                     </div>
                   ) : (
                     <input

@@ -16,7 +16,7 @@ const PageHead = ({ heading }) => (
         {context.loading ? (
           <Loader />
         ) : (
-          <button type="button" className="mb-page-avatar" aria-label="Settings" onClick={() => context.settingsOpen(true)}>
+          <button type="button" className="mb-page-avatar" aria-label="Settings" title="Settings" onClick={() => context.settingsOpen(true)}>
             <UserAvatar id={context.User.id} name={context.User.user} version={context.User.avatarVersion} size={40} />
           </button>
         )}

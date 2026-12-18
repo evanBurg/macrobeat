@@ -2,9 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { PLEX_URL, PLEX_TOKEN, QUERY_LIMIT, USER_AGENT } from "../utilities/config.js";
+import { PLEX_URL, PLEX_URLS, PLEX_TOKEN, QUERY_LIMIT, USER_AGENT } from "../utilities/config.js";
 import { rankByMatch } from "./song-match.js";
 import { pickAlbum } from "./album-match.js";
+import { logger } from "../utilities/logger.js";
+
+const log = logger(`plex`);
 
 const SEARCH_TIMEOUT_MS = 8000;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -33,21 +36,40 @@ export const toResult = item => {
   };
 };
 
+// The address that answered last goes first, so one dead address costs a single failed try
+export const orderBases = (bases, preferred) => (bases.includes(preferred) ? [preferred, ...bases.filter(b => b !== preferred)] : bases);
+
+let preferredBase = PLEX_URL;
+
 // Errors from fetch can carry the request URL, so only a fixed message leaves this module
 const request = async (route, { timeout, accept = `*/*`, what }) => {
+  const started = Date.now();
+  const where = route.split(`?`)[0];
   let res;
-  try {
-    res = await fetch(`${PLEX_URL}${route}`, {
-      headers: { Accept: accept, "X-Plex-Token": PLEX_TOKEN, "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(timeout)
-    });
-  } catch {
+  let reason = null;
+  for (const [index, base] of orderBases(PLEX_URLS, preferredBase).entries()) {
+    try {
+      res = await fetch(`${base}${route}`, {
+        headers: { Accept: accept, "X-Plex-Token": PLEX_TOKEN, "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(timeout)
+      });
+      if (base !== preferredBase) log.info(`switched plex address`, { to: index + 1, of: PLEX_URLS.length });
+      preferredBase = base;
+      break;
+    } catch (err) {
+      reason = err.cause?.code || err.name;
+    }
+  }
+  if (!res) {
+    log.warn(`couldn't reach plex`, { what, path: where, ms: Date.now() - started, tried: PLEX_URLS.length, reason });
     throw new Error(`Couldn't reach Plex for ${what}`);
   }
   if (res.status !== 200) {
     res.body?.cancel().catch(() => {});
+    if (res.status !== 404) log.warn(`plex error`, { what, path: where, status: res.status, ms: Date.now() - started });
     throw new Error(`Plex said ${res.status} for ${what}`);
   }
+  log.debug(`request`, { what, route, ms: Date.now() - started });
   return res;
 };
 
@@ -92,10 +114,12 @@ export const download = async (partKey, dir, key) => {
   try {
     await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(temp));
     fs.renameSync(temp, file);
-  } catch {
+  } catch (err) {
     fs.rmSync(temp, { force: true });
+    log.warn(`song download stopped`, { part: partKey, reason: err.code || err.name });
     throw new Error(`Plex stopped sending a song`);
   }
+  log.info(`song downloaded`, { part: partKey, mb: (fs.statSync(file).size / 1024 / 1024).toFixed(1) });
   return file;
 };
 

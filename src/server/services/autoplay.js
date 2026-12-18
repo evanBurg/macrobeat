@@ -1,8 +1,10 @@
 import { MetadataCache, PlayHistory } from "../models/index.js";
 import { trackKey } from "../utilities/track.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import { matchToYouTube } from "./track-matcher.js";
 import { getRelated } from "./youtube-music-service.js";
+
+const log = logger(`queue`);
 
 export const RECENT_MS = 2 * 3600 * 1000;
 const RESOLVED_TYPES = [`spotify`, `deezer`];
@@ -74,7 +76,7 @@ export const createAutoplay = ({
       const song = (await related(seed)).find(candidate => candidate.title && !blocked.has(`youtube:${candidate.videoId}`));
       return song ? { ...toTrack(song), autoplay: true } : null;
     } catch (err) {
-      log(`autoplay couldn't pick a song: ${err.message}`);
+      log.warn(`autoplay couldn't pick a song`, { err });
       return null;
     }
   };

@@ -23,5 +23,14 @@ export const AUTO_SPEAKER_TV = process.env.AUTO_SPEAKER_TV?.trim().toLowerCase()
 export const HTTPS_DOMAIN = process.env.HTTPS_DOMAIN?.trim().toLowerCase() || ``;
 export const HTTPS_PORT = parseInt(process.env.HTTPS_PORT, 10) || 443;
 export const TLS_DIR = path.join(DATA_DIR, `tls`);
-export const PLEX_URL = (process.env.PLEX_URL?.trim() || ``).replace(/\/+$/, ``);
+// People often paste just host:port from Plex's settings page
+const withScheme = url => (url && !/^https?:\/\//i.test(url) ? `http://${url}` : url);
+// Comma separated, tried in order, for a laptop that moves between the home network and elsewhere
+export const PLEX_URLS = (process.env.PLEX_URL || ``)
+  .split(`,`)
+  .map(url => withScheme(url.trim()).replace(/\/+$/, ``))
+  .filter(Boolean);
+export const PLEX_URL = PLEX_URLS[0] || ``;
 export const PLEX_TOKEN = process.env.PLEX_TOKEN?.trim() || ``;
+export const LOG_LEVEL = process.env.LOG_LEVEL?.trim().toLowerCase() || `info`;
+export const LOG_DIR = process.env.LOG_DIR ? path.resolve(process.env.LOG_DIR) : path.join(DATA_DIR, `logs`);

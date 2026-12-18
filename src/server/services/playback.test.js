@@ -198,3 +198,75 @@ describe(`loudness and queue end`, () => {
     expect(player.status).toBe(`ended`);
   });
 });
+
+describe(`speaker stalls`, () => {
+  const track = { ID: `a`, Type: `youtube`, Name: `A`, Length: 10 };
+  const setup = async () => {
+    const cache = { ensure: vi.fn(async () => ({ key: `k1`, path: `/f.m4a` })), resolve: vi.fn(async () => ({ key: `k1` })), prefetch: vi.fn(), setPinned: vi.fn() };
+    const player = new Playback({ engine: new QueueEngine(), cache });
+    const speaker = socket(`s`);
+    player.registerSpeaker(speaker, `PC`);
+    const items = player.engine.addMany([track, { ...track, ID: `b` }]);
+    player.afterAdd(items);
+    await vi.waitFor(() => expect(player.status).toBe(`playing`));
+    return { player, speaker, items };
+  };
+
+  it(`shows not playing while the speaker is stalled and playing again once it recovers`, async () => {
+    const { player, items } = await setup();
+    const changed = vi.fn();
+    player.on(`change`, changed);
+    player.onSpeakerState(`s`, { queueId: items[0].queueId, state: `stalled` });
+    expect(player.state()).toMatchObject({ stalled: true, playing: false, status: `playing` });
+    expect(player.wantsToPlay()).toBe(true);
+    expect(changed).toHaveBeenCalledTimes(1);
+    player.onSpeakerState(`s`, { queueId: items[0].queueId, state: `stalled` });
+    expect(changed).toHaveBeenCalledTimes(1);
+    player.onSpeakerState(`s`, { queueId: items[0].queueId, state: `playing` });
+    expect(player.state()).toMatchObject({ stalled: false, playing: true });
+  });
+
+  it(`ignores reports from other speakers, old songs and unknown states`, async () => {
+    const { player, items } = await setup();
+    player.onSpeakerState(`other`, { queueId: items[0].queueId, state: `stalled` });
+    player.onSpeakerState(`s`, { queueId: items[1].queueId, state: `stalled` });
+    player.onSpeakerState(`s`, { queueId: items[0].queueId, state: `bogus` });
+    expect(player.state().stalled).toBe(false);
+  });
+
+  it(`clears a stall when the next song loads or someone pauses`, async () => {
+    const { player, items } = await setup();
+    player.onSpeakerState(`s`, { queueId: items[0].queueId, state: `stalled` });
+    player.next();
+    expect(player.state().stalled).toBe(false);
+    player.onSpeakerState(`s`, { queueId: items[1].queueId, state: `stalled` });
+    player.pause();
+    expect(player.state()).toMatchObject({ stalled: false, playing: false });
+  });
+});
+
+describe(`restore`, () => {
+  const track = { ID: `a`, Type: `youtube`, Name: `A`, Length: 10 };
+  const setup = () => {
+    const cache = { ensure: vi.fn(async () => ({ key: `k1`, path: `/f.m4a` })), resolve: vi.fn(async () => ({ key: `k1` })), prefetch: vi.fn(), setPinned: vi.fn() };
+    return new Playback({ engine: new QueueEngine(), cache });
+  };
+
+  it(`loads and plays a queue that was playing once a speaker connects`, async () => {
+    const player = setup();
+    player.engine.addMany([track]);
+    player.restore({ positionMs: 4000, playing: true });
+    expect(player.state()).toMatchObject({ status: `paused`, playing: false });
+    const speaker = socket(`s`);
+    player.registerSpeaker(speaker, `PC`);
+    await vi.waitFor(() => expect(player.status).toBe(`playing`));
+    expect(speaker.emit).toHaveBeenCalledWith(`speaker:load`, expect.objectContaining({ positionMs: 4000, autoplay: true }));
+  });
+
+  it(`stays paused for saves that were paused`, () => {
+    const player = setup();
+    player.engine.addMany([track]);
+    player.restore({ positionMs: 4000 });
+    expect(player.wantPlay).toBe(false);
+  });
+});

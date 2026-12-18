@@ -1,6 +1,9 @@
-import { isHttpUrl, log } from "../utilities/util.js";
+import { isHttpUrl } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import { matchToYouTube } from "./track-matcher.js";
 import { fetchInfo, fetchPlaylist } from "./ytdlp.js";
+
+const log = logger(`queue`);
 
 export const MAX_PLAYLIST_SONGS = 100;
 export const SPOTIFY_PLAYLIST_MESSAGE = `Spotify playlists and albums can't be read here. Paste a YouTube playlist instead.`;
@@ -89,7 +92,7 @@ export const spotifyTrack = async (url, { match = matchToYouTube, info = fetchIn
   try {
     track.Length = Math.round((await info(`https://www.youtube.com/watch?v=${id}`)).duration || 0);
   } catch (err) {
-    log(`couldn't read the length of the matched video: ${err.message}`);
+    log.warn(`couldn't read the length of the matched video`, { err });
   }
   return track;
 };

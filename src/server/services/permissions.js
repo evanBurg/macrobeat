@@ -18,8 +18,11 @@ export const RULES = {
   "speaker:position": { access: OPEN },
   "speaker:ended": { access: OPEN },
   "speaker:error": { access: OPEN },
+  "speaker:state": { access: OPEN },
   // Only the active TV speaker may send it; the handler checks that
   "speaker:control": { access: OPEN },
+  // A brand new device has no profile yet and may be redeeming a code to get one
+  "link:redeem": { access: OPEN },
 
   queue: { access: MEMBER },
   queueMultiple: { access: MEMBER },
@@ -31,7 +34,9 @@ export const RULES = {
   queueUrl: { access: MEMBER },
   "skip:vote": { access: MEMBER },
   react: { access: MEMBER },
+  // Guests may only when the host allows it; the handler checks canPause
   play: { access: MEMBER },
+  pause: { access: MEMBER },
   playpause: { access: MEMBER },
   addToLibrary: { access: MEMBER },
   addToLibraryMultiple: { access: MEMBER },
@@ -48,6 +53,7 @@ export const RULES = {
   "chat:read": { access: MEMBER },
   poke: { access: MEMBER },
   "host:claim": { access: MEMBER },
+  "link:create": { access: MEMBER },
   "playlist:create": { access: MEMBER },
   "playlist:addTracks": { access: MEMBER },
   "playlist:queue": { access: MEMBER },
@@ -111,6 +117,10 @@ export const canReorder = (user, before, after) => {
   const unchanged = a.length === b.length && a.every((id, i) => id === b[i]);
   return unchanged ? { ok: true } : deny(`Only hosts can ${RULES.reorder.action}`);
 };
+
+// Phones can send pause on their own (a call, headphones unplugged), so guests only get it when the host turns it on
+export const canPause = (user, guestsCanPause) =>
+  isHost(user) || guestsCanPause === true ? { ok: true } : deny(`Only the host can pause right now`);
 
 // The creator or a host may change a playlist; anyone may add to one
 export const canEditPlaylist = (user, playlist) =>

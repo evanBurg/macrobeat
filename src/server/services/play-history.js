@@ -1,6 +1,8 @@
 import { Song, PlayHistory } from "../models/index.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import { enrichSong } from "./library-enrichment.js";
+
+const log = logger(`queue`);
 
 export const MIN_PLAY_MS = 5000;
 export const LIBRARY_AFTER_MS = 30000;
@@ -43,7 +45,7 @@ export class HistoryRecorder {
       this._onLibraryChange();
       this._onChange();
     } catch (err) {
-      log(`couldn't add played song to the library: ${err.message}`);
+      log.warn(`couldn't add played song to the library`, { err });
     }
   }
 
@@ -80,7 +82,7 @@ export class HistoryRecorder {
       });
       this._onChange();
     } catch (err) {
-      log(`couldn't record play history: ${err.message}`);
+      log.warn(`couldn't record play history`, { err });
     }
   }
 }

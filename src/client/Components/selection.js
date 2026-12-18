@@ -39,3 +39,23 @@ export const positionsOf = (songs, tracks) => {
   const keys = new Set(songs.map(songKey));
   return tracks.reduce((found, track, index) => (keys.has(songKey(track)) ? [...found, index] : found), []);
 };
+
+// Shift-click: everything in the list between the last pick and this song joins the selection
+export const rangeEntries = (selection, song, scope = null) => {
+  const anchor = selection.entries[selection.entries.length - 1];
+  const songs = scope && scope.songs;
+  const keys = songs ? songs.map(songKey) : [];
+  const from = anchor ? keys.indexOf(anchor.key) : -1;
+  const to = keys.indexOf(songKey(song));
+  if (from < 0 || to < 0 || (selection.scope && selection.scope.id !== scope.id)) return isPicked(selection, songKey(song)) ? selection : toggleEntry(selection, song, scope);
+  const [start, end] = from < to ? [from, to] : [to, from];
+  const entries = [...selection.entries];
+  songs.slice(start, end + 1).forEach(item => {
+    const key = songKey(item);
+    if (!entries.some(entry => entry.key === key)) entries.push({ key, song: item });
+  });
+  return { entries, scope };
+};
+
+// Ctrl or Cmd click picks one song, Shift click picks a run; both work before picking has started
+export const clickPick = e => (!e ? null : e.shiftKey ? `range` : e.ctrlKey || e.metaKey ? `toggle` : null);

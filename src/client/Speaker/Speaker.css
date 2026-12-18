@@ -58,7 +58,6 @@ html:has(.sp) { overflow: hidden; }
 .sp-here-ua.ua-initials { font-size: calc(var(--hs) * 0.4) !important; }
 .sp-here-more { display: inline-flex; align-items: center; justify-content: center; width: var(--hs); height: var(--hs); box-sizing: border-box; border-radius: 50%; background: var(--surface-3); box-shadow: 0 0 0 calc(var(--u) * 0.1) rgba(255, 255, 255, 0.18); font-size: calc(var(--hs) * 0.4); font-weight: 700; }
 
-.sp-idle { margin: 0; text-align: center; font-size: calc(var(--u) * 2.6); font-weight: 700; }
 .sp-hero { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.6); text-align: center; }
 .sp-hero-name { margin: 0; font-size: calc(var(--u) * 4.4); font-weight: 800; letter-spacing: -0.02em; }
 .sp-hero .sp-here { margin-top: calc(var(--u) * 0.6); }
@@ -102,7 +101,6 @@ html:has(.sp) { overflow: hidden; }
 
 .sp-swap { height: 100%; display: flex; flex-direction: column; justify-content: center; }
 .sp-swap > .sp-layout { flex: 1; }
-.sp-ended { font-size: calc(var(--u) * 2.4); color: var(--text-2); }
 .sp-end { gap: calc(var(--u) * 1.4); }
 .sp-pick { animation: sp-pick 2.4s ease-in-out infinite; }
 @keyframes sp-pick { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }

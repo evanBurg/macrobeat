@@ -11,7 +11,8 @@ export const DEFAULT_SETTINGS = {
   normalizeVolume: true,
   blockDuplicates: true,
   showJoinUrl: false,
-  chatOnTv: true
+  chatOnTv: true,
+  guestsCanPause: false
 };
 
 export const percentLabel = percent => (percent === 50 ? "50% (majority)" : `${percent}%`);

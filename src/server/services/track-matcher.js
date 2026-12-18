@@ -1,7 +1,10 @@
 import { MetadataCache } from "../models/index.js";
-import { diceCoefficient, log } from "../utilities/util.js";
+import { diceCoefficient } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import * as youtubemusicservice from "./youtube-music-service.js";
 import * as youtubeservice from "./youtube-service.js";
+
+const log = logger(`search`);
 
 const FALLBACK_RESULTS = 20;
 
@@ -43,7 +46,7 @@ const searchYouTubeMusic = async (track, exclude) => {
   try {
     return await youtubemusicservice.findSong({ artist: track.Artist, title: track.Name, durationS: track.Length, exclude });
   } catch (e) {
-    log(`youtube music match failed, trying youtube: ${e.message}`);
+    log.warn(`youtube music match failed, trying youtube`, { err: e });
     return null;
   }
 };
@@ -59,7 +62,7 @@ export const resolveToYouTube = async track => {
     id = await matchToYouTube(track);
     if (!id) return null;
     MetadataCache.setResolution(track.Type, track.ID, id);
-    log(`matched ${track.Artist} - ${track.Name} to youtube:${id}`);
+    log.info(`matched to youtube`, { song: `${track.Artist} - ${track.Name}`, from: track.Type, id });
   }
   return `https://www.youtube.com/watch?v=${id}`;
 };
@@ -70,6 +73,6 @@ export const rematchToYouTube = async (track, failedUrl) => {
   const id = await matchToYouTube(track, [failed]);
   if (!id) return null;
   MetadataCache.setResolution(track.Type, track.ID, id);
-  log(`rematched ${track.Artist} - ${track.Name} to youtube:${id}`);
+  log.info(`rematched to youtube`, { song: `${track.Artist} - ${track.Name}`, from: track.Type, id });
   return `https://www.youtube.com/watch?v=${id}`;
 };

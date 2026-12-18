@@ -12,7 +12,7 @@ import SelectionScope from "../Components/SelectionScope";
 import { detailLine } from "../Components/songText";
 import LinkCard from "./LinkCard";
 import { linkKind } from "./linkKind";
-import SkeletonRows from "../Components/SkeletonRows";
+import SearchSkeleton from "./SearchSkeleton";
 import AlbumRow from "./AlbumRow";
 import { albumFromResponse, hasAlbums } from "./albumTools";
 import { createResultCache } from "./resultCache";
@@ -305,7 +305,7 @@ class Search extends Component {
     <div className="sx-similar">
       <IoSparkles />
       <span className="sx-similar-text">Similar to <b>{this.state.similarOf.Name}</b></span>
-      <button type="button" className="sx-similar-close" aria-label="Back to search" onClick={this.leaveSimilar}><IoClose /></button>
+      <button type="button" className="sx-similar-close" aria-label="Back to search" title="Back to search" onClick={this.leaveSimilar}><IoClose /></button>
     </div>
   );
 
@@ -314,7 +314,7 @@ class Search extends Component {
     const sorted = sortResults(results, sort);
 
     if (results.length === 0) {
-      if (loading) return <SkeletonRows count={6} />;
+      if (loading) return <SearchSkeleton albums={hasAlbums(platform) && !similarOf && this.state.albums.length === 0} />;
       if (similarOf && failed) return <Empty icon={IoSparkles} title="Couldn't find similar songs" hint="YouTube Music didn't answer. Try again in a bit" />;
       if (similarOf) return <Empty icon={IoSparkles} title="Nothing similar found" hint="Try a different song" />;
       if (failed) return <Empty icon={IoSearch} title={`Couldn't search ${label}`} hint="Try again, or switch platform" />;
@@ -379,7 +379,7 @@ class Search extends Component {
             <Page heading="Search">
               <div className="sx-bar">
                 <div className="sx-field">
-                  <button type="button" className="sx-custom" aria-label="Add a custom URL" onClick={() => this.setState({ customOpen: true })}>
+                  <button type="button" className="sx-custom" aria-label="Add a custom URL" title="Add a custom URL" onClick={() => this.setState({ customOpen: true })}>
                     <IoAddCircle />
                   </button>
                   <SearchField

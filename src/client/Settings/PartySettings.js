@@ -13,6 +13,7 @@ const TOGGLES = [
   { key: "fairQueue", label: "Fair queue", hint: "Songs from different people take turns." },
   { key: "playNextLimit", label: "Limit Play Next", hint: "Guests can only jump the queue a few times. Hosts aren't limited." },
   { key: "voteSkip", label: "Vote to skip", hint: "Guests can vote to skip the current song." },
+  { key: "guestsCanPause", label: "Guests can pause", hint: "Let everyone play and pause the music. Hosts always can." },
   { key: "lyrics", label: "Lyrics", hint: "Show synced lyrics on Now Playing and the TV." },
   { key: "autoplaySimilar", label: "Similar songs when the queue ends", hint: "Keep the music going with a related song." },
   { key: "normalizeVolume", label: "Even out volume", hint: "Turns down songs that were mastered extra loud." },
@@ -62,9 +63,9 @@ class PartySettings extends Component {
           <span className="se-hint">{hint}</span>
         </span>
         <div className="se-stepper" role="group" aria-label={label}>
-          <button type="button" aria-label={less} disabled={value <= min} onClick={() => this.commit(settingKey, draft, value - step)}><IoRemove /></button>
+          <button type="button" aria-label={less} title={less} disabled={value <= min} onClick={() => this.commit(settingKey, draft, value - step)}><IoRemove /></button>
           <span className="se-step-value" aria-live="polite">{value}{unit}</span>
-          <button type="button" aria-label={more} disabled={value >= max} onClick={() => this.commit(settingKey, draft, value + step)}><IoAdd /></button>
+          <button type="button" aria-label={more} title={more} disabled={value >= max} onClick={() => this.commit(settingKey, draft, value + step)}><IoAdd /></button>
         </div>
       </div>
     );
@@ -132,9 +133,9 @@ class PartySettings extends Component {
             <span className="se-hint">Never skip with fewer votes than this.</span>
           </span>
           <div className="se-stepper" role="group" aria-label="Minimum votes">
-            <button type="button" aria-label="Fewer votes" disabled={min <= 1} onClick={() => this.commit("voteSkipMin", "min", min - 1)}><IoRemove /></button>
+            <button type="button" aria-label="Fewer votes" title="Fewer votes" disabled={min <= 1} onClick={() => this.commit("voteSkipMin", "min", min - 1)}><IoRemove /></button>
             <span className="se-step-value" aria-live="polite">{min}</span>
-            <button type="button" aria-label="More votes" disabled={min >= 20} onClick={() => this.commit("voteSkipMin", "min", min + 1)}><IoAdd /></button>
+            <button type="button" aria-label="More votes" title="More votes" disabled={min >= 20} onClick={() => this.commit("voteSkipMin", "min", min + 1)}><IoAdd /></button>
           </div>
         </div>
       </>
@@ -148,7 +149,7 @@ class PartySettings extends Component {
       <motion.div {...overlay().panel} className="pp">
         <ScrollLock />
         <BackClose onClose={this.props.close} />
-        <button type="button" className="se-close" aria-label="Close party settings" onClick={this.props.close}>
+        <button type="button" className="se-close" aria-label="Close party settings" title="Close party settings" onClick={this.props.close}>
           <IoClose />
         </button>
         <Header className="pp-title">Party settings</Header>

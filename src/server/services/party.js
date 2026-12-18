@@ -1,7 +1,10 @@
 import QRCode from "qrcode";
-import { config, util } from "../utilities/index.js";
+import { config } from "../utilities/index.js";
+import { logger } from "../utilities/logger.js";
 import * as plexservice from "./plex-service.js";
 import { pickLanAddress, buildJoinUrl } from "./lan-address.js";
+
+const log = logger(`party`);
 
 const CHECK_MS = 60 * 1000;
 
@@ -36,8 +39,8 @@ export const createParty = ({
     const timer = setInterval(() => {
       const next = joinUrl();
       if (next === last) return;
+      log.info(`join address changed`, { from: last, to: next });
       last = next;
-      util.log(`join address changed: ${next}`);
       onChange(next);
     }, every);
     timer.unref?.();

@@ -24,7 +24,7 @@ class JoinQr extends Component {
       <motion.div className="jq" {...overlay().panel} onClick={close}>
         <ScrollLock />
         <BackClose onClose={close} />
-        <button type="button" className="se-close" aria-label="Close join code" onClick={close}>
+        <button type="button" className="se-close" aria-label="Close join code" title="Close join code" onClick={close}>
           <IoClose />
         </button>
         <div className="jq-body">

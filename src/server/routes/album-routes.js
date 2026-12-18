@@ -2,8 +2,10 @@ import { Router } from "express";
 import { deezerservice, youtubemusicservice, plexservice } from "../services/index.js";
 import { validAlbumId } from "../services/album-ids.js";
 import { createSearchCache } from "../services/search-cache.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import { requireMember } from "./member-gate.js";
+
+const log = logger(`search`);
 
 const router = Router();
 const cache = createSearchCache({ ttlMs: 60 * 60 * 1000 });
@@ -39,7 +41,7 @@ const lookup = async (wanted, plex) => {
       if (tracks.length) return tracks;
     } catch (err) {
       failed++;
-      log(`album tracks via ${name} failed: ${err.message}`);
+      log.warn(`album tracks failed`, { provider: name, err });
     }
   }
   if (failed === sources.length) throw new Error(`no album source answered`);
@@ -76,7 +78,7 @@ router.get(`/albums`, requireMember, async (req, res) => {
   try {
     res.json(await searchCache.run(`${service}|${limit}|${q.toLowerCase()}`, () => source.searchAlbums(q, limit)));
   } catch (err) {
-    log(`album search via ${service} failed: ${err.message}`);
+    log.warn(`album search failed`, { provider: service, err });
     res.status(502).json({ message: `Couldn't search albums` });
   }
 });
@@ -94,7 +96,7 @@ router.get(`/albums/:service/:id`, requireMember, async (req, res) => {
     res.json(album);
   } catch (err) {
     if (err instanceof NotFound) return res.status(404).json({ message: `Album not found` });
-    log(`album ${service} lookup failed: ${err.message}`);
+    log.warn(`album lookup failed`, { provider: service, err });
     res.status(502).json({ message: `Couldn't open that album` });
   }
 });

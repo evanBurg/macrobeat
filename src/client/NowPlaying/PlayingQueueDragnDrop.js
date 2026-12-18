@@ -14,6 +14,8 @@ import { BackClose } from "../Components/backStack";
 import Equalizer from "../Components/Equalizer";
 import SelectionScope, { ScopeContext } from "../Components/SelectionScope";
 import { useLongPress } from "../Components/longPress";
+import { useRightClick } from "../Components/useRightClick";
+import { clickPick } from "../Components/selection";
 import DragHandle, { SENSORS, lockToList } from "../Components/DragHandle";
 import "./PlayingQueue.css";
 
@@ -41,6 +43,7 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, played, provided, snap
   const picked = ctx.selection.has(song.queueId);
   const pick = () => ctx.selection.toggle(song, scope);
   const press = useLongPress(picking ? undefined : pick);
+  const rightClick = useRightClick(() => (picking ? pick() : open()));
   return (
     <div
       className={`pq-item ${snapshot.isDragging ? "pq-dragging" : ""}`}
@@ -54,8 +57,18 @@ const QueueRow = ({ ctx, song, index, playing, isPlaying, played, provided, snap
           className={`pq-row ${isPlaying ? "pq-current" : ""} ${played ? "pq-played" : ""} ${picked ? "pq-picked" : ""}`}
           {...provided.dragHandleProps}
           {...press.handlers}
-          onClick={() => !press.wasLong() && (picking ? pick() : open())}
-          onContextMenu={e => e.preventDefault()}
+          onClick={e => {
+            if (press.wasLong()) return;
+            const mode = clickPick(e);
+            if (mode === "range") return ctx.selection.range(song, scope);
+            if (mode === "toggle" || picking) return pick();
+            open();
+          }}
+          onPointerDownCapture={rightClick.onPointerDown}
+          onContextMenu={e => {
+            rightClick.onContextMenu(e);
+            e.preventDefault();
+          }}
         >
           <div className="pq-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null}>
             {!song.Image && <IoMusicalNotes />}
@@ -153,22 +166,12 @@ function App(props) {
 
   const { scrim, panel } = overlay();
 
-  return (
-    <motion.div onClick={props.close} className="pq-overlay" {...scrim}>
-      <ScrollLock />
-      <BackClose onClose={props.close} />
-      <DragSheet
-        className="pq-sheet"
-        onDismiss={props.close}
-        onClick={e => e.stopPropagation()}
-        {...panel}
-      >
-        {start => (
+  const sheet = start => (
           <>
         <AppContext.Consumer>
           {ctx => (
             <div className="pq-header" onPointerDown={start}>
-              <div className="pq-grabber" />
+              {!props.inline && <div className="pq-grabber" />}
               <div className="pq-head-text">
                 <div className="pq-title">Up Next</div>
                 {ctx.settings.fairQueue && (
@@ -230,9 +233,11 @@ function App(props) {
                 >
                   <IoSaveOutline />
                 </button>
-                <button type="button" className="pq-btn" aria-label="Close queue" onClick={props.close}>
-                  <IoChevronDown />
-                </button>
+                {!props.inline && (
+                  <button type="button" className="pq-btn" aria-label="Close queue" title="Close queue" onClick={props.close}>
+                    <IoChevronDown />
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -303,7 +308,22 @@ function App(props) {
           </SelectionScope>
         </div>
           </>
-        )}
+  );
+
+  // Inline is the wide layout's side panel: no scrim, no dragging down to dismiss
+  if (props.inline) return <div className="pq-sheet pq-inline">{sheet(() => {})}</div>;
+
+  return (
+    <motion.div onClick={props.close} className="pq-overlay" {...scrim}>
+      <ScrollLock />
+      <BackClose onClose={props.close} />
+      <DragSheet
+        className="pq-sheet"
+        onDismiss={props.close}
+        onClick={e => e.stopPropagation()}
+        {...panel}
+      >
+        {sheet}
       </DragSheet>
     </motion.div>
   );

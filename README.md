@@ -34,7 +34,7 @@ A LAN party jukebox. Guests join from their phones by scanning a QR code, search
 ## Requirements
 
 * Node 22 or newer and [pnpm](https://pnpm.io/installation)
-* [yt-dlp](https://github.com/yt-dlp/yt-dlp), found via `YTDLP_PATH`, then your PATH. If neither has it, the server downloads it to `data/bin` and keeps it updated.
+* [yt-dlp](https://github.com/yt-dlp/yt-dlp), found via `YTDLP_PATH`, then your PATH. If neither has it, the server downloads it to `data/bin` and keeps it updated. A copy you can write to (for example in `~/.local/bin`) is kept updated too; a system package is left alone.
 * Optional: [ffmpeg](https://ffmpeg.org/) for "Even out volume" (`FFMPEG_PATH`, or on PATH). Without it that toggle does nothing.
 
 On Windows: `winget install yt-dlp.yt-dlp` and `winget install Gyan.FFmpeg`.
@@ -79,8 +79,10 @@ Set these in `.env` (see [.env.example](.env.example)).
 | `DIST_DIR` | `./dist` | Built client to serve; lets a test server use its own build without touching `dist/` |
 | `HTTPS_DOMAIN` | empty | A domain you own that points at this machine, for real HTTPS (see below) |
 | `HTTPS_PORT` | `443` | Port for HTTPS when `HTTPS_DOMAIN` is set |
-| `PLEX_URL` | empty | Address of your Plex Media Server, for example `http://127.0.0.1:32400` |
+| `PLEX_URL` | empty | Address of your Plex Media Server, for example `http://127.0.0.1:32400`. List several, comma separated (home and public), and whichever answers is used |
 | `PLEX_TOKEN` | empty | Plex token; with `PLEX_URL` it turns on Plex search (see below) |
+| `LOG_LEVEL` | `info` | How much the console shows: `debug`, `info`, `warn` or `error`. The log file always gets everything |
+| `LOG_DIR` | `<DATA_DIR>/logs` | Where the daily log files go |
 
 ## Plex
 
@@ -112,6 +114,10 @@ host link (keep private): http://192.168.1.20:5173/host/aB3dE5gH7jK9mN2p
 ```
 
 Open it on a phone, after setting a name, and you're a host. The secret is saved in `data/host-secret.txt` so the link survives restarts; set `HOST_SECRET` (3 characters or more) to pick your own. Anyone with the link can become a host, so only share it with people you trust. It's convenience-level security for a LAN party, not real authentication.
+
+## Logs
+
+The console shows one short line per event, like `21:04:12 INFO  playback paused  by=Kev`. Everything, including debug detail (every request, yt-dlp downloads with timings, searches, cache hits), also goes to `data/logs/macrobeat-YYYY-MM-DD.log`, one file per day, kept for 7 days. Handy for figuring out what went wrong after a party: `grep -E "WARN|ERROR" data/logs/*.log`. Set `LOG_LEVEL=debug` to see it all live. Secrets, Plex tokens, cookies and the host link are masked everywhere except the startup host link line, which only goes to the console.
 
 ## Android TV app
 

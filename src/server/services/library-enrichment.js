@@ -1,6 +1,8 @@
 import { Song } from "../models/index.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import { lookupLibraryFields, findArtistImage } from "./metadata-lookup.js";
+
+const log = logger(`search`);
 
 const seen = new Set();
 const LOOKUP_SOURCES = [`youtube`, `url`, `soundcloud`];
@@ -22,6 +24,6 @@ export const enrichSong = async (song, onChange) => {
     onChange();
   } catch (e) {
     seen.delete(key);
-    log(`library enrichment failed: ${e.message}`);
+    log.warn(`library enrichment failed`, { err: e });
   }
 };

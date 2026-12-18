@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { createAutoplay } from "../services/autoplay.js";
 import { cleanTrack } from "../utilities/track.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
 import { requireMember } from "./member-gate.js";
+
+const log = logger(`search`);
 
 const router = Router();
 const autoplay = createAutoplay();
@@ -24,7 +26,7 @@ router.post(`/similar`, requireMember, async (req, res) => {
   try {
     res.json((await autoplay.similar(track)).map(toResult));
   } catch (err) {
-    log(`similar songs for ${track.Type}:${track.ID} failed: ${err.message}`);
+    log.warn(`similar songs failed`, { type: track.Type, id: track.ID, err });
     res.status(502).json({ message: `YouTube Music didn't answer` });
   }
 });

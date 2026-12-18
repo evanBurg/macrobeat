@@ -58,3 +58,10 @@
 .pl-export .pl-note { margin: 0; }
 .pl-export-tip { margin: 0; font-size: var(--fs-sm); color: var(--text-3); }
 .pl-export a.mb-button { text-decoration: none; }
+
+.dsr:has(> .pl-days) .dsr-arrow { top: 70px; }
+@media (hover: hover) {
+  .pl-card-art { transition: filter 0.2s; }
+  .pl-card:hover .pl-card-art { filter: brightness(1.12); }
+  .pl-card:hover .pl-card-name { text-decoration: underline; text-underline-offset: 2px; }
+}

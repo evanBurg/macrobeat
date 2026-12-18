@@ -74,19 +74,20 @@ class Speaker extends Component {
     this.timer = setInterval(() => this.setState(s => ({ tick: s.tick + 1 })), 250);
     // The Android TV app (and ?speaker=1) can autoplay, so no click is needed there.
     if (this.props.autostart) this.client.start();
-    if (!tv) return;
     this.socket.on("connect", this.loadParty);
-    // A restarted server may carry new code and art, and nobody is there to refresh the TV by hand
+    this.socket.on("party:changed", this.loadParty);
+    this.loadParty();
+    this.releaseWake = keepAwake();
+    this.shiftTimer = setInterval(() => this.setState(s => ({ shift: (s.shift + 1) % SHIFTS.length })), SHIFT_MS);
+    if (!tv) return;
+    // A restarted server may carry new code and art, and nobody is there to refresh the TV by hand.
+    // Not on /speaker: a reload there would need another click before audio plays.
     this.socket.on("server:hello", ({ bootId }) => {
       if (this.bootId && bootId !== this.bootId) window.location.reload();
       this.bootId = bootId;
     });
-    this.socket.on("party:changed", this.loadParty);
-    this.loadParty();
-    this.releaseWake = keepAwake();
     window.macrobeatTv = { onKey: this.onKey };
     window.addEventListener("keydown", this.onKeyDown);
-    this.shiftTimer = setInterval(() => this.setState(s => ({ shift: (s.shift + 1) % SHIFTS.length })), SHIFT_MS);
   }
 
   componentDidUpdate() {
@@ -110,12 +111,11 @@ class Speaker extends Component {
       new Image().src = next.Image;
       getAccent(next.Image);
     }
-    if (this.props.tv && settings.lyrics) prefetchLyrics(next);
+    if (settings.lyrics) prefetchLyrics(next);
   }
 
   // Four seconds after the queue runs dry the TV leaves the finished song; a new song brings it back
   syncEnd() {
-    if (!this.props.tv) return;
     const { status, queue, currentSong } = this.state;
     const ended = isQueueEnded(status, queue, currentSong);
     if (ended === this.wasEnded) return;
@@ -180,7 +180,7 @@ class Speaker extends Component {
     const before = this.userIds;
     this.userIds = new Set(users.map(u => u.id));
     this.setState({ users });
-    if (!before || !this.props.tv) return;
+    if (!before) return;
     const joined = users.filter(u => !before.has(u.id) && u.name);
     if (joined.length === 0) return;
     const [first] = joined;
@@ -274,10 +274,7 @@ class Speaker extends Component {
   }
 
   renderSong(song) {
-    const { tv } = this.props;
-    const { settings } = this.state;
-    if (!tv) return this.renderNow(song, null);
-    return <WithLyrics song={song} enabled={settings.lyrics}>{rows => this.renderNow(song, rows)}</WithLyrics>;
+    return <WithLyrics song={song} enabled={this.state.settings.lyrics}>{rows => this.renderNow(song, rows)}</WithLyrics>;
   }
 
   renderNow(song, rows) {
@@ -294,7 +291,6 @@ class Speaker extends Component {
         <motion.div layout="position" className="sp-details">
           <motion.div key={song.queueId || song.ID} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
           <div className="sp-label">
-            {!this.props.tv && "Now playing"}
             {adder && (
               <span className="sp-chip">
                 <UserAvatar id={adder.id} name={adder.name} version={adder.avatarVersion} size="calc(var(--u) * 2.2)" className="sp-ua" />
@@ -315,19 +311,18 @@ class Speaker extends Component {
         {rows && <TvLyrics rows={rows} seconds={this.position()} />}
         <motion.div layout="position" className="sp-wave">
           <WaveScrubber seed={song.queueId || song.ID || song.Name} position={this.position()} duration={durationMs / 1000} ticking={this.state.status === "playing"} onSeek={() => {}} />
-          {this.props.tv && this.renderSkipVotes(song)}
+          {this.renderSkipVotes(song)}
         </motion.div>
       </div>
     );
   }
 
   renderSide() {
-    const { tv } = this.props;
     const { party, queue, currentSong, users, settings } = this.state;
     const count = (settings.showJoinUrl ? NEXT_COUNT_WITH_URL : NEXT_COUNT) - (users.length > CROWD ? 1 : 0);
     return (
       <aside className="sp-side">
-        {tv && party && (
+        {party && (
           <>
             <JoinCard url={party.joinUrl} label="Scan to add songs" />
             {settings.showJoinUrl && <JoinUrl url={party.joinUrl} />}
@@ -340,9 +335,7 @@ class Speaker extends Component {
   }
 
   renderIdle() {
-    const { tv } = this.props;
     const { party, settings } = this.state;
-    if (!tv) return <h2 className="sp-idle">Nothing playing. Queue a song from your phone.</h2>;
     return (
       <div className="sp-hero">
         <h1 className="sp-hero-name">{party?.name || "Macrobeat"}</h1>
@@ -402,7 +395,7 @@ class Speaker extends Component {
     const { started, blocked, queue, currentSong, qrOpen, party, notices, shift, finished, status } = this.state;
     const song = queue[currentSong];
     const ended = isQueueEnded(status, queue, currentSong);
-    const showEnd = tv && finished && ended;
+    const showEnd = finished && ended;
 
     if (!tv && !started) {
       return (
@@ -423,9 +416,7 @@ class Speaker extends Component {
         <Backdrop image={song && !showEnd ? song.Image : ""} />
         {(!song || showEnd) && <div className="sp-ambient" />}
         <div className="sp-content" style={{ "--dx": `${dx / 10}vw`, "--dy": `${dy / 10}vw` }}>
-          {!tv && ended ? (
-            <h2 className="sp-idle sp-ended">Queue's empty</h2>
-          ) : song ? (
+          {song ? (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={showEnd ? "end" : "play"} className="sp-swap" {...overlay().scrim}>
                 {showEnd ? this.renderEnd() : (
@@ -440,9 +431,9 @@ class Speaker extends Component {
             this.renderIdle()
           )}
         </div>
-        {tv && <Notices items={notices} />}
-        {tv && this.state.settings.chatOnTv && <FloatingChat socket={this.socket} userById={this.userById} />}
-        {tv && <FloatingReactions socket={this.socket} variant="tv" userById={this.userById} />}
+        <Notices items={notices} />
+        {this.state.settings.chatOnTv && <FloatingChat socket={this.socket} userById={this.userById} />}
+        <FloatingReactions socket={this.socket} variant="tv" userById={this.userById} />
         {qrOpen && party && this.renderQr()}
         {blocked && (
           <button type="button" className="sp-start-btn sp-blocked" onClick={() => this.client.play()}>

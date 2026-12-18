@@ -1,0 +1,14 @@
+.dsr { position: relative; min-width: 0; }
+.dsr-dragging { scroll-snap-type: none !important; scroll-behavior: auto; user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.dsr-dragging * { cursor: grabbing !important; }
+.dsr-row img { -webkit-user-drag: none; }
+.dsr-arrow { display: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .dsr-arrow { position: absolute; z-index: 2; top: 50%; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-top: -18px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--text); font-size: 20px; box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line); cursor: pointer; opacity: 0; transform: scale(0.85); transition: opacity 0.15s, transform 0.15s, background 0.15s; pointer-events: none; }
+  .dsr-prev { left: var(--space-2); }
+  .dsr-next { right: var(--space-2); }
+  .dsr:hover .dsr-arrow { opacity: 1; transform: none; pointer-events: auto; }
+  .dsr-arrow:hover { color: var(--accent); }
+  .dsr-arrow:active { transform: scale(0.92); }
+}

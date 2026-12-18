@@ -21,6 +21,7 @@ import MoreSheet from "./MoreSheet";
 import { votesFor } from "../Party/partyTools";
 import { LyricsPanel } from "../Lyrics/LyricsView";
 import FloatingReactions from "../Reactions/FloatingReactions";
+import { wheelVolume } from "../shortcuts";
 import "./NowPlaying.css";
 
 const Ctl = ({ className = "", ...props }) => (
@@ -78,6 +79,19 @@ class NowPlaying extends Component {
   }
 
   setVolume = (ctx, value) => ctx.socket.emit("volume", value);
+
+  wheel = { delta: 0, volume: null, at: 0 };
+
+  // Trackpads send many tiny wheel events, so they add up to one notch before the volume moves
+  wheelVolume = (ctx, e) => {
+    const now = performance.now();
+    const fresh = now - this.wheel.at < 1000 && this.wheel.volume !== null;
+    this.wheel.delta += e.deltaY;
+    if (Math.abs(this.wheel.delta) < 40) return;
+    const next = wheelVolume(fresh ? this.wheel.volume : Number(this.props.volume) || 0, this.wheel.delta);
+    this.wheel = { delta: 0, volume: next, at: now };
+    this.setVolume(ctx, next);
+  };
 
   renderMeta(song, context) {
     const adder = song.addedBy && context.userById(song.addedBy);
@@ -151,9 +165,10 @@ class NowPlaying extends Component {
         )}
         <Ctl
           className="np-play"
-          aria-label={playing ? "Pause" : "Play"}
-          disabled={loading}
-          onClick={() => context.Queue.PlayPause()}
+          aria-label={context.canPause ? (playing ? "Pause" : "Play") : playing ? "Playing" : "Paused"}
+          title={context.canPause ? undefined : "Only the host can pause right now"}
+          disabled={loading || !context.canPause}
+          onClick={context.playPause}
         >
           {loading ? <span className="np-spin" /> : playing ? <IoPause /> : <IoPlay />}
         </Ctl>
@@ -180,7 +195,7 @@ class NowPlaying extends Component {
   renderTools(context, song) {
     const votes = context.settings.voteSkip ? votesFor(context.skipVotes, song.queueId).votes.length : 0;
     return (
-      <button type="button" className="np-icon-btn" aria-label={votes ? `Actions. ${votes} skip votes` : "Actions"} onClick={() => this.setState({ moreOpen: true })}>
+      <button type="button" className="np-icon-btn" aria-label={votes ? `Actions. ${votes} skip votes` : "Actions"} title="More" onClick={() => this.setState({ moreOpen: true })}>
         <IoEllipsisHorizontal />
         {votes > 0 && <span className="np-more-badge">{votes}</span>}
       </button>
@@ -220,7 +235,7 @@ class NowPlaying extends Component {
           />
           {this.renderControls(context)}
           {context.isHost && (
-            <div className="np-volume">
+            <div className="np-volume" onWheel={e => this.wheelVolume(context, e)}>
               <VolumeSlider value={Number(this.props.volume) || 0} onChange={v => this.setVolume(context, v)} />
             </div>
           )}
@@ -251,7 +266,7 @@ class NowPlaying extends Component {
                   <FloatingReactions socket={context.socket} variant="phone" />
                   <PullToQueue onOpen={context.openQueue} onDragDown={start}>
                     <div className="np-header np-grab" onPointerDown={start}>
-                      <button type="button" className="np-icon-btn" aria-label="Close" onClick={this.props.toggleNowPlaying}>
+                      <button type="button" className="np-icon-btn" aria-label="Close" title="Close" onClick={this.props.toggleNowPlaying}>
                         <IoChevronDown />
                       </button>
                       <div className="np-title">

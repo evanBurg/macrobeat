@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { util } from "../utilities/index.js";
+import { logger } from "../utilities/logger.js";
 import { deezerservice, youtubeservice, youtubemusicservice, soundcloudservice, plexservice } from "../services/index.js";
 import { createSearchCache, parseLimit } from "../services/search-cache.js";
+
+const log = logger(`search`);
 
 const router = Router();
 const PROVIDER_TIMEOUT_MS = 10000;
@@ -42,13 +45,23 @@ router.get(`/:searchQuery`, async (req, res) => {
   const enabled = selectedServices.filter(name => providers[name]);
 
   // One failing provider shouldn't take the whole search down.
-  const settled = await Promise.allSettled(enabled.map(name => withTimeout(providers[name]())));
+  const started = Date.now();
+  const timings = {};
+  const timed = name => {
+    const t = Date.now();
+    return withTimeout(providers[name]()).finally(() => (timings[name] = Date.now() - t));
+  };
+  const settled = await Promise.allSettled(enabled.map(timed));
   const results = [];
   settled.forEach((outcome, i) => {
+    const name = enabled[i];
     if (outcome.status === `fulfilled`) results.push(outcome.value);
-    else if (outcome.reason?.name !== `CooldownError`) util.log(`search via ${enabled[i]} failed: ${outcome.reason?.message ?? outcome.reason}`);
+    else if (outcome.reason?.name === `CooldownError`) log.debug(`provider cooling down`, { provider: name });
+    else log.warn(`provider failed`, { provider: name, ms: timings[name], err: outcome.reason });
   });
-  res.send(util.mergeResults(results));
+  const merged = util.mergeResults(results);
+  log.debug(`search`, { query: searchQuery, results: merged.length, ms: Date.now() - started, ...Object.fromEntries(Object.entries(timings).map(([k, v]) => [`${k}Ms`, v])) });
+  res.send(merged);
 });
 
 export default router;

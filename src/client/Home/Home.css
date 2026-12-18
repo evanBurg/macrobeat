@@ -58,3 +58,21 @@
 .hm-shelf-slot { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--hm-shelf-h); }
 .hm-avatar-skel { display: block; width: 52px; height: 52px; border-radius: 50%; }
 .hm-section { overflow-anchor: auto; }
+
+.dsr:has(> .hm-row) .dsr-arrow { top: 66px; }
+@media (min-width: 900px) {
+  .dsr:has(> .hm-row) .dsr-arrow { top: 78px; }
+}
+.dsr:has(> .hm-strip) .dsr-arrow { top: 34px; }
+
+@media (hover: hover) {
+  .hm-card-art { transition: filter 0.2s; }
+  .hm-card:not(:disabled):hover .hm-card-art { filter: brightness(1.12); }
+  .hm-card:not(:disabled):hover .hm-card-name { text-decoration: underline; text-underline-offset: 2px; }
+  .hm-collage-tile { transition: filter 0.2s; }
+  .hm-collage:hover .hm-collage-tile { filter: brightness(1.08); }
+  .hm-qr { transition: background 0.15s; }
+  .hm-qr:hover { background: var(--fill-3); }
+  .hm-head-link:hover h2 { text-decoration: underline; text-underline-offset: 3px; }
+  .hm-head-link:hover .hm-head-chev { color: var(--text); }
+}

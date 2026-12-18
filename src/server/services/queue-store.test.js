@@ -6,11 +6,12 @@ import { HistoryRecorder } from "./play-history.js";
 import { createQueueStore } from "./queue-store.js";
 import { track } from "./test-helpers.js";
 
+// A fixed clock, so a playing position doesn't drift between saving and checking
 const make = () => {
   const engine = new QueueEngine();
   const cache = { ensure: vi.fn(), resolve: vi.fn(() => Promise.resolve({ key: `k` })), prefetch: vi.fn(), setPinned: vi.fn() };
   const history = { progress: vi.fn(), finish: vi.fn() };
-  const player = new Playback({ engine, cache, history });
+  const player = new Playback({ engine, cache, history, now: () => 1000 });
   return { engine, cache, history, player, store: createQueueStore({ engine, player }) };
 };
 
@@ -74,6 +75,60 @@ describe(`queue store`, () => {
     expect(c.player._load).toHaveBeenCalledWith(0, false);
   });
 
+  it(`starts playing again after a restart when it was playing`, () => {
+    const a = make();
+    a.engine.addMany([track(1)], `ann`);
+    a.player.status = `playing`;
+    a.player._setPosition(30000);
+    a.store.flush();
+
+    const b = make();
+    b.store.restore();
+    expect(b.player.state()).toMatchObject({ status: `paused`, positionMs: 30000 });
+    expect(b.player.wantPlay).toBe(true);
+    b.player._load = vi.fn();
+    b.player.registerSpeaker({ id: `s`, emit: vi.fn() }, `TV`);
+    expect(b.player._load).toHaveBeenCalledWith(30000, true);
+  });
+
+  it(`keeps a paused queue paused after a restart`, () => {
+    const a = make();
+    a.engine.addMany([track(1)], `ann`);
+    a.player.status = `playing`;
+    a.player.pause();
+    a.store.flush();
+
+    const b = make();
+    b.store.restore();
+    expect(b.player.wantPlay).toBe(false);
+    b.player._load = vi.fn();
+    b.player.registerSpeaker({ id: `s`, emit: vi.fn() }, `TV`);
+    expect(b.player._load).toHaveBeenCalledWith(expect.any(Number), false);
+  });
+
+  it(`keeps a restart still waiting for its speaker playing on the next restart`, () => {
+    const a = make();
+    a.engine.addMany([track(1)], `ann`);
+    a.player.status = `playing`;
+    a.store.flush();
+    const b = make();
+    b.store.restore();
+    b.store.flush();
+    const c = make();
+    c.store.restore();
+    expect(c.player.wantPlay).toBe(true);
+  });
+
+  it(`restores saves from before the playing flag paused`, () => {
+    db.prepare(`INSERT OR REPLACE INTO queue_state (id, items_json, current_index, repeat, updated_at) VALUES (1, ?, 0, 'off', 0)`).run(
+      JSON.stringify([{ queueId: `q1`, track: track(1), addedBy: `ann` }])
+    );
+    const { player, store } = make();
+    expect(store.restore()).toBe(true);
+    expect(player.state()).toMatchObject({ status: `paused`, playing: false });
+    expect(player.wantPlay).toBe(false);
+  });
+
   it(`does not open a history play for the restored song`, () => {
     const a = make();
     a.engine.addMany([track(1)], `ann`);
@@ -90,7 +145,7 @@ describe(`queue store`, () => {
     vi.useFakeTimers();
     const { engine } = make();
     const save = vi.fn();
-    const debounced = createQueueStore({ engine, player: { status: `idle`, volume: 100, getPositionMs: () => 0 }, model: { save, load: vi.fn() } });
+    const debounced = createQueueStore({ engine, player: { status: `idle`, volume: 100, getPositionMs: () => 0, wantsToPlay: () => false }, model: { save, load: vi.fn() } });
     debounced.schedule();
     debounced.schedule();
     vi.advanceTimersByTime(1999);

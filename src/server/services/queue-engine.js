@@ -42,6 +42,14 @@ export class QueueEngine extends EventEmitter {
     this._changed(`restore`);
   }
 
+  /** Hands every song `fromId` added over to `toId`. Returns how many changed. */
+  reassign(fromId, toId) {
+    const mine = this.items.filter(item => item.addedBy === fromId);
+    mine.forEach(item => (item.addedBy = toId));
+    if (mine.length) this._changed(`reassign`);
+    return mine.length;
+  }
+
   upcoming(count) {
     return this.items.slice(this.index + 1, this.index + 1 + count);
   }

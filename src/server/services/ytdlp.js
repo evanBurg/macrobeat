@@ -2,7 +2,9 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "../utilities/config.js";
-import { log } from "../utilities/util.js";
+import { logger } from "../utilities/logger.js";
+
+const log = logger(`ytdlp`);
 
 const isWin = process.platform === `win32`;
 const BIN_NAME = isWin ? `yt-dlp.exe` : `yt-dlp`;
@@ -13,6 +15,24 @@ export const AUDIO_FORMAT = `bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio`;
 let bin = null; // resolved executable
 let binKind = null; // "env" | "path" | "data"
 let supportsJsRuntimes = false;
+
+const STDERR_TAIL_LINES = 8;
+const stderrTail = stderr => stderr.trim().split("\n").slice(-STDERR_TAIL_LINES).join(" | ");
+const since = started => Date.now() - started;
+
+// Logs how long a yt-dlp call took, or why it failed with the end of its stderr
+const timed = async (what, fields, fn) => {
+  const started = Date.now();
+  log.debug(`${what} started`, fields);
+  try {
+    const result = await fn();
+    log.debug(`${what} done`, { ...fields, ms: since(started) });
+    return result;
+  } catch (err) {
+    log.warn(`${what} failed`, { ...fields, ms: since(started), exit: err.code, err, stderr: err.stderr === err.message ? undefined : err.stderr });
+    throw err;
+  }
+};
 
 const run = (cmd, args, { timeout = 0, onStdout } = {}) =>
   new Promise((resolve, reject) => {
@@ -35,7 +55,10 @@ const run = (cmd, args, { timeout = 0, onStdout } = {}) =>
       if (code === 0) resolve({ stdout, stderr });
       else {
         const lines = stderr.split("\n").filter(l => l.includes(`ERROR`));
-        reject(new Error(lines.join(` `).trim() || stderr.trim().split("\n").pop() || `yt-dlp exited with ${code}`));
+        const err = new Error(lines.join(` `).trim() || stderr.trim().split("\n").pop() || `yt-dlp exited with ${code}`);
+        err.stderr = stderrTail(stderr);
+        err.code = code;
+        reject(err);
       }
     });
   });
@@ -57,7 +80,7 @@ const assetName = () => {
 
 const downloadBinary = async () => {
   const url = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${assetName()}`;
-  log(`yt-dlp not found; downloading ${url}`);
+  log.info(`yt-dlp not found, downloading it`, { url });
   const res = await fetch(url);
   if (!res.ok) throw new Error(`yt-dlp download failed: HTTP ${res.status}`);
   fs.mkdirSync(path.dirname(LOCAL_BIN), { recursive: true });
@@ -84,7 +107,7 @@ export const ensureYtdlp = async () => {
     bin = LOCAL_BIN;
     binKind = `data`;
   }
-  log(`yt-dlp ${version} (${binKind}: ${bin})`);
+  log.info(`yt-dlp ready`, { version, from: binKind, bin });
   try {
     const { stdout } = await run(bin, [`--help`], { timeout: 15000 });
     supportsJsRuntimes = stdout.includes(`--js-runtimes`);
@@ -95,11 +118,28 @@ export const ensureYtdlp = async () => {
 };
 
 /** Self-update, only for the copy we manage ourselves. Fire and forget. */
+// A copy we can write to (our own, or one in the user's home) can update itself; a system package can't
+const canWrite = file => {
+  try {
+    fs.accessSync(file, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const resolveBin = name => {
+  if (name.includes(path.sep)) return name;
+  const dirs = (process.env.PATH || ``).split(path.delimiter);
+  return dirs.map(dir => path.join(dir, name)).find(file => fs.existsSync(file)) ?? null;
+};
+
 export const updateYtdlpInBackground = () => {
-  if (binKind !== `data`) return;
-  run(bin, [`-U`], { timeout: 120000 })
-    .then(({ stdout }) => log(`yt-dlp update:`, stdout.trim().split("\n").pop()))
-    .catch(err => log(`yt-dlp update failed:`, err.message));
+  const file = binKind === `data` ? bin : bin && resolveBin(bin);
+  if (!file || !canWrite(file)) return;
+  run(file, [`-U`], { timeout: 120000 })
+    .then(({ stdout }) => log.info(`yt-dlp update`, { result: stdout.trim().split("\n").pop() }))
+    .catch(err => log.warn(`yt-dlp update failed`, { err, stderr: err.stderr }));
 };
 
 // YouTube sometimes answers "sign in to confirm you're not a bot"; a signed-in session's cookies get past it.
@@ -121,7 +161,7 @@ const baseArgs = ({ playlist = false } = {}) => {
 export const downloadAudio = async (url, dir, key) => {
   await ensureYtdlp();
   fs.mkdirSync(dir, { recursive: true });
-  const { stdout } = await run(
+  const { stdout } = await timed(`download`, { key, url }, () => run(
     bin,
     [
       ...baseArgs(),
@@ -132,7 +172,7 @@ export const downloadAudio = async (url, dir, key) => {
       url
     ],
     { timeout: 10 * 60 * 1000 }
-  );
+  ));
   const printed = stdout.trim().split("\n").pop()?.trim();
   if (printed && fs.existsSync(printed)) return printed;
   const found = fs.readdirSync(dir).find(f => f.startsWith(`${key}.`) && !/\.(part|ytdl)$/.test(f));
@@ -143,20 +183,22 @@ export const downloadAudio = async (url, dir, key) => {
 /** Flat-playlist JSON listing, used for SoundCloud search (`scsearch10:query`). */
 export const searchFlat = async query => {
   await ensureYtdlp();
-  const { stdout } = await run(bin, [...baseArgs(), `--flat-playlist`, `-J`, query], { timeout: 60000 });
+  // The query is what someone typed, so it only goes to debug
+  log.debug(`search query`, { query });
+  const { stdout } = await timed(`search`, {}, () => run(bin, [...baseArgs(), `--flat-playlist`, `-J`, query], { timeout: 60000 }));
   return JSON.parse(stdout);
 };
 
 /** Title, duration and artwork for a single URL (used for custom URL tracks). */
 export const fetchInfo = async url => {
   await ensureYtdlp();
-  const { stdout } = await run(bin, [...baseArgs(), `-J`, `--no-playlist`, url], { timeout: 60000 });
+  const { stdout } = await timed(`info`, { url }, () => run(bin, [...baseArgs(), `-J`, `--no-playlist`, url], { timeout: 60000 }));
   return JSON.parse(stdout);
 };
 
 /** Title and up to `limit` entries of a playlist URL, without resolving each video. */
 export const fetchPlaylist = async (url, limit = 100) => {
   await ensureYtdlp();
-  const { stdout } = await run(bin, [...baseArgs({ playlist: true }), `--flat-playlist`, `-J`, `--playlist-end`, String(limit), url], { timeout: 90000 });
+  const { stdout } = await timed(`playlist`, { url, limit }, () => run(bin, [...baseArgs({ playlist: true }), `--flat-playlist`, `-J`, `--playlist-end`, String(limit), url], { timeout: 90000 }));
   return JSON.parse(stdout);
 };

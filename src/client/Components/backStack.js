@@ -66,11 +66,20 @@ export const createBackStack = history => {
     if (landed && !stack.some(entry => entry.id === landed)) travel(1);
   };
 
-  return { push, onPop };
+  // Esc acts like the back gesture: the newest open overlay closes, if there is one
+  const closeTop = () => {
+    if (!stack.some(entry => !entry.dead && !entry.gone)) return false;
+    run(() => history.back());
+    return true;
+  };
+
+  return { push, onPop, closeTop };
 };
 
 const backStack = typeof window === "undefined" ? null : createBackStack(window.history);
 if (backStack) window.addEventListener("popstate", backStack.onPop);
+
+export const closeTopOverlay = () => (backStack ? backStack.closeTop() : false);
 
 export const useBackClose = (onClose, active = true) => {
   const latest = useRef(onClose);

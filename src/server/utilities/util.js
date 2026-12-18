@@ -1,3 +1,5 @@
+import { logger } from "./logger.js";
+
 export const shuffleArray = (arr, random = Math.random) => {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -41,7 +43,10 @@ export const diceCoefficient = (a, b) => {
   return (2 * overlap) / (a.length - 1 + (b.length - 1));
 };
 
-export const log = (...args) => console.log(new Date().toISOString(), ...args);
+const serverLog = logger(`server`);
+const asText = arg => (arg instanceof Error ? arg.message : typeof arg === `object` && arg !== null ? JSON.stringify(arg) : String(arg));
+
+export const log = (...args) => serverLog.info(args.map(asText).join(` `));
 
 // Only http(s) URLs may reach yt-dlp, so nobody can make it read local files
 export const isHttpUrl = value => {

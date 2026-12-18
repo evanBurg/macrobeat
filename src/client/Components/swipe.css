@@ -9,3 +9,7 @@
 /* Lists of swipeable rows */
 .list { width: 100%; box-sizing: border-box; margin: 0 auto; padding: 0 var(--space-3); }
 .list .sw + .sw { margin-top: 2px; }
+
+@media (hover: hover) {
+  .sw-front:hover { background: color-mix(in srgb, var(--sw-bg), #fff 5%); }
+}

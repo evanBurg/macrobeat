@@ -27,7 +27,7 @@ const Sheet = ({ title, onClose, className = "", children }) => {
           <div className="sh-head" onPointerDown={start}>
             <div className="sh-grab" />
             <div className="sh-title">{title}</div>
-            <button type="button" className="sh-close" aria-label="Close" onPointerDown={e => e.stopPropagation()} onClick={onClose}>
+            <button type="button" className="sh-close" aria-label="Close" title="Close" onPointerDown={e => e.stopPropagation()} onClick={onClose}>
               <IoClose />
             </button>
           </div>
