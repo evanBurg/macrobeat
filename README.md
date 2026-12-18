@@ -119,6 +119,8 @@ Open it on a phone, after setting a name, and you're a host. The secret is saved
 
 The console shows one short line per event, like `21:04:12 INFO  playback paused  by=Kev`. Everything, including debug detail (every request, yt-dlp downloads with timings, searches, cache hits), also goes to `data/logs/macrobeat-YYYY-MM-DD.log`, one file per day, kept for 7 days. Handy for figuring out what went wrong after a party: `grep -E "WARN|ERROR" data/logs/*.log`. Set `LOG_LEVEL=debug` to see it all live. Secrets, Plex tokens, cookies and the host link are masked everywhere except the startup host link line, which only goes to the console.
 
+The database backs itself up once a day to `data/backups/macrobeat-YYYY-MM-DD.db`, keeping the last 7. To restore one, stop the server and copy it over `data/macrobeat.db` (delete `data/macrobeat.db-wal` and `data/macrobeat.db-shm` too).
+
 ## Android TV app
 
 A thin native shell that finds the server over mDNS, then shows the `/tv` party screen full screen and plays the audio. It supports remote keys (play/pause, next, previous) and can be sideloaded over adb wireless pairing. Build and install steps are in [android-tv/README.md](android-tv/README.md).

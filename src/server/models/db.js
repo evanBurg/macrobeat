@@ -184,6 +184,13 @@ export const MIGRATIONS = [
     old_id TEXT PRIMARY KEY,
     new_id TEXT NOT NULL
   );
+  `,
+  // Stats and merges look rows up by who added them
+  `
+  CREATE INDEX play_history_added_by ON play_history (added_by);
+  CREATE INDEX library_songs_added_by ON library_songs (added_by);
+  CREATE INDEX playlist_tracks_added_by ON playlist_tracks (added_by);
+  CREATE INDEX playlists_created_by ON playlists (created_by);
   `
 ];
 

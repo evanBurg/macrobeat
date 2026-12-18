@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import { IoMusicalNotes, IoPause, IoPlay, IoPlaySkipBack, IoPlaySkipForward } from "react-icons/io5";
 import { AppContext } from "../AppContext";
 import { artistLine } from "../Components/songText";
@@ -83,20 +83,25 @@ const NowCard = ({ onOpen, ticking }) => {
 
 const SidePanel = ({ panelTab, onTab, onOpenNowPlaying, ticking, reorderQueue, chatUnread, hidden }) => {
   const ctx = useContext(AppContext);
+  const [queueFocus, setQueueFocus] = useState(0);
+  const pick = id => {
+    if (id === "queue") setQueueFocus(n => n + 1);
+    onTab(id);
+  };
 
   return (
     <aside className={`dt-panel ${hidden ? "dt-hidden" : ""}`} aria-label="Now playing">
       <NowCard onOpen={onOpenNowPlaying} ticking={ticking} />
       <div className="dt-tabs" role="tablist">
         {PANEL_TABS.map(({ id, label }) => (
-          <button key={id} type="button" role="tab" aria-selected={panelTab === id} className={`dt-ptab ${panelTab === id ? "dt-ptab-on" : ""}`} onClick={() => onTab(id)}>
+          <button key={id} type="button" role="tab" aria-selected={panelTab === id} className={`dt-ptab ${panelTab === id ? "dt-ptab-on" : ""}`} onClick={() => pick(id)}>
             {label}
             {id === "chat" && chatUnread > 0 && <i className="dt-badge dt-badge-inline" aria-label={`${chatUnread} unread`}>{chatUnread > 9 ? "9+" : chatUnread}</i>}
           </button>
         ))}
       </div>
       <div className="dt-body">
-        {panelTab === "queue" && ctx.Queue && <PlayingQueue inline queue={ctx.Queue} playing={ctx.playback.playing} reorderQueue={reorderQueue} />}
+        {panelTab === "queue" && ctx.Queue && <PlayingQueue inline focusTick={queueFocus} queue={ctx.Queue} playing={ctx.playback.playing} reorderQueue={reorderQueue} />}
         {panelTab === "chat" && <Chat />}
       </div>
     </aside>

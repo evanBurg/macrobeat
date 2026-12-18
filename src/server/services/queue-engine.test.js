@@ -101,6 +101,22 @@ describe("QueueEngine", () => {
     expect(e.current).toBe(a);
   });
 
+  it("reorder from a phone that only sees recent history keeps older played songs in front", () => {
+    const [a, b, c, d] = e.addMany([t(1), t(2), t(3), t(4)]);
+    e.jumpTo(c.queueId);
+    e.reorder([b, d, c]);
+    expect(e.items).toEqual([a, b, d, c]);
+    expect(e.current).toBe(c);
+  });
+
+  it("window keeps a few played songs and everything upcoming", () => {
+    const items = e.addMany([t(1), t(2), t(3), t(4), t(5)]);
+    e.jumpTo(items[3].queueId);
+    expect(e.window(1)).toEqual({ items: items.slice(2), index: 1 });
+    expect(e.window(10)).toEqual({ items, index: 3 });
+    expect(new QueueEngine().window(5)).toEqual({ items: [], index: -1 });
+  });
+
   it("shuffle keeps the current item first without dropping or duplicating", () => {
     const items = e.addMany([t(1), t(2), t(3), t(4), t(5)]);
     e.jumpTo(items[2].queueId);

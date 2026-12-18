@@ -6,6 +6,8 @@ import path from "node:path";
 import { Server as SocketServer } from "socket.io";
 import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, statusroutes, chatroutes, playlistroutes, settingsroutes, lyricsroutes, similarroutes, albumroutes, plexroutes } from "./src/server/routes/index.js";
 import { User, Song } from "./src/server/models/index.js";
+import { db } from "./src/server/models/db.js";
+import { createDbBackup } from "./src/server/services/db-backup.js";
 import {
   resolveToYouTube,
   rematchToYouTube,
@@ -159,15 +161,16 @@ const serializeItem = item => ({
   addedAt: item.addedAt
 });
 
-// Profiles of everyone who added a song, online or not, so "added by" survives them leaving
-const getQueuePeople = () => User.findPresent([...new Set(engine.items.map(item => item.addedBy).filter(Boolean))]);
+// Long parties pile up played songs; phones get the recent ones and everything still to come
+const PLAYED_SENT = 50;
 
-const getQueueState = () => ({
-  queue: engine.items.map(serializeItem),
-  people: getQueuePeople(),
-  currentSong: engine.index,
-  repeat: engine.repeat
-});
+// Profiles of everyone who added a song, online or not, so "added by" survives them leaving
+const getQueuePeople = items => User.findPresent([...new Set(items.map(item => item.addedBy).filter(Boolean))]);
+
+const getQueueState = () => {
+  const { items, index } = engine.window(PLAYED_SENT);
+  return { queue: items.map(serializeItem), people: getQueuePeople(items), currentSong: index, repeat: engine.repeat };
+};
 
 const getPresence = () => ({ users: User.findPresent([...onlineIds]) });
 
@@ -923,6 +926,7 @@ party.watch(() => io.emit(`party:changed`));
 
 User.healAliases();
 queueStore.restore();
+if (process.env.DB_FILE !== `:memory:`) createDbBackup({ db, dir: path.join(config.DATA_DIR, `backups`), log: logger(`backup`) }).start();
 
 const reassigned = User.reassignRetiredPresets(avatarPresets.findPreset, avatarPresets.randomPreset);
 if (reassigned) log.info(`gave people a new avatar after the preset set changed`, { count: reassigned });

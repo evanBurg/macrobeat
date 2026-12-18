@@ -196,8 +196,16 @@ export class QueueEngine extends EventEmitter {
         byId.delete(id);
       }
     }
-    next.push(...byId.values());
-    return next;
+    // Phones only see recent history, so songs played before everything they sent stay in front
+    const firstSent = Math.min(...next.map(item => this.items.indexOf(item)));
+    const leftOver = [...byId.values()];
+    return [...leftOver.filter(item => this.items.indexOf(item) < firstSent), ...next, ...leftOver.filter(item => this.items.indexOf(item) > firstSent)];
+  }
+
+  /** What phones are sent: the last few played songs, then the current one and everything after. */
+  window(keepPlayed) {
+    const from = Math.max(0, this.index - keepPlayed);
+    return { items: this.items.slice(from), index: this.index < 0 ? this.index : this.index - from };
   }
 
   /** Shuffles the queue, keeping the current item first. */

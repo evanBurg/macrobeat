@@ -1,5 +1,5 @@
 import { IoCheckmark, IoChevronDown, IoClose, IoMusicalNotes, IoRepeat, IoSaveOutline, IoShuffle, IoTrash } from "react-icons/io5";
-import React, { useContext, useLayoutEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Droppable, Draggable, DragDropContext } from "@hello-pangea/dnd";
 import { AppContext } from "../AppContext";
 import { motion } from "motion/react";
@@ -138,14 +138,26 @@ function App(props) {
   const still = useRef(false);
   const listRef = useRef(null);
 
-  // Open at the playing song, keeping the row before it in view
-  useLayoutEffect(() => {
+  // Puts the playing song near the top, keeping the row before it in view
+  const scrollToCurrent = behavior => {
     const list = listRef.current;
     const current = list && list.querySelector("[data-current]");
     if (!current) return;
     const previous = current.previousElementSibling;
-    list.scrollTop += (previous || current).getBoundingClientRect().top - list.getBoundingClientRect().top - 4;
-  }, []);
+    const top = list.scrollTop + (previous || current).getBoundingClientRect().top - list.getBoundingClientRect().top - 4;
+    list.scrollTo({ top, behavior });
+  };
+
+  useLayoutEffect(() => scrollToCurrent("auto"), []);
+
+  // The desktop panel stays open, so it follows the music and comes back to it when Up next is clicked
+  const currentId = props.queue.CurrentSong?.queueId;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!props.inline) return;
+    if (!opened.current) return void (opened.current = true);
+    if (!still.current) scrollToCurrent("smooth");
+  }, [props.inline, currentId, props.focusTick]);
 
   function onDragEnd(result) {
     setTimeout(() => (still.current = false), 700);
