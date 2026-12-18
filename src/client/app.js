@@ -24,6 +24,7 @@ import Home from "./Home/Home";
 import NowPlaying from "./NowPlaying/NowPlaying";
 
 import Library from "./View Models/Library";
+import { applyLibraryDelta } from "./libraryCache";
 import Queue from "./View Models/Queue";
 import LibraryScreen from "./Library/Library";
 import History from "./History/History";
@@ -107,6 +108,11 @@ class App extends Component {
     window.db = new Dexie("macrobeat");
     window.db.version(1).stores({
       user: "ID"
+    });
+    // The library is kept on the device so reconnects don't download it again
+    window.db.version(2).stores({
+      user: "ID",
+      library: "key"
     });
 
     this.state = {
@@ -238,6 +244,9 @@ class App extends Component {
       userID = userID.reduce((acc, row) => row).ID;
     }
 
+    const saved = await window.db.library.get("library").catch(() => null);
+    if (saved && Array.isArray(saved.songs)) this.useLibrary(saved.songs, saved.version, false);
+
     //Attempt login; the id also rides on every connect so the server knows who this is before any other event
     this.setState({ userID });
     this.state.socket.auth = { id: userID };
@@ -258,7 +267,8 @@ class App extends Component {
     this.state.socket.on("presence", this.presence);
     this.state.socket.on("playback", this.playback);
     this.state.socket.on("init", this.handleLogIn);
-    this.state.socket.on("reloadLibrary", this.reloadLibrary);
+    this.state.socket.on("library:delta", this.libraryDelta);
+    this.state.socket.on("library:full", ({ songs, version }) => this.useLibrary(songs, version));
     this.state.socket.on("kicked", this.attemptKick);
     // Removed by a host: start over at the welcome screen as someone new
     this.state.socket.on("user:removed", () => window.location.reload());
@@ -274,7 +284,7 @@ class App extends Component {
     this.state.socket.on("skip:votes", this.skipVotesChanged);
     this.pruneTimer = setInterval(() => this.setState(({ statuses }) => { const live = withoutExpired(statuses); return live === statuses ? null : { statuses: live }; }), 30000);
     // The reply to init logs in, on the first connect and after every reconnect
-    this.state.socket.on("connect", () => this.state.socket.emit("init", { id: userID }));
+    this.state.socket.on("connect", () => this.state.socket.emit("init", { id: userID, libraryVersion: this.libraryVersion }));
     this.state.socket.on("disconnect", () => (this.identified = false));
     this.state.socket.connect();
     // Coming back to the page shouldn't wait out socket.io's reconnect backoff
@@ -316,9 +326,17 @@ class App extends Component {
     if (userKicked === this.state.userID) this.setState({ kicked: true });
   };
 
-  reloadLibrary = songs => {
-    const library = new Library(songs, []);
-    this.setState({ Library: library });
+  useLibrary = (songs, version, save = true) => {
+    this.librarySongs = songs;
+    this.libraryVersion = version;
+    this.setState({ Library: new Library(songs, []) });
+    if (save) window.db.library.put({ key: "library", version, songs }).catch(() => {});
+  };
+
+  // A change built on a copy this phone doesn't have means it missed one, so it fetches the whole thing
+  libraryDelta = delta => {
+    if (!this.librarySongs || delta.from !== this.libraryVersion) return this.state.socket.emit("library:get");
+    this.useLibrary(applyLibraryDelta(this.librarySongs, delta), delta.version);
   };
 
   // Opening /link/<code> redeems it once the server knows this device; a fresh one skips making a profile
@@ -350,12 +368,11 @@ class App extends Component {
     } else {
       this.redeemLink();
       this.outbox.flush();
+      if (data.hasOwnProperty("library")) this.useLibrary(data.library, data.libraryVersion);
+      else if (data.libraryVersion !== this.libraryVersion) this.state.socket.emit("library:get");
       this.setState({
         User: data.User,
         firstLoginOpen: false,
-        Library: data.hasOwnProperty("library")
-          ? new Library(data.library, [])
-          : this.state.Library,
         loading: false,
         ...(data.settings ? { settings: { ...DEFAULT_SETTINGS, ...data.settings } } : {}),
         ...(data.capabilities ? { capabilities: data.capabilities } : {})

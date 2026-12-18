@@ -52,7 +52,7 @@ class Home extends Component {
     this.fetchStats();
     const { socket } = this.context;
     socket.on("history:changed", this.refetch);
-    socket.on("reloadLibrary", this.refetch);
+    socket.on("library:delta", this.refetch);
   }
 
   componentDidUpdate() {
@@ -65,7 +65,7 @@ class Home extends Component {
     clearTimeout(this.timer);
     const { socket } = this.context;
     socket.off("history:changed", this.refetch);
-    socket.off("reloadLibrary", this.refetch);
+    socket.off("library:delta", this.refetch);
   }
 
   render() {

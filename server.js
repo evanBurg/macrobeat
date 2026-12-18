@@ -8,6 +8,7 @@ import { searchroutes, userroutes, mediaroutes, historyroutes, partyroutes, stat
 import { User, Song } from "./src/server/models/index.js";
 import { db } from "./src/server/models/db.js";
 import { createDbBackup } from "./src/server/services/db-backup.js";
+import { createLibrarySync } from "./src/server/services/library-sync.js";
 import {
   resolveToYouTube,
   rematchToYouTube,
@@ -116,7 +117,8 @@ app.get(`/{*splat}`, (req, res) => {
 
 const server = http.createServer(app);
 // Profile pictures arrive as base64 data URLs of up to 2 MB
-const io = new SocketServer(server, { maxHttpBufferSize: 4e6 });
+// Queue and library updates are JSON that shrinks a lot, so bigger messages are compressed
+const io = new SocketServer(server, { maxHttpBufferSize: 4e6, perMessageDeflate: { threshold: 2048 } });
 
 const HEARTBEAT_MS = 5000;
 const BROADCAST_EVERY_MS = 2000;
@@ -336,11 +338,19 @@ Player.on(`queueEnded`, async last => {
   enrichQueueItems(items);
 });
 
-const getLibrary = () => Song.getLibrary();
+const librarySync = createLibrarySync({ load: () => Song.getLibrary() });
+
+// Phones keep the library on the device, so they only hear what changed
+const sendLibraryChanges = () => {
+  const delta = librarySync.change();
+  if (!delta) return;
+  io.sockets.sockets.forEach(s => (s.libraryVersion = delta.version));
+  io.emit(`library:delta`, delta);
+};
 
 // Songs get added to the library as they play, so tell everyone at most once per BROADCAST_EVERY_MS
 const emitHistoryChanged = util.throttle(() => io.emit(`history:changed`), BROADCAST_EVERY_MS);
-const emitLibraryChanged = util.throttle(() => io.emit(`reloadLibrary`, getLibrary()), BROADCAST_EVERY_MS);
+const emitLibraryChanged = util.throttle(sendLibraryChanges, BROADCAST_EVERY_MS);
 const emitPlaylistsChanged = util.throttle(() => io.emit(`playlists:changed`), 1000);
 
 // Changes on every restart, so a TV left running picks up new code by reloading
@@ -370,10 +380,19 @@ io.on(`connection`, socket => {
     }
   }
 
-  const loggedIn = guest => ({
+  // The whole library only goes to a phone whose saved copy is out of date
+  const libraryFor = to => {
+    sendLibraryChanges();
+    const { songs, version } = librarySync.current();
+    const stale = to.libraryVersion !== version;
+    to.libraryVersion = version;
+    return stale ? { library: songs, libraryVersion: version } : { libraryVersion: version };
+  };
+
+  const loggedIn = (guest, to = socket) => ({
     User: toClientUser(guest),
     loggedIn: true,
-    library: getLibrary(),
+    ...libraryFor(to),
     settings: settings.all(),
     capabilities: { loudness: loudness.available() }
   });
@@ -404,9 +423,10 @@ io.on(`connection`, socket => {
 
   on(`ping:check`, () => {});
 
-  on(`init`, ({ id } = {}) => {
+  on(`init`, ({ id, libraryVersion } = {}) => {
     if (!id || typeof id !== `string` || movedTo(id)) return;
     socket.userId = id;
+    socket.libraryVersion = typeof libraryVersion === `string` ? libraryVersion : null;
     const user = User.findOrCreate(id);
     if (user.banned) return dropBanned(socket, id);
 
@@ -442,10 +462,17 @@ io.on(`connection`, socket => {
     setOnline(id);
     emitQueue();
     // A linked person's other devices pick up the new name and picture too
-    socketsOf(id).forEach(s => s.emit(`init`, loggedIn(user)));
+    socketsOf(id).forEach(s => s.emit(`init`, loggedIn(user, s)));
   });
 
   on(`getupdate`, () => emitAll(socket));
+
+  // A phone that missed a change asks for the whole library again
+  on(`library:get`, () => {
+    const { songs, version } = librarySync.current();
+    socket.libraryVersion = version;
+    socket.emit(`library:full`, { songs, version });
+  });
 
   on(`kickuser`, ({ userId } = {}, host) => {
     const target = typeof userId === `string` ? User.findUser(userId) : null;
@@ -537,7 +564,7 @@ io.on(`connection`, socket => {
     setOnline(ownerId);
     partyLog.info(`linked a device`, { who: merged.user_name, was: old?.user_name || `new guest` });
     moved.forEach(s => s.emit(`link:done`, { id: ownerId }));
-    socketsOf(ownerId).filter(s => !moved.includes(s)).forEach(s => s.emit(`init`, loggedIn(merged)));
+    socketsOf(ownerId).filter(s => !moved.includes(s)).forEach(s => s.emit(`init`, loggedIn(merged, s)));
     io.emit(`status:changed`, { userId: fromId, status: null });
     emitQueue();
     emitPresence();
@@ -743,8 +770,8 @@ io.on(`connection`, socket => {
       try {
         const record = Song.toRecord(song);
         Song.save(record, socket.userId);
-        io.emit(`reloadLibrary`, getLibrary());
-        enrichSong(record, () => io.emit(`reloadLibrary`, getLibrary()));
+        sendLibraryChanges();
+        enrichSong(record, () => sendLibraryChanges());
       } catch (err) {
         log.error(`couldn't save to the library`, { error: err.message });
         socket.emit(`addToLibraryError`);
@@ -759,8 +786,8 @@ io.on(`connection`, socket => {
     if (!records.length) return socket.emit(`addToLibraryError`);
     try {
       records.forEach(record => Song.save(record, user.unique_id));
-      io.emit(`reloadLibrary`, getLibrary());
-      records.forEach(record => enrichSong(record, () => io.emit(`reloadLibrary`, getLibrary())));
+      sendLibraryChanges();
+      records.forEach(record => enrichSong(record, () => sendLibraryChanges()));
     } catch (err) {
       log.error(`couldn't save to the library`, { error: err.message });
       socket.emit(`addToLibraryError`);
@@ -770,7 +797,7 @@ io.on(`connection`, socket => {
   on(`removeFromLibrary`, song => {
     if (song && song.Type && song.ID) {
       Song.remove(song.ID, song.Type);
-      io.emit(`reloadLibrary`, getLibrary());
+      sendLibraryChanges();
     } else {
       socket.emit(`removeFromLibraryError`);
     }
@@ -781,7 +808,7 @@ io.on(`connection`, socket => {
 
     if (ids.length > 0) {
       Song.removeMany(ids);
-      io.emit(`reloadLibrary`, getLibrary());
+      sendLibraryChanges();
     } else {
       socket.emit(`removeFromLibraryError`);
     }
@@ -793,12 +820,12 @@ io.on(`connection`, socket => {
 
   on(`setArtistImage`, ({ name, image }) => {
     Song.setArtistImage(name, image);
-    io.emit(`reloadLibrary`, getLibrary());
+    sendLibraryChanges();
   });
 
   on(`setAlbumImage`, ({ name, image }) => {
     Song.setAlbumImage(name, image);
-    io.emit(`reloadLibrary`, getLibrary());
+    sendLibraryChanges();
   });
 
   // ---- statuses, chat and pokes ----

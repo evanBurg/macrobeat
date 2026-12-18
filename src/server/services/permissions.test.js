@@ -16,7 +16,7 @@ describe(`authorize`, () => {
       [host, guest, stranger, null].forEach(user => expect(authorize(event, user).ok).toBe(true));
     });
     expect(byAccess(`open`).sort()).toEqual(
-      [`getupdate`, `identify`, `init`, `link:redeem`, `ping:check`, `speaker:ended`, `speaker:control`, `speaker:error`, `speaker:position`, `speaker:register`, `speaker:state`].sort()
+      [`getupdate`, `identify`, `init`, `library:get`, `link:redeem`, `ping:check`, `speaker:ended`, `speaker:control`, `speaker:error`, `speaker:position`, `speaker:register`, `speaker:state`].sort()
     );
   });
 

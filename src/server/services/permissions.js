@@ -11,6 +11,7 @@ export const RULES = {
   init: { access: OPEN },
   identify: { access: OPEN },
   getupdate: { access: OPEN },
+  "library:get": { access: OPEN },
   // Lets a resumed page check that its socket is really alive
   "ping:check": { access: OPEN },
   // Speakers are devices (a PC page or the TV app) with no profile
