@@ -19,6 +19,8 @@
 .ws-bars { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; }
 .ws-bars i { display: block; width: 3px; border-radius: 2px; }
 .ws-dim i { background: var(--track); }
+/* The lit layer slides off to the left of the bar, so only the bar itself takes clicks */
+.ws-track > * { pointer-events: none; }
 .ws-lit { position: absolute; inset: 0; overflow: hidden; will-change: transform; transition: transform 0.25s linear; }
 .ws-lit .ws-bars { will-change: transform; transition: transform 0.25s linear; }
 .ws-lit i { background: var(--accent); }
