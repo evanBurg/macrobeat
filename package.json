@@ -14,7 +14,12 @@
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "test": "vitest run",
     "lint": "eslint .",
-    "cert": "node scripts/cert.mjs"
+    "cert": "node scripts/cert.mjs",
+    "pi:install": "bash scripts/pi/install.sh",
+    "pi:bt": "bash scripts/pi/bt.sh",
+    "pi:status": "bash scripts/pi/status.sh",
+    "pi:migrate": "bash scripts/pi/migrate.sh",
+    "pi:push-dist": "bash scripts/pi/push-dist.sh"
   },
   "repository": {
     "type": "git",

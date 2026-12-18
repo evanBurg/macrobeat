@@ -146,6 +146,7 @@ Layout:
 * `docs/` API contracts: [social and playlists](docs/social-and-playlists-api.md), [party features](docs/party-features-api.md)
 * `scripts/` e2e scripts and `brand/` icon generator
 * `android-tv/` the Android TV shell
+* [Run it on a Raspberry Pi 3B](docs/raspberry-pi.md) as a wall-mounted party screen and server
 
 ## Credits
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the Macrobeat screen schedule every few minutes
+
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

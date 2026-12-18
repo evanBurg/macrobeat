@@ -1,0 +1,28 @@
+[Unit]
+Description=Macrobeat party screen (cage + Chromium)
+After=systemd-user-sessions.service systemd-logind.service getty@tty1.service macrobeat.service user@@UID@.service
+Wants=macrobeat.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=@USER@
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+WorkingDirectory=@REPO@
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+Environment=XDG_SESSION_TYPE=wayland
+Environment=PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=@REPO@/scripts/pi/kiosk.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

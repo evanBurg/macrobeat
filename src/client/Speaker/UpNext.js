@@ -3,7 +3,7 @@ import { UserAvatar } from "../Components/avatar";
 import { artistLine } from "../Components/songText";
 import { AutoPick, isAutoPick } from "../Components/AutoPick";
 
-export const UpNext = ({ songs, userById, more = 0 }) => (
+export const UpNext = ({ songs, userById, more = 0, art = url => url }) => (
   <div className="sp-next">
     <div className="sp-next-label">Up next</div>
     {songs.length === 0 ? (
@@ -14,7 +14,7 @@ export const UpNext = ({ songs, userById, more = 0 }) => (
           const adder = song.addedBy && userById(song.addedBy);
           return (
             <div className="sp-next-item" key={song.queueId || i}>
-              <div className="sp-next-art" style={song.Image ? { backgroundImage: `url("${song.Image}")` } : null} />
+              <div className="sp-next-art" style={song.Image ? { backgroundImage: `url("${art(song.Image)}")` } : null} />
               <div className="sp-next-text">
                 <div className="sp-next-title">{song.Name}</div>
                 <div className="sp-next-artist">{artistLine(song)}</div>

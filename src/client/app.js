@@ -1418,6 +1418,7 @@ class App extends Component {
 
 const { pathname, search } = window.location;
 const speakerFlag = new URLSearchParams(search).get("speaker") === "1";
+const liteFlag = new URLSearchParams(search).get("lite") === "1";
 const isTv = pathname.replace(/\/$/, "") === "/tv";
 const hostSecret = (pathname.match(/^\/host\/([^/]+)\/?$/) || [])[1];
 const linkCode = linkCodeFromPath(pathname);
@@ -1425,7 +1426,7 @@ const root = createRoot(document.getElementById("react-root"));
 
 if (/^\/(speaker|tv)\/?$/.test(pathname)) {
   // /tv is the party screen; it only plays audio with ?speaker=1
-  root.render(<Speaker tv={isTv} autostart={speakerFlag} />);
+  root.render(<Speaker tv={isTv} autostart={speakerFlag} lite={liteFlag} />);
 } else {
   // ?speaker=1 on any page also makes it the speaker
   if (speakerFlag) new SpeakerClient({ socket: io(), name: "Browser" }).start();

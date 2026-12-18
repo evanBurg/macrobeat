@@ -1,0 +1,10 @@
+[Unit]
+Description=Turn the Macrobeat screen off or on for the night
+After=macrobeat-kiosk.service
+
+[Service]
+Type=oneshot
+User=@USER@
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+Environment=PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=@REPO@/scripts/pi/screen.sh apply

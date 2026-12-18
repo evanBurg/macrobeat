@@ -134,3 +134,7 @@ html:has(.sp) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .tc-item { animation-name: rx-fade; bottom: calc(var(--u) * 4 + var(--tc-slot, 0) * 14dvh); }
 }
+
+/* Low power screens (?lite=1): same look, but nothing animates behind the glass */
+.sp-lite .sp-ambient, .sp-lite .sp-pick, .sp-lite .st-vinyl-disc { animation: none; }
+.sp-lite .tc-item { animation-name: rx-fade; bottom: calc(var(--u) * 4 + var(--tc-slot, 0) * 14dvh); }

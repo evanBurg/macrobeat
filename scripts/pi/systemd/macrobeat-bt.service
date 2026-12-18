@@ -1,0 +1,15 @@
+[Unit]
+Description=Keep the Macrobeat Bluetooth speaker connected
+After=bluetooth.service user@@UID@.service
+Wants=bluetooth.service
+
+[Service]
+User=@USER@
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+Environment=PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=@REPO@/scripts/pi/bt-reconnect.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

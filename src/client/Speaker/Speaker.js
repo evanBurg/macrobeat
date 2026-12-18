@@ -17,6 +17,7 @@ import Marquee from "../Components/Marquee";
 import WaveScrubber from "../Components/WaveScrubber";
 import { JoinCard, JoinUrl } from "./JoinCard";
 import { UpNext } from "./UpNext";
+import { liteArt } from "./artSize";
 import { Here } from "./Here";
 import { Notices } from "./Notices";
 import { isQueueEnded, tonightRecap } from "./endOfQueue";
@@ -57,6 +58,8 @@ class Speaker extends Component {
   }
 
   image = null;
+
+  art = url => (this.props.lite ? liteArt(url) : url);
   userIds = null;
   noticeSeq = 0;
   timeouts = new Set();
@@ -94,7 +97,7 @@ class Speaker extends Component {
     this.syncEnd();
     this.warmNext();
     const song = this.state.queue[this.state.currentSong];
-    const image = song ? song.Image : "";
+    const image = song ? this.art(song.Image) : "";
     if (image === this.image) return;
     this.image = image;
     getAccent(image).then(accent => this.image === image && applyAccent(accent));
@@ -108,8 +111,8 @@ class Speaker extends Component {
     if (!key || key === this.warmed) return;
     this.warmed = key;
     if (next.Image) {
-      new Image().src = next.Image;
-      getAccent(next.Image);
+      new Image().src = this.art(next.Image);
+      getAccent(this.art(next.Image));
     }
     if (settings.lyrics) prefetchLyrics(next);
   }
@@ -284,7 +287,7 @@ class Speaker extends Component {
       <div className={`sp-now ${rows ? "sp-now-lyrics" : ""}`}>
         <motion.div layout="position" className="sp-stage-wrap">
           <motion.div layout className="sp-stage-box">
-            <Stage image={song.Image} spinning={durationMs > 0 && playing} />
+            <Stage image={this.art(song.Image)} spinning={durationMs > 0 && playing} />
           </motion.div>
           {this.props.tv && this.renderControls()}
         </motion.div>
@@ -328,7 +331,7 @@ class Speaker extends Component {
             {settings.showJoinUrl && <JoinUrl url={party.joinUrl} />}
           </>
         )}
-        <UpNext songs={queue.slice(currentSong + 1, currentSong + 1 + count)} more={Math.max(0, queue.length - currentSong - 1 - count)} userById={this.userById} />
+        <UpNext art={this.art} songs={queue.slice(currentSong + 1, currentSong + 1 + count)} more={Math.max(0, queue.length - currentSong - 1 - count)} userById={this.userById} />
         <Here users={users} />
       </aside>
     );
@@ -366,7 +369,7 @@ class Speaker extends Component {
         {lastSong && (
           <div className="sp-last">
             <span className="sp-last-label">Last played</span>
-            <div className="sp-last-art" style={lastSong.Image ? { backgroundImage: `url("${lastSong.Image}")` } : null} />
+            <div className="sp-last-art" style={lastSong.Image ? { backgroundImage: `url("${this.art(lastSong.Image)}")` } : null} />
             <div className="sp-last-text">
               <div className="sp-last-title">{lastSong.Name || "Unknown track"}</div>
               <div className="sp-last-artist">{artistLine(lastSong)}</div>
@@ -412,8 +415,8 @@ class Speaker extends Component {
 
     const [dx, dy] = SHIFTS[shift];
     return (
-      <div className="sp">
-        <Backdrop image={song && !showEnd ? song.Image : ""} />
+      <div className={`sp${this.props.lite ? " sp-lite" : ""}`}>
+        <Backdrop image={song && !showEnd ? this.art(song.Image) : ""} />
         {(!song || showEnd) && <div className="sp-ambient" />}
         <div className="sp-content" style={{ "--dx": `${dx / 10}vw`, "--dy": `${dy / 10}vw` }}>
           {song ? (
