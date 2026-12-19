@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 import { IoLink, IoRefresh } from "react-icons/io5";
 import Sheet from "../Components/Sheet";
 import PartyQR from "../Components/PartyQR";
-import { TextField } from "../Components/ui";
+import { SegmentedControl, TextField } from "../Components/ui";
 import { Button, Text } from "../Components/WrapperComponents";
 import { AppContext } from "../AppContext";
 import { CODE_LENGTH, cleanCode, clock, linkUrl, secondsLeft, spaced } from "./linkTools";
@@ -39,7 +39,7 @@ const ShowCode = ({ socket }) => {
   const expired = code && left === 0;
 
   return (
-    <section className="ln-half">
+    <section className="ln-half ln-half-show">
       <div className="ln-title">Show a code</div>
       <Text className="ln-sub">Scan this or type the code on your other device.</Text>
       {code && (
@@ -76,7 +76,7 @@ const EnterCode = ({ socket }) => {
   };
 
   return (
-    <section className="ln-half">
+    <section className="ln-half ln-half-enter">
       <div className="ln-title">Enter a code</div>
       <Text className="ln-sub">Got a code from your other device? Type it here.</Text>
       <div className="ln-field">
@@ -96,9 +96,14 @@ const EnterCode = ({ socket }) => {
 
 const LinkSheet = ({ onClose }) => {
   const { socket } = useContext(AppContext);
+  const [mode, setMode] = useState(0);
   return (
     <Sheet title="Link another device" onClose={onClose} className="ln">
-      <div className="ln-body">
+      {/* Phones show one half at a time so the drawer never has to scroll */}
+      <div className="ln-switch">
+        <SegmentedControl items={["Show a code", "Enter a code"]} selectedItemIndex={mode} onChange={({ activeIndex }) => setMode(activeIndex)} />
+      </div>
+      <div className={`ln-body ${mode === 0 ? "ln-on-show" : "ln-on-enter"}`}>
         <ShowCode socket={socket} />
         <EnterCode socket={socket} />
       </div>

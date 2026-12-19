@@ -11,7 +11,13 @@
 .ln-field { width: 100%; max-width: 280px; }
 .ln-field .mb-input { text-align: center; font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: var(--fs-xl); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .ln-warn { font-size: var(--fs-sm); line-height: 1.35; color: var(--text-3); }
+.ln-switch { padding-top: var(--space-2); }
+.ln-on-show .ln-half-enter, .ln-on-enter .ln-half-show { display: none; }
+.ln-switch ~ .ln-body .ln-title { display: none; }
 @media (min-width: 900px) {
+  .ln-switch { display: none; }
   .ln-body { flex-direction: row; align-items: stretch; }
   .ln-half { flex: 1; }
+  .ln-body .ln-half { display: flex; }
+  .ln-switch ~ .ln-body .ln-title { display: block; }
 }
