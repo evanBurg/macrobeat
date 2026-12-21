@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sortPeople, lastSeenText, groupPeople } from "./peopleList";
+import { sortPeople, lastSeenText, groupPeople, mergeTargets } from "./peopleList";
 import { formatTime } from "../Components/time";
 
 describe("sortPeople", () => {
@@ -35,6 +35,24 @@ describe("lastSeenText", () => {
 
   it("handles a missing timestamp", () => {
     expect(lastSeenText(null, now)).toBe("Not seen yet");
+  });
+});
+
+describe("mergeTargets", () => {
+  const kev = { id: "k1", name: "Kev", online: true };
+  it("puts the same name first and leaves out themselves, banned people and the nameless", () => {
+    const people = [
+      kev,
+      { id: "a", name: "Amy", online: true },
+      { id: "k2", name: "kev ", online: false, lastSeen: 5 },
+      { id: "b", name: "Kev", online: false, banned: true },
+      { id: "n", name: null, online: false }
+    ];
+    expect(mergeTargets(people, kev).map(p => p.id)).toEqual(["k2", "a"]);
+  });
+
+  it("is empty when nobody else is there", () => {
+    expect(mergeTargets([kev], kev)).toEqual([]);
   });
 });
 

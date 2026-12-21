@@ -1,5 +1,5 @@
 import React, { Component } from "react";
-import { IoClose, IoChevronForward, IoShieldCheckmark, IoShieldOutline, IoHandLeft, IoTrash, IoLockOpen } from "react-icons/io5";
+import { IoClose, IoChevronForward, IoShieldCheckmark, IoShieldOutline, IoHandLeft, IoTrash, IoLockOpen, IoGitMerge, IoArrowDown } from "react-icons/io5";
 import { Header, Text, Button } from "../Components/WrapperComponents";
 import { UserAvatar } from "../Components/avatar";
 import { lastHost } from "../Components/permissions";
@@ -7,7 +7,7 @@ import Sheet from "../Components/Sheet";
 import { motion, AnimatePresence } from "motion/react";
 import { AppContext } from "../AppContext";
 import { HostBadge } from "./HostBadge";
-import { groupPeople, lastSeenText } from "./peopleList";
+import { groupPeople, lastSeenText, mergeTargets } from "./peopleList";
 import { ScrollLock, overlay } from "../Components/motion";
 import { BackClose } from "../Components/backStack";
 import "../Components/overlays.css";
@@ -32,7 +32,7 @@ const CONFIRM = {
 class People extends Component {
   static contextType = AppContext;
 
-  state = { people: [], status: "loading", selected: null, confirming: null };
+  state = { people: [], status: "loading", selected: null, confirming: null, merging: false, mergeInto: null };
 
   unmounted = false;
 
@@ -65,7 +65,7 @@ class People extends Component {
     this.context.socket.off("presence", this.onPresence);
   }
 
-  close = () => this.setState({ selected: null, confirming: null });
+  close = () => this.setState({ selected: null, confirming: null, merging: false, mergeInto: null });
 
   act = (event, payload) => {
     this.context.socket.emit(event, payload);
@@ -74,10 +74,9 @@ class People extends Component {
     this.refresh(350);
   };
 
-  renderPerson(person) {
-    const me = person.id === this.context.userID;
+  renderIdentity(person) {
     return (
-      <button type="button" className={`pp-row ${person.banned ? "pp-banned" : ""}`} key={person.id} onClick={() => this.setState({ selected: person.id, confirming: null })}>
+      <>
         <span className="pp-avatar">
           <UserAvatar profile id={person.id} name={person.name} version={person.avatarVersion} size={44} />
           {person.online && <i className="pp-dot" title="Online" />}
@@ -85,17 +84,57 @@ class People extends Component {
         <span className="pp-info">
           <span className="pp-name">
             <span className="pp-name-text">{person.name}</span>
-            {me && <span className="pp-you">(you)</span>}
+            {person.id === this.context.userID && <span className="pp-you">(you)</span>}
             {person.role === "host" && !person.banned && <HostBadge />}
           </span>
           <span className="pp-sub">{person.online ? "Here now" : lastSeenText(person.lastSeen)}</span>
         </span>
+      </>
+    );
+  }
+
+  renderPerson(person, onClick = () => this.setState({ selected: person.id, confirming: null })) {
+    return (
+      <button type="button" className={`pp-row ${person.banned ? "pp-banned" : ""}`} key={person.id} onClick={onClick}>
+        {this.renderIdentity(person)}
         <IoChevronForward className="pp-chev" />
       </button>
     );
   }
 
+  renderMerge(person) {
+    const into = this.state.people.find(p => p.id === this.state.mergeInto);
+    if (!into) {
+      return (
+        <div className="pp-merge">
+          <Text className="pp-confirm-text">Who is {person.name} really? Pick the profile to keep.</Text>
+          <div className="pp-merge-list">{mergeTargets(this.state.people, person).map(p => this.renderPerson(p, () => this.setState({ mergeInto: p.id })))}</div>
+          <Button onClick={() => this.setState({ merging: false })}>Cancel</Button>
+        </div>
+      );
+    }
+    const becomesHost = person.role === "host" && into.role !== "host";
+    return (
+      <div className="pp-confirm">
+        <div className="pp-confirm-title">Merge these two?</div>
+        <div className="pp-merge-pair">
+          <div className="pp-merge-side">{this.renderIdentity(person)}</div>
+          <IoArrowDown className="pp-merge-arrow" />
+          <div className="pp-merge-side">{this.renderIdentity(into)}</div>
+        </div>
+        <Text className="pp-confirm-text">
+          The bottom profile stays and gets the top one's songs, plays, playlists and chats. Their phones switch over by themselves.{becomesHost && ` ${into.name} becomes a host.`} You can't undo this.
+        </Text>
+        <div className="pp-confirm-buttons">
+          <Button onClick={() => this.setState({ mergeInto: null })}>Back</Button>
+          <Button className="pp-danger" onClick={() => this.act("user:merge", { fromId: person.id, intoId: into.id })}>Merge</Button>
+        </div>
+      </div>
+    );
+  }
+
   renderActions(person) {
+    if (this.state.merging) return this.renderMerge(person);
     const me = person.id === this.context.userID;
     const host = person.role === "host";
     const protectedHost = host && lastHost(this.state.people, person.id);
@@ -127,6 +166,9 @@ class People extends Component {
             hint={host ? "Back to a regular guest" : "Can skip, seek, kick and change settings"}
             onClick={() => this.act("user:setRole", { userId: person.id, role: host ? "user" : "host" })}
           />
+        )}
+        {!person.banned && mergeTargets(this.state.people, person).length > 0 && (
+          <Action icon={IoGitMerge} title="Merge into someone" hint="For when the same person shows up twice" onClick={() => this.setState({ merging: true })} />
         )}
         {!me && !person.banned && <Action icon={IoHandLeft} title="Kick" hint="Ban them until you unban them" danger onClick={() => this.setState({ confirming: "kick" })} />}
         {!me && !protectedHost && <Action icon={IoTrash} title="Remove" hint="Take them off this list; they can rejoin as someone new" danger onClick={() => this.setState({ confirming: "remove" })} />}

@@ -76,6 +76,7 @@ export const RULES = {
   kickuser: { access: HOST_ONLY, action: `kick people` },
   "user:unban": { access: HOST_ONLY, action: `unban people` },
   "user:remove": { access: HOST_ONLY, action: `remove people` },
+  "user:merge": { access: HOST_ONLY, action: `merge people` },
   "user:setRole": { access: HOST_ONLY, action: `change roles` },
   "speaker:select": { access: HOST_ONLY, action: `choose the speaker` },
   "settings:update": { access: HOST_ONLY, action: `change party settings` }
@@ -132,5 +133,13 @@ export const canSetRole = (target, role, hostCount) => {
   if (!ROLES.includes(role)) return deny(`Unknown role`);
   if (!isIdentified(target)) return deny(`That person hasn't joined yet`);
   if (target.account_type === HOST && role !== HOST && hostCount <= 1) return deny(`There must always be at least one host`);
+  return { ok: true };
+};
+
+// A ban would carry over to the profile that stays, so banned people are left out
+export const canMerge = (from, into) => {
+  if (!isIdentified(from) || !isIdentified(into)) return deny(`Couldn't find that person`);
+  if (from.unique_id === into.unique_id) return deny(`Pick two different people`);
+  if (from.banned || into.banned) return deny(`Unban them first`);
   return { ok: true };
 };

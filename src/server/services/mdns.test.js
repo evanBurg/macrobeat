@@ -33,6 +33,22 @@ describe(`advertise`, () => {
   });
 });
 
+describe(`advertise when the name is taken`, () => {
+  it(`moves to the next name, and stays put once it is up`, () => {
+    vi.useFakeTimers();
+    const handlers = [];
+    publish.mockImplementation(() => ({ on: (event, fn) => event === `up` && handlers.push(fn) }));
+    const stop = advertise({ name: `Party`, port: 5000, enabled: true, host: `macrobeat.local` });
+    vi.advanceTimersByTime(3000);
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ name: `Party 2`, host: `macrobeat-2.local` }));
+    handlers[1]();
+    vi.advanceTimersByTime(30000);
+    expect(publish).toHaveBeenCalledTimes(2);
+    stop();
+    vi.useRealTimers();
+  });
+});
+
 describe(`hostName`, () => {
   it(`adds .local once and keeps a valid label`, () => {
     expect(hostName(`macrobeat`)).toBe(`macrobeat.local`);

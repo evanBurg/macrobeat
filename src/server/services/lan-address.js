@@ -1,4 +1,5 @@
 import os from "node:os";
+import { config } from "../utilities/index.js";
 
 const VIRTUAL = /vethernet|wsl|hyper-v|virtualbox|vmware|docker|tailscale|zerotier/i;
 
@@ -13,12 +14,13 @@ const rank = address => {
   return 3;
 };
 
-export const pickLanAddress = (interfaces = os.networkInterfaces()) => {
+export const pickLanAddress = (interfaces = os.networkInterfaces(), preferred = config.LAN_ADDRESS) => {
   const candidates = Object.entries(interfaces).flatMap(([name, addrs]) =>
     (addrs ?? [])
       .filter(a => (a.family === `IPv4` || a.family === 4) && !a.internal && !isLinkLocal(a.address))
       .map(a => ({ address: a.address, virtual: VIRTUAL.test(name) }))
   );
+  if (preferred && candidates.some(c => c.address === preferred)) return preferred;
   const best = list => list.sort((a, b) => rank(a.address) - rank(b.address))[0];
   return (best(candidates.filter(c => !c.virtual)) ?? best(candidates))?.address ?? null;
 };

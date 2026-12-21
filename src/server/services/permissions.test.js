@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { RULES, authorize, canRemove, splitRemovable, canReorder, canSetRole, canPause } from "./permissions.js";
+import { RULES, authorize, canRemove, splitRemovable, canReorder, canSetRole, canPause, canMerge } from "./permissions.js";
 import { ROOT } from "../utilities/config.js";
 
 const host = { unique_id: `h`, user_name: `Host`, account_type: `host`, banned: 0 };
@@ -38,7 +38,7 @@ describe(`authorize`, () => {
 
   it(`reserves the host events for hosts with a message naming the action`, () => {
     expect(byAccess(`host`).sort()).toEqual(
-      [`clearQueue`, `jumpTo`, `kickuser`, `nextTrack`, `prevTrack`, `repeat`, `scrub`, `settings:update`, `shuffle`, `speaker:select`, `user:remove`, `user:setRole`, `user:unban`, `volume`].sort()
+      [`clearQueue`, `jumpTo`, `kickuser`, `nextTrack`, `prevTrack`, `repeat`, `scrub`, `settings:update`, `shuffle`, `speaker:select`, `user:merge`, `user:remove`, `user:setRole`, `user:unban`, `volume`].sort()
     );
     byAccess(`host`).forEach(event => {
       expect(authorize(event, host).ok).toBe(true);
@@ -135,6 +135,21 @@ describe(`canSetRole`, () => {
     expect(canSetRole(guest, `admin`, 2).ok).toBe(false);
     expect(canSetRole(stranger, `host`, 2).ok).toBe(false);
     expect(canSetRole(null, `host`, 2).ok).toBe(false);
+  });
+});
+
+describe(`canMerge`, () => {
+  it(`takes two different people who have joined`, () => {
+    expect(canMerge(guest, host).ok).toBe(true);
+    expect(canMerge(guest, guest).ok).toBe(false);
+    expect(canMerge(stranger, host).ok).toBe(false);
+    expect(canMerge(guest, null).ok).toBe(false);
+  });
+
+  it(`refuses banned people on either side`, () => {
+    const banned = { ...guest, unique_id: `b`, banned: 1 };
+    expect(canMerge(banned, host)).toEqual({ ok: false, message: `Unban them first` });
+    expect(canMerge(host, banned).ok).toBe(false);
   });
 });
 

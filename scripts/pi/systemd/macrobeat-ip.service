@@ -1,0 +1,8 @@
+[Unit]
+Description=Hold the Macrobeat fixed address on the party wifi
+
+[Service]
+Type=oneshot
+Environment=HOME=@HOME@
+Environment=MACROBEAT_PI_CONF=@HOME@/.config/macrobeat/pi.conf
+ExecStart=@REPO@/scripts/pi/fixed-ip.sh

@@ -68,6 +68,7 @@ Set these in `.env` (see [.env.example](.env.example)).
 | `FFMPEG_PATH` | (PATH) | Path to ffmpeg, for "Even out volume" |
 | `AUDIO_CACHE_MB` | `2048` | Max size of the downloaded audio cache |
 | `PUBLIC_URL` | (auto LAN IP) | Full address shown in the QR code, overrides detection |
+| `LAN_ADDRESS` | (auto) | Which address the QR code uses when the machine has several; ignored while it doesn't have that one |
 | `PUBLIC_PORT` | `PORT` | Port guests reach the app on (5173 in dev) |
 | `PARTY_NAME` | `Macrobeat` | Party name shown in the app and advertised over mDNS |
 | `HOST_SECRET` | generated | Secret for the host link; empty generates one into `data/host-secret.txt` |

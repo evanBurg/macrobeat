@@ -537,6 +537,27 @@ io.on(`connection`, socket => {
     socket.emit(`link:code`, { code: result.code, expiresAt: result.expiresAt });
   });
 
+  // Folds one person into another and moves their devices over
+  const foldInto = (fromId, toId) => {
+    const merged = User.merge(fromId, toId);
+    engine.reassign(fromId, toId);
+    voteSkip.rename(fromId, toId);
+    const moved = socketsOf(fromId);
+    moved.forEach(s => (s.userId = toId));
+    setOffline(fromId);
+    if (moved.length) setOnline(toId);
+    moved.forEach(s => s.emit(`link:done`, { id: toId }));
+    socketsOf(toId).filter(s => !moved.includes(s)).forEach(s => s.emit(`init`, loggedIn(merged, s)));
+    io.emit(`status:changed`, { userId: fromId, status: null });
+    emitQueue();
+    emitPresence();
+    emitHistoryChanged();
+    emitLibraryChanged();
+    emitPlaylistsChanged();
+    queueStore.flush();
+    return merged;
+  };
+
   // The device sending this becomes the code owner's person: its profile folds into theirs
   on(`link:redeem`, ({ code } = {}) => {
     const fromId = socket.userId;
@@ -548,30 +569,30 @@ io.on(`connection`, socket => {
     }
     const ownerId = result.ownerId;
     const old = User.findUser(fromId);
-    let merged;
     try {
-      merged = User.merge(fromId, ownerId);
+      const merged = foldInto(fromId, ownerId);
+      partyLog.info(`linked a device`, { who: merged.user_name, was: old?.user_name || `new guest` });
     } catch (err) {
       partyLog.error(`couldn't link devices`, { error: err.message });
       socket.emit(`link:failed`, { message: `Couldn't link the devices` });
-      return toast(socket, `Couldn't link the devices`);
+      toast(socket, `Couldn't link the devices`);
     }
-    engine.reassign(fromId, ownerId);
-    voteSkip.rename(fromId, ownerId);
-    const moved = socketsOf(fromId);
-    moved.forEach(s => (s.userId = ownerId));
-    setOffline(fromId);
-    setOnline(ownerId);
-    partyLog.info(`linked a device`, { who: merged.user_name, was: old?.user_name || `new guest` });
-    moved.forEach(s => s.emit(`link:done`, { id: ownerId }));
-    socketsOf(ownerId).filter(s => !moved.includes(s)).forEach(s => s.emit(`init`, loggedIn(merged, s)));
-    io.emit(`status:changed`, { userId: fromId, status: null });
-    emitQueue();
-    emitPresence();
-    emitHistoryChanged();
-    emitLibraryChanged();
-    emitPlaylistsChanged();
-    queueStore.flush();
+  });
+
+  on(`user:merge`, ({ fromId, intoId } = {}, host) => {
+    const find = id => (typeof id === `string` ? User.findUser(id) : null);
+    const from = find(fromId);
+    const into = find(intoId);
+    const verdict = permissions.canMerge(from, into);
+    if (!verdict.ok) return toast(socket, verdict.message);
+    try {
+      foldInto(from.unique_id, into.unique_id);
+    } catch (err) {
+      partyLog.error(`couldn't merge people`, { error: err.message });
+      return toast(socket, `Couldn't merge them`);
+    }
+    partyLog.info(`merged two people`, { by: host.user_name, from: from.user_name, into: into.user_name });
+    toast(socket, `Merged into ${into.user_name}`, `info`);
   });
 
   // ---- queue ----

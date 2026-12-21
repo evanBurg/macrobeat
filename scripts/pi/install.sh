@@ -31,7 +31,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
   ffmpeg chromium cage seatd wlr-randr \
   libpam-systemd dbus-user-session \
   pipewire pipewire-pulse wireplumber libspa-0.2-bluetooth pulseaudio-utils \
-  bluez
+  bluez iputils-arping
 
 step "Node 22"
 if command -v node > /dev/null && [[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ]]; then
@@ -86,6 +86,12 @@ for g in video render audio input bluetooth _seatd seat; do
 done
 sudo systemctl enable --now bluetooth.service
 sudo systemctl enable seatd.service > /dev/null 2>&1 || true
+# DietPi ships with logind masked, and cage and PipeWire both need a login session
+if [[ "$(systemctl is-enabled systemd-logind.service 2> /dev/null || true)" == masked ]]; then
+  sudo systemctl unmask systemd-logind.service
+  say "turned on systemd-logind (DietPi has it off)"
+fi
+sudo systemctl start dbus.service systemd-logind.service
 sudo loginctl enable-linger "$ME"
 
 step "Boot config (720p, GPU memory, onboard radios)"
@@ -196,8 +202,8 @@ if [[ "$(timedatectl show -p Timezone --value 2> /dev/null)" != "$PI_TZ" ]]; the
 fi
 [[ -f "$HOME/.config/macrobeat/pi.conf" ]] || printf 'SCREEN_OFF=17:00\nSCREEN_ON=09:00\n' > "$HOME/.config/macrobeat/pi.conf"
 sudo systemctl daemon-reload
-sudo systemctl enable macrobeat.service macrobeat-kiosk.service macrobeat-bt.service macrobeat-screen.timer
-sudo systemctl start macrobeat-bt.service macrobeat-screen.timer
+sudo systemctl enable macrobeat.service macrobeat-kiosk.service macrobeat-bt.service macrobeat-screen.timer macrobeat-ip.timer
+sudo systemctl start macrobeat-bt.service macrobeat-screen.timer macrobeat-ip.timer
 if ! systemctl is-active --quiet macrobeat.service; then sudo systemctl start macrobeat.service; fi
 
 step "Done"

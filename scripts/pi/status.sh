@@ -26,6 +26,11 @@ for p in /sys/class/net/*/phy80211; do
 done
 [[ "$found" == 1 ]] || row "wifi" "no wifi interface found"
 
+fixed="$(conf_get FIXED_IP "")"
+if [[ -n "$fixed" ]]; then
+  if ip -4 -o addr | grep -qF " $fixed/"; then row "fixed ip" "$fixed (in use)"; else row "fixed ip" "$fixed (not now, only on: $(conf_get FIXED_IP_WIFI "none set"))"; fi
+fi
+
 say ""; say "Bluetooth speaker"
 mac="$(conf_get BT_MAC "")"
 if [[ -z "$mac" ]]; then row "speaker" "none saved (pnpm pi:bt scan)"

@@ -63,6 +63,21 @@ To update the app later: `git pull && pnpm install --frozen-lockfile` on the Pi,
 
 Phones reach the Pi at `http://<pi-ip>:5000` or `http://macrobeat.local:5000`. To keep using `tunes.evenburgers.com`, point its DNS record at the Pi's IP. For HTTPS, the certificate from `pnpm cert` lives in `data/tls` and `.env` has `HTTPS_DOMAIN` and `HTTPS_PORT` (see the README); the migrate step brings both across. Port 443 works, the service is allowed to bind it. If you need a fresh certificate, run `pnpm cert` on the Pi.
 
+## Another wifi, and keeping the same address
+
+`pnpm pi:wifi` on the Pi (DietPi only) adds a wifi network next to the ones it knows, so you can set up the next place before you move it. It asks for the name and password, and the Pi uses whichever network is in range.
+
+Phones remember who someone is per address, so a new address makes everyone join again. To keep the old one, add these to `~/.config/macrobeat/pi.conf`:
+
+```
+FIXED_IP=192.168.1.50
+FIXED_IP_WIFI=Office Wifi|Office Wifi 5G
+```
+
+and `LAN_ADDRESS=192.168.1.50` to `.env` so the QR code uses it. On those networks the Pi takes that address as well as the one the router gives it, but only when nothing else is using it; it checks every minute (`journalctl -u macrobeat-ip`). A DHCP reservation in the router is still the best fix, since the router doesn't know about this and could give the address to someone else.
+
+If someone does end up in the party twice, a host can fix it: People, tap the extra one, Merge into someone.
+
 ## Pair the speaker
 
 Put the speaker in pairing mode, then on the Pi:
@@ -79,6 +94,7 @@ Pairing trusts the speaker, connects it and makes it the audio output. A small s
 | Command | What it does |
 |---|---|
 | `pnpm pi:status` | services, wifi signal, speaker, memory, temperature, power problems, server health |
+| `pnpm pi:wifi` | add a wifi network |
 | `pnpm pi:bt ...` | scan, pair, status, forget, default |
 | `sudo systemctl restart macrobeat` | restart the server |
 | `sudo systemctl restart macrobeat-kiosk` | restart the party screen |

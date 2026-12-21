@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Macrobeat fixed address every minute
+
+[Timer]
+OnBootSec=20
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

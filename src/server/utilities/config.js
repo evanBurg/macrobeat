@@ -16,6 +16,7 @@ export const LOOKUP_TTL = 30 * 24 * 3600;
 export const MISS_TTL = 24 * 3600;
 export const PUBLIC_URL = process.env.PUBLIC_URL?.trim() || ``;
 export const PUBLIC_PORT = parseInt(process.env.PUBLIC_PORT, 10) || PORT;
+export const LAN_ADDRESS = process.env.LAN_ADDRESS?.trim() || ``;
 export const PARTY_NAME = process.env.PARTY_NAME?.trim() || `Macrobeat`;
 export const MDNS_ENABLED = process.env.MDNS?.trim().toLowerCase() !== `off`;
 export const MDNS_HOST = process.env.MDNS_HOST?.trim() || `macrobeat`;

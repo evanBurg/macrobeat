@@ -2,7 +2,8 @@
 # Shared helpers for the Pi scripts. Source this, don't run it.
 
 PI_CONF="${MACROBEAT_PI_CONF:-$HOME/.config/macrobeat/pi.conf}"
-export PATH="$HOME/.local/bin:$PATH"
+# iw lives in sbin, which a normal user's PATH leaves out on Debian
+export PATH="$HOME/.local/bin:$PATH:/usr/sbin:/sbin"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -26,6 +26,15 @@ describe(`pickLanAddress`, () => {
   });
 });
 
+describe(`pickLanAddress with a preferred address`, () => {
+  const wifi = { wlan0: [nic(`192.168.4.20`), nic(`192.168.4.165`)] };
+  it(`uses it while the machine has it, and ignores it otherwise`, () => {
+    expect(pickLanAddress(wifi, `192.168.4.165`)).toBe(`192.168.4.165`);
+    expect(pickLanAddress(wifi, `10.0.0.1`)).toBe(`192.168.4.20`);
+    expect(pickLanAddress(wifi, ``)).toBe(`192.168.4.20`);
+  });
+});
+
 describe(`buildJoinUrl`, () => {
   it(`lets PUBLIC_URL win`, () => {
     expect(buildJoinUrl({ publicUrl: `http://party.lan/`, address: `10.0.0.1`, port: 5000 })).toBe(`http://party.lan/`);

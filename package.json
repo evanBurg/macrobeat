@@ -17,6 +17,7 @@
     "cert": "node scripts/cert.mjs",
     "pi:install": "bash scripts/pi/install.sh",
     "pi:bt": "bash scripts/pi/bt.sh",
+    "pi:wifi": "bash scripts/pi/wifi.sh",
     "pi:status": "bash scripts/pi/status.sh",
     "pi:migrate": "bash scripts/pi/migrate.sh",
     "pi:push-dist": "bash scripts/pi/push-dist.sh"

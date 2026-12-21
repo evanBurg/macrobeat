@@ -19,6 +19,13 @@ export const lastSeenText = (seconds, now = Date.now()) => {
   return `Last seen ${formatWhen(seconds * 1000, now)}`;
 };
 
+// Who a duplicate can be merged into: same name first, since that's nearly always the one
+export const mergeTargets = (people, person) => {
+  const sameName = p => p.name.trim().toLowerCase() === person.name.trim().toLowerCase();
+  const others = sortPeople(people.filter(p => p.id !== person.id && !p.banned));
+  return [...others.filter(sameName), ...others.filter(p => !sameName(p))];
+};
+
 // Hosts, then who's here, then who's away, then banned; each group keeps sortPeople's order
 export const groupPeople = people => {
   const sorted = sortPeople([...people]);
